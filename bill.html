@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tab — Bill</title>
   <meta name="description" content="Claim your items and see your share of the bill." />
   <meta name="theme-color"        content="#B8872A" />
@@ -94,7 +94,12 @@
       </div>
     </div>
     <p id="rate-note" class="hidden" style="font-size:11px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px;"></p>
-    <div id="items-list"></div>
+    <div id="items-list">
+      <!-- Loading skeleton — replaced by renderItems() -->
+      <div class="bill-card-skeleton"><div class="skeleton" style="height:16px;width:45%;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div></div></div>
+      <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:16px;width:55%;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div></div></div>
+      <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:16px;width:38%;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div></div></div>
+    </div>
   </div>
 
   <!-- Owner: payer selector -->
@@ -514,6 +519,7 @@
   }
 
   function renderHeader() {
+    if (bill?.group_id) $('back-btn').textContent = '← Group';
     if (adminView) {
       const banner = $('owner-banner');
       banner.textContent = `Admin view — viewing as ${bill.created_by_phone}. Changes you make will affect this bill.`;
@@ -947,7 +953,7 @@
   // ── Owner: remove guest ───────────────────────────────────
   async function removeGuest(guestId, name) {
     if (!isOwner) return;
-    if (!confirm(`Remove ${name} from this bill? Their claims will be cleared.`)) return;
+    if (!(await confirmDialog({ title: `Remove ${name}?`, message: 'Their claims will be cleared from this bill.', confirmLabel: 'Remove', danger: true }))) return;
 
     const g = guests.find(x => x.id === guestId);
     if (!g) return;
@@ -972,7 +978,8 @@
 
   // ── Owner: reopen bill ────────────────────────────────────
   $('reopen-bill-btn').addEventListener('click', async () => {
-    if (!isOwner || !confirm('Reopen this bill? Guests will be able to change their claims again.')) return;
+    if (!isOwner) return;
+    if (!(await confirmDialog({ title: 'Reopen this bill?', message: 'Guests will be able to change their claims again.', confirmLabel: 'Reopen' }))) return;
     const { error } = await db.from('bills').update({ status: 'active', closed_at: null }).eq('id', billId);
     if (error) return showToast('Could not reopen — try again', 'error');
     bill = { ...bill, status: 'active', closed_at: null };
@@ -986,7 +993,7 @@
   // ── Owner: delete bill ────────────────────────────────────
   async function deleteBill() {
     if (!isOwner) return;
-    if (!confirm(`Delete "${bill.name}"? This cannot be undone — all items, guests, and claims will be removed.`)) return;
+    if (!(await confirmDialog({ title: `Delete "${bill.name}"?`, message: 'This cannot be undone — all items, guests, and claims will be removed.', confirmLabel: 'Delete Bill', danger: true }))) return;
     const { error } = await db.from('bills').delete().eq('id', billId);
     if (error) return showToast('Could not delete — try again', 'error');
     navigateTo('/dashboard.html');
@@ -997,7 +1004,7 @@
   // ── Owner: close bill ─────────────────────────────────────
   $('close-bill-btn').addEventListener('click', async () => {
     if (!isOwner) return;
-    if (!confirm('Close this bill? Claims will be locked.')) return;
+    if (!(await confirmDialog({ title: 'Close this bill?', message: 'Claims will be locked. You can reopen it later if needed.', confirmLabel: 'Close Bill' }))) return;
 
     const { error } = await db.from('bills').update({
       status: 'closed', closed_at: new Date().toISOString(),
@@ -1033,7 +1040,11 @@
     setText('toggle-guests-btn', guestsVisible ? 'Hide' : 'Show');
   });
 
-  $('back-btn').addEventListener('click', () => navigateTo('/dashboard.html'));
+  $('back-btn').addEventListener('click', () => {
+    // Preserve group context: a bill viewed from its group goes back there
+    if (bill?.group_id) navigateTo(`/group.html?id=${encodeURIComponent(bill.group_id)}`);
+    else navigateTo('/dashboard.html');
+  });
 
   // ── Kiosk + Add-Guest listeners ───────────────────────────
   $('kiosk-btn').addEventListener('click',       openKioskMode);

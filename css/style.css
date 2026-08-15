@@ -12,12 +12,15 @@
   --surface-2:      #F0EFE9;
   --text:           #0C0C0A;
   --text-2:         #4A4A42;
-  --text-muted:     #96968C;
+  --text-muted:     #6E6E64;   /* darkened from #96968C — 2.7:1 failed WCAG AA */
+  --text-1:         #0C0C0A;   /* alias used by item-edit-input */
   --border:         #E2E1D8;
   --border-strong:  #C8C7BC;
   --accent:         #B8872A;
+  --accent-text:    #8A6418;   /* gold dark enough to pass AA as small text */
   --accent-light:   rgba(184,135,42,0.10);
   --accent-hover:   #9A7022;
+  --danger:         #BE3A2A;   /* alias — some templates reference --danger */
   --red:            #BE3A2A;
   --red-light:      rgba(190,58,42,0.08);
   --green:          #2A7A55;
@@ -50,6 +53,20 @@ body {
 img, svg { display: block; }
 input, button, select, textarea { font: inherit; }
 a { color: inherit; text-decoration: none; }
+
+/* ── Focus & motion accessibility ───────────────────────────── */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* ── Typography ─────────────────────────────────────────────── */
 h1, h2, h3 { font-family: var(--font-display); font-weight: 500; line-height: 1.15; }
@@ -389,6 +406,8 @@ h3 { font-size: 18px; }
   justify-content: center;
   font-size: 16px;
   transition: all var(--transition);
+  min-width: 36px;
+  min-height: 36px;
 }
 .item-delete:hover { background: var(--red-light); color: var(--red); }
 
@@ -537,6 +556,7 @@ h3 { font-size: 18px; }
   color: var(--text-muted);
   cursor: pointer;
   transition: all var(--transition);
+  min-height: 30px;
 }
 .paid-toggle.paid { border-color: var(--green); background: var(--green-light); color: var(--green); }
 
@@ -631,7 +651,7 @@ h3 { font-size: 18px; }
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
-  padding: 14px 20px;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
 }
 .bill-footer-inner {
   max-width: var(--max-w);
@@ -669,12 +689,15 @@ h3 { font-size: 18px; }
   z-index: 201;
   background: var(--surface);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  padding: 12px 20px 40px;
-  max-height: 85vh;
+  padding: 12px 20px calc(28px + env(safe-area-inset-bottom, 12px));
+  max-height: 85dvh;
   overflow-y: auto;
   box-shadow: var(--shadow-lg);
   transform: translateY(100%);
   transition: transform 0.3s var(--ease);
+}
+@supports not (max-height: 85dvh) {
+  .sheet { max-height: 85vh; }
 }
 .sheet.visible     { transform: translateY(0); }
 /* Desktop: center sheets as floating panels instead of full-width drawers */
@@ -938,7 +961,7 @@ h3 { font-size: 18px; }
 /* ── Toast ─────────────────────────────────────────────────── */
 .toast-container {
   position: fixed;
-  bottom: 88px; left: 0; right: 0;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0;
   z-index: 300;
   display: flex;
   flex-direction: column;
@@ -957,7 +980,8 @@ h3 { font-size: 18px; }
   opacity: 0;
   transform: translateY(8px);
   transition: all 0.2s var(--ease);
-  pointer-events: none;
+  pointer-events: auto;
+cursor: pointer;
 }
 .toast.show    { opacity: 1; transform: translateY(0); }
 .toast.success { background: var(--green); }
@@ -1112,6 +1136,7 @@ h3 { font-size: 18px; }
   cursor: pointer;
   white-space: nowrap;
   transition: all var(--transition);
+  min-height: 30px;
 }
 .claim-for-btn:hover { border-color: var(--accent); color: var(--accent); }
 

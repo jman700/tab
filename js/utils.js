@@ -276,9 +276,12 @@ function ensureToastContainer() {
 
 function showToast(msg, type = '', duration = 2800) {
   const container = ensureToastContainer();
+  container.setAttribute('role', 'status');
+  container.setAttribute('aria-live', 'polite');
   const el = document.createElement('div');
   el.className = `toast${type ? ` ${type}` : ''}`;
   el.textContent = msg;
+  el.addEventListener('click', () => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); });
   container.appendChild(el);
   requestAnimationFrame(() => {
     requestAnimationFrame(() => el.classList.add('show'));
@@ -287,6 +290,67 @@ function showToast(msg, type = '', duration = 2800) {
     el.classList.remove('show');
     setTimeout(() => el.remove(), 300);
   }, duration);
+}
+
+// Friendly wrapper for backend errors — users never see raw Postgres/Supabase
+// internals; the real error goes to the console for debugging.
+function friendlyError(err, fallback = 'Something went wrong — try again') {
+  console.error(err);
+  return fallback;
+}
+
+// ── Styled confirm dialog (replaces native confirm()) ────────
+// Returns a Promise<boolean>. Usage: if (!(await confirmDialog({...}))) return;
+function confirmDialog({ title = 'Are you sure?', message = '', confirmLabel = 'Confirm', danger = false } = {}) {
+  return new Promise(resolve => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'sheet-backdrop';
+    backdrop.style.cssText = 'display:block;z-index:300;';
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.style.cssText = `
+      position:fixed;z-index:301;left:50%;top:50%;transform:translate(-50%,-50%) scale(0.96);
+      width:calc(100% - 48px);max-width:380px;background:var(--surface);
+      border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow-lg);
+      opacity:0;transition:opacity 0.18s var(--ease), transform 0.18s var(--ease);`;
+    modal.innerHTML = `
+      <h3 style="font-family:var(--font-display);font-weight:500;margin-bottom:8px;">${escHtml(title)}</h3>
+      ${message ? `<p style="font-size:14px;color:var(--text-2);margin-bottom:20px;white-space:pre-line;">${escHtml(message)}</p>` : '<div style="height:12px;"></div>'}
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" data-act="cancel" style="flex:1;">Cancel</button>
+        <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-act="ok" style="flex:1;">${escHtml(confirmLabel)}</button>
+      </div>`;
+    document.body.appendChild(backdrop);
+    document.body.appendChild(modal);
+    const prevFocus = document.activeElement;
+    document.body.style.overflow = 'hidden';
+
+    function close(result) {
+      backdrop.classList.remove('visible');
+      modal.style.opacity = '0';
+      modal.style.transform = 'translate(-50%,-50%) scale(0.96)';
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+      setTimeout(() => { backdrop.remove(); modal.remove(); prevFocus?.focus?.(); }, 200);
+      resolve(result);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') close(false);
+      if (e.key === 'Enter')  close(true);
+    }
+    backdrop.addEventListener('click', () => close(false));
+    modal.querySelector('[data-act="cancel"]').addEventListener('click', () => close(false));
+    modal.querySelector('[data-act="ok"]').addEventListener('click', () => close(true));
+    document.addEventListener('keydown', onKey);
+
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      backdrop.classList.add('visible');
+      modal.style.opacity = '1';
+      modal.style.transform = 'translate(-50%,-50%) scale(1)';
+      modal.querySelector('[data-act="ok"]').focus();
+    }));
+  });
 }
 
 // ── Clipboard ───────────────────────────────────────────────
@@ -327,10 +391,30 @@ function setText(id, text) {
 }
 
 // ── Sheet / overlay helpers ──────────────────────────────────
+// Escape closes the top sheet, body scroll is locked while any sheet is open,
+// and focus returns to the element that opened it.
+const _sheetStack = [];
+
+function _sheetKeyHandler(e) {
+  if (e.key !== 'Escape' || _sheetStack.length === 0) return;
+  const top = _sheetStack[_sheetStack.length - 1];
+  closeSheet(top.backdropId, top.sheetId);
+}
+
 function openSheet(backdropId, sheetId) {
   const backdrop = $(backdropId);
   const sheet    = $(sheetId);
   if (!backdrop || !sheet) return;
+
+  _sheetStack.push({ backdropId, sheetId, prevFocus: document.activeElement });
+  if (_sheetStack.length === 1) {
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', _sheetKeyHandler);
+  }
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.scrollTop = 0;
+
   backdrop.style.display = 'block';
   sheet.style.display    = 'block';
   requestAnimationFrame(() => {
@@ -345,11 +429,24 @@ function closeSheet(backdropId, sheetId) {
   const backdrop = $(backdropId);
   const sheet    = $(sheetId);
   if (!backdrop || !sheet) return;
+
+  const idx = _sheetStack.findIndex(s => s.sheetId === sheetId);
+  let prevFocus = null;
+  if (idx >= 0) {
+    prevFocus = _sheetStack[idx].prevFocus;
+    _sheetStack.splice(idx, 1);
+  }
+  if (_sheetStack.length === 0) {
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', _sheetKeyHandler);
+  }
+
   backdrop.classList.remove('visible');
   sheet.classList.remove('visible');
   setTimeout(() => {
     backdrop.style.display = 'none';
     sheet.style.display    = 'none';
+    if (prevFocus?.focus && document.contains(prevFocus)) prevFocus.focus();
   }, 300);
 }
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tab — Group</title>
   <meta name="theme-color" content="#B8872A" />
   <meta property="og:title" content="You're invited to a group on Tab" />
@@ -67,7 +67,7 @@
   <!-- Balances tab -->
   <div id="balances-tab" style="display:none;">
     <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
-      <button class="btn btn-secondary btn-sm" id="simplify-btn">Simplify</button>
+      <button class="btn btn-secondary btn-sm" id="simplify-btn">Settle Up</button>
     </div>
     <div id="balances-list">
       <div class="bill-card-skeleton">
@@ -239,6 +239,7 @@
   let groupId = null;
   let group   = null;
   let members = [];
+  let memberProfiles = {};  // phone → { name, venmo_handle, payment_methods }
   let activeSplitMethod = 'equal';
   let balancesLoaded = false;
   let scannedItems    = [];   // items from OCR, used by Claim split method
@@ -371,6 +372,14 @@
       setText('group-name', g.name);
       setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
 
+      // Load payment profiles so settle-up Venmo links can carry recipients
+      try {
+        const phones = members.map(mm => mm.phone);
+        const { data: profiles } = await db.from('users').select('phone, name, venmo_handle, payment_methods').in('phone', phones);
+        memberProfiles = {};
+        for (const p of (profiles || [])) memberProfiles[p.phone] = p;
+      } catch { /* non-critical */ }
+
       if (g.created_by === user.phone) {
         show($('settings-btn'));
         $('toggle-close-btn').textContent = g.closed_at ? 'Reopen Group' : 'Finalize Group';
@@ -387,7 +396,7 @@
         switchTab('balances');
         await loadBalances();
         showingSimplified = true;
-        $('simplify-btn').textContent = 'Show All';
+        $('simplify-btn').textContent = 'All Balances';
         $('balances-list').style.display = 'none';
         $('simplified-list').style.display = '';
         renderSimplified(Balance.simplify(window._lastBalances || []));
@@ -443,7 +452,7 @@
     $$('.member-remove-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const phone = btn.dataset.phone, name = btn.dataset.name;
-        if (!confirm(`Remove ${name} from the group?`)) return;
+        if (!(await confirmDialog({ title: `Remove ${name}?`, message: 'They will no longer appear in this group.', confirmLabel: 'Remove', danger: true }))) return;
         const { error } = await Groups.removeMember(groupId, phone);
         if (error) {
           showToast(error.message === 'has-activity'
@@ -646,7 +655,7 @@
         e.stopPropagation();
         const exp = expensesCache.find(x => x.id === btn.dataset.expenseId);
         if (!exp) return;
-        if (!confirm(`Delete "${exp.description}" (${fmtCurrency(exp.amount, exp.currency)})?\n\nThis removes it from everyone's balances.`)) return;
+        if (!(await confirmDialog({ title: `Delete "${exp.description}"?`, message: `${fmtCurrency(exp.amount, exp.currency)} will be removed from everyone's balances.`, confirmLabel: 'Delete', danger: true }))) return;
         const { error } = await Groups.deleteExpense(exp.id);
         if (error) return showToast('Could not delete expense', 'error');
         balancesLoaded = false;
@@ -659,7 +668,7 @@
     $$('.unlink-bill-btn').forEach(btn => {
       btn.addEventListener('click', async e => {
         e.stopPropagation();
-        if (!confirm('Remove this bill from the group? It will move back to your Bills tab.')) return;
+        if (!(await confirmDialog({ title: 'Remove bill from group?', message: 'It will move back to your Bills tab and stop counting toward group balances.', confirmLabel: 'Remove' }))) return;
         const bId = btn.dataset.billId;
         const { error } = await Groups.assignBillToGroup(bId, null);
         if (error) return showToast('Could not unlink bill', 'error');
@@ -1440,7 +1449,7 @@
 
   $('simplify-btn').addEventListener('click', () => {
     showingSimplified = !showingSimplified;
-    $('simplify-btn').textContent = showingSimplified ? 'Show All' : 'Simplify';
+    $('simplify-btn').textContent = showingSimplified ? 'All Balances' : 'Settle Up';
     $('balances-list').style.display   = showingSimplified ? 'none' : '';
     $('simplified-list').style.display = showingSimplified ? '' : 'none';
 
@@ -1471,7 +1480,8 @@
     setHTML('simplified-list', transfers.map(t => {
       const isYouPaying    = t.from === user.phone;
       const isYouReceiving = t.to   === user.phone;
-      const venmoHref = `venmo://paycharge?txn=pay&amount=${t.amount.toFixed(2)}&note=${encodeURIComponent('TAB: ' + t.toName)}`;
+      const toHandle  = memberProfiles[t.to]?.venmo_handle?.replace(/^@/, '') || '';
+      const venmoHref = `venmo://paycharge?txn=pay${toHandle ? `&recipients=${encodeURIComponent(toHandle)}` : ''}&amount=${t.amount.toFixed(2)}&note=${encodeURIComponent('TAB: ' + t.toName)}`;
       return `
         <div class="bill-card fade-up"
              data-from="${escHtml(t.from)}"
@@ -1558,13 +1568,16 @@
       setHTML('venmo-settle-wrap', '');
       return;
     }
-    const venmoHref = escHtml(`venmo://paycharge?txn=pay&amount=${pendingSettle.amount.toFixed(2)}&note=${encodeURIComponent('TAB: ' + pendingSettle.toName)}`);
+    const toHandle  = memberProfiles[pendingSettle.to]?.venmo_handle?.replace(/^@/, '') || '';
+    const venmoHref = escHtml(`venmo://paycharge?txn=pay${toHandle ? `&recipients=${encodeURIComponent(toHandle)}` : ''}&amount=${pendingSettle.amount.toFixed(2)}&note=${encodeURIComponent('TAB: ' + pendingSettle.toName)}`);
     setHTML('venmo-settle-wrap', `
       <a href="${venmoHref}"
          class="btn btn-secondary btn-full" style="display:block;text-align:center;text-decoration:none;">
-        Open Venmo — Pay ${fmtCurrency(pendingSettle.amount, 'USD')}
+        Open Venmo — Pay ${escHtml(pendingSettle.toName)} ${fmtCurrency(pendingSettle.amount, 'USD')}
       </a>
-      <p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px;">Search for ${escHtml(pendingSettle.toName)} in Venmo, then tap "Mark as Settled" below.</p>
+      ${toHandle
+        ? `<p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px;">Pays @${escHtml(toHandle)} — then tap "Mark as Settled" below.</p>`
+        : `<p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px;">${escHtml(pendingSettle.toName)} hasn't added a Venmo handle — search for them in Venmo, then tap "Mark as Settled".</p>`}
     `);
   }
 
@@ -1630,7 +1643,7 @@
       showToast('Settlement recorded', 'success');
       pendingSettle     = null;
       showingSimplified = false;
-      $('simplify-btn').textContent        = 'Simplify';
+      $('simplify-btn').textContent = 'Settle Up';
       $('balances-list').style.display     = '';
       $('simplified-list').style.display   = 'none';
       balancesLoaded = false;
@@ -1697,7 +1710,7 @@
       const { data: settlements } = await Groups.getSettlements(groupId);
       const count = (settlements || []).length;
       if (count > 0) {
-        const ok = confirm(`${count} settlement${count !== 1 ? 's have' : ' has'} already been recorded. They'll remain logged and factor into the recalculated balance. Reopen anyway?`);
+        const ok = await confirmDialog({ title: 'Reopen this group?', message: `${count} settlement${count !== 1 ? 's have' : ' has'} already been recorded. They'll remain logged and factor into the recalculated balance.`, confirmLabel: 'Reopen' });
         if (!ok) return;
       }
     }
@@ -1717,7 +1730,7 @@
         balancesLoaded = false;
         await loadBalances();
         showingSimplified = true;
-        $('simplify-btn').textContent = 'Show All';
+        $('simplify-btn').textContent = 'All Balances';
         $('balances-list').style.display = 'none';
         $('simplified-list').style.display = '';
         renderSimplified(Balance.simplify(window._lastBalances || []));
@@ -1728,7 +1741,7 @@
         $('add-expense-btn').disabled = false;
         $('add-expense-btn').textContent = '+ Add Expense';
         showingSimplified = false;
-        $('simplify-btn').textContent = 'Simplify';
+        $('simplify-btn').textContent = 'Settle Up';
         $('balances-list').style.display = '';
         $('simplified-list').style.display = 'none';
         switchTab('expenses');

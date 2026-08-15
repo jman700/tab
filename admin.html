@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tab — Admin</title>
   <meta name="theme-color" content="#B8872A" />
   <meta property="og:title" content="Tab — Admin" />
@@ -113,10 +113,9 @@
     if (!me?.is_admin) {
       setHTML('user-list', `
         <div class="error-state">
-          <h3>Access Denied</h3>
-          <p>Your account does not have admin access.<br>
-          Your phone: <strong>${user.phone}</strong><br>
-          Run in Supabase SQL: <code>UPDATE tab.users SET is_admin = TRUE WHERE phone = '${user.phone}';</code></p>
+          <h3>Admins only</h3>
+          <p>This page is for the app administrator.<br>
+          If that's supposed to be you, ask the current admin to grant your account access from this panel.</p>
         </div>
       `);
       return;
@@ -433,7 +432,7 @@
     if (!editTarget) return;
 
     if (editIsGuest) {
-      if (!confirm(`Remove ${editTarget.name} (${editTarget.phone}) from all bills?\n\nTheir claims will also be removed.`)) return;
+      if (!(await confirmDialog({ title: `Remove ${editTarget.name} from all bills?`, message: 'Their claims will also be removed.', confirmLabel: 'Remove Everywhere', danger: true }))) return;
       try {
         await Promise.all([
           db.from('claims').delete().eq('guest_phone', editTarget.phone),
@@ -447,7 +446,7 @@
         showToast(`Failed: ${err?.message || JSON.stringify(err)}`, 'error', 6000);
       }
     } else {
-      if (!confirm(`Delete account for ${editTarget.name} (${editTarget.phone})?\n\nTheir bills and claims will remain but their profile will be removed.`)) return;
+      if (!(await confirmDialog({ title: `Delete ${editTarget.name}'s account?`, message: 'Their bills and claims will remain, but their profile will be removed.', confirmLabel: 'Delete Account', danger: true }))) return;
       try {
         await db.from('users').delete().eq('phone', editTarget.phone);
         allUsers = allUsers.filter(u => u.phone !== editTarget.phone);
