@@ -47,6 +47,9 @@
     <button type="button" class="dash-tab"        data-tab="groups">Groups</button>
   </div>
 
+  <input class="input" id="dash-search" type="search" placeholder="Search bills and groups…"
+         style="margin-bottom:16px;padding:9px 14px;font-size:14px;" autocomplete="off" />
+
   <!-- ── Bills pane ─────────────────────────────────────── -->
   <div id="tab-bills">
     <div class="dash-head">
@@ -272,6 +275,7 @@
             <div style="height:100%;width:${pct}%;border-radius:2px;background:${pct >= 100 ? 'var(--green)' : 'var(--accent)'};transition:width 0.3s;"></div>
           </div>
           <span style="font-size:11px;color:${pct >= 100 ? 'var(--green)' : 'var(--text-muted)'};flex-shrink:0;">${pct >= 100 ? 'All claimed' : `${claimedUnits}/${totalUnits} claimed`}</span>
+          ${pct >= 100 && isOwner ? `<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 10px;min-height:0;" onclick="event.stopPropagation(); quickCloseBill('${bill.id}', this)">Close</button>` : ''}
         </div>` : '';
 
     return `
@@ -296,7 +300,28 @@
     `;
   }
 
+  // Quick-close from a fully-claimed bill card
+  async function quickCloseBill(id, btn) {
+    if (!(await confirmDialog({ title: 'Close this bill?', message: 'Everything is claimed — closing locks it in. You can reopen later.', confirmLabel: 'Close Bill' }))) return;
+    btn.disabled = true;
+    const { error } = await db.from('bills').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', id);
+    if (error) { btn.disabled = false; return showToast('Could not close bill', 'error'); }
+    logActivity({ billId: id, verb: 'closed' });
+    showToast('Bill closed', 'success');
+    loadBills();
+  }
+  window.quickCloseBill = quickCloseBill;
+
   loadBills();
+
+  // ── Search — client-side filter over rendered cards ────────
+  $('dash-search').addEventListener('input', () => {
+    const q = $('dash-search').value.trim().toLowerCase();
+    $$('#active-bills .bill-card, #closed-bills .bill-card, #groups-list .bill-card, #groups-list .group-card, #closed-groups-list .bill-card, #closed-groups-list .group-card').forEach(card => {
+      const name = card.querySelector('.bill-card-name, .group-card-name')?.textContent?.toLowerCase() || card.textContent.toLowerCase();
+      card.style.display = !q || name.includes(q) ? '' : 'none';
+    });
+  });
 
   // ── Groups ───────────────────────────────────────────────
   function attachGroupCardListeners(container) {

@@ -233,9 +233,16 @@
   <div class="kiosk-inner">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
       <h2>Who's claiming?</h2>
-      <button class="btn btn-ghost btn-sm" id="kiosk-exit-btn">Exit</button>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-secondary btn-sm" id="kiosk-qr-btn">Show QR</button>
+        <button class="btn btn-ghost btn-sm" id="kiosk-exit-btn">Exit</button>
+      </div>
     </div>
     <p style="font-size:14px;color:var(--text-muted);">Tap your name, claim your items, then tap Done.</p>
+    <div id="kiosk-qr-wrap" style="display:none;text-align:center;padding:24px 0;">
+      <div id="kiosk-qr" style="display:inline-block;background:#fff;padding:16px;border-radius:12px;border:1px solid var(--border);"></div>
+      <p style="font-size:14px;color:var(--text-muted);margin-top:12px;">Scan to open this bill on your own phone.</p>
+    </div>
     <div class="kiosk-grid" id="kiosk-grid"></div>
   </div>
 </div>
@@ -332,6 +339,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/utils.js"></script>
@@ -1016,6 +1024,23 @@
       pendingClaimUnits.delete(unitKey);
     }
   }
+
+  // ── QR table mode ─────────────────────────────────────────
+  let qrRendered = false;
+  $('kiosk-qr-btn').addEventListener('click', () => {
+    const wrap = $('kiosk-qr-wrap');
+    const showing = wrap.style.display !== 'none';
+    wrap.style.display = showing ? 'none' : 'block';
+    $('kiosk-grid').style.display = showing ? '' : 'none';
+    $('kiosk-qr-btn').textContent = showing ? 'Show QR' : 'Show Names';
+    if (!showing && !qrRendered && typeof qrcode === 'function') {
+      const qr = qrcode(0, 'M');
+      qr.addData(`${window.location.origin}/bill/${billId}`);
+      qr.make();
+      $('kiosk-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0 });
+      qrRendered = true;
+    }
+  });
 
   // ── Activity feed ─────────────────────────────────────────
   let activityVisible = false;

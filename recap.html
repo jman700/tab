@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Tab — Trip Recap</title>
+  <meta name="theme-color" content="#B8872A" />
+  <meta property="og:title" content="Our trip, settled — on Tab" />
+  <meta property="og:description" content="See what we spent, who fronted it, and how it settled." />
+  <meta property="og:image" content="https://tab-gray.vercel.app/og-image.png" />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://tab-gray.vercel.app/og-image.png" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 36'><rect x='1.5' y='1.5' width='27' height='30' rx='3' fill='%23B8872A' fill-opacity='0.15' stroke='%23B8872A' stroke-width='2'/><path d='M7 12h16M7 18h16M7 24h10' stroke='%23B8872A' stroke-width='2.5' stroke-linecap='round'/></svg>" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <button class="btn btn-ghost btn-sm" id="back-btn">← Group</button>
+    <a href="/dashboard.html" class="brand">
+      <svg width="16" height="19" viewBox="0 0 30 36" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      tab
+    </a>
+    <button class="btn btn-secondary btn-sm" id="share-btn">Share</button>
+  </div>
+</header>
+
+<div class="bill-hero">
+  <h1 id="recap-name">Loading…</h1>
+  <p id="recap-meta" style="font-size:14px;color:var(--text-muted);margin-top:4px;"></p>
+</div>
+
+<main class="container page" style="padding-top:8px;">
+  <div id="recap-body">
+    <div class="bill-card-skeleton"><div class="skeleton" style="height:40px;width:60%;margin-bottom:10px;"></div><div class="skeleton" style="height:14px;width:40%;"></div></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/groups.js"></script>
+<script src="/js/balance.js"></script>
+<script>
+  const params  = new URLSearchParams(window.location.search);
+  const groupId = params.get('id');
+  if (!groupId) window.location.href = '/dashboard.html';
+
+  $('back-btn').addEventListener('click', () => navigateTo(`/group.html?id=${encodeURIComponent(groupId)}`));
+  $('share-btn').addEventListener('click', async () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      try { await navigator.share({ title: document.title, url }); } catch {}
+    } else {
+      copyToClipboard(url);
+    }
+  });
+
+  const CATEGORY_LABELS = {
+    food: 'Food & Drink', groceries: 'Groceries', transport: 'Transport',
+    lodging: 'Lodging', entertainment: 'Fun', other: 'Other',
+  };
+
+  async function init() {
+    const [{ data: group }, { data: membersData }, expRes, billRes, setRes] = await Promise.all([
+      Groups.getGroup(groupId),
+      Groups.getMembers(groupId),
+      Groups.getExpenses(groupId),
+      Groups.getBillsForGroup(groupId),
+      Groups.getSettlements(groupId),
+    ]);
+    if (!group) { setText('recap-name', 'Group not found'); return; }
+
+    const members     = membersData || [];
+    const expenses    = expRes.data || [];
+    const bills       = billRes.data || [];
+    const settlements = setRes.data || [];
+
+    document.title = `Tab — ${group.name} Recap`;
+    setText('recap-name', group.name);
+
+    // Totals (per-currency; render each currency line)
+    const totalsByCur = {};
+    for (const e of expenses) totalsByCur[e.currency] = (totalsByCur[e.currency] || 0) + e.amount;
+    for (const b of bills) {
+      const cur = b.currency || 'USD';
+      const memberTotal = (b.memberShares || []).reduce((s, x) => s + x.amount, 0);
+      totalsByCur[cur] = (totalsByCur[cur] || 0) + memberTotal;
+    }
+    const totalLines = Object.entries(totalsByCur).filter(([, v]) => v > 0.005);
+    const grandLabel = totalLines.map(([c, v]) => fmtCurrency(v, c)).join(' + ') || fmtCurrency(0, 'USD');
+
+    const dates = [...expenses.map(e => e.expense_date || e.created_at), ...bills.map(b => b.created_at)]
+      .filter(Boolean).sort();
+    const dateRange = dates.length
+      ? `${formatDateShort(dates[0])} – ${formatDateShort(dates[dates.length - 1])}`
+      : '';
+    setText('recap-meta', `${members.length} people · ${expenses.length + bills.length} expenses${dateRange ? ' · ' + dateRange : ''}`);
+
+    // By category (expenses only — bills count as 'food' by default? keep as Bills)
+    const byCat = {};
+    for (const e of expenses) {
+      const key = e.category || 'other';
+      byCat[key] = (byCat[key] || 0) + e.amount;
+    }
+    if (bills.length) {
+      byCat.bills = bills.reduce((s, b) => s + (b.memberShares || []).reduce((x, m) => x + m.amount, 0), 0);
+    }
+
+    // By member (what each person's share added up to)
+    const byMember = {};
+    for (const m of members) byMember[m.phone] = 0;
+    for (const e of expenses) for (const s of (e.splits || [])) byMember[s.phone] = (byMember[s.phone] || 0) + s.amount;
+    for (const b of bills) for (const s of (b.memberShares || [])) byMember[s.phone] = (byMember[s.phone] || 0) + s.amount;
+
+    // Who fronted the most
+    const fronted = {};
+    for (const e of expenses) fronted[e.paid_by] = (fronted[e.paid_by] || 0) + e.amount;
+    for (const b of bills) for (const p of (b.billPayers || [])) fronted[p.phone] = (fronted[p.phone] || 0) + (p.amount || 0);
+
+    const nameOf = ph => members.find(m => m.phone === ph)?.display_name || 'Someone';
+    const biggest = [...expenses].sort((a, b) => b.amount - a.amount)[0];
+    const mvp = Object.entries(fronted).sort((a, b) => b[1] - a[1])[0];
+
+    const bar = (label, value, max, color) => `
+      <div style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+          <span style="color:var(--text-2);">${escHtml(label)}</span>
+          <span style="font-weight:600;">${fmt(value)}</span>
+        </div>
+        <div style="height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;">
+          <div style="height:100%;width:${max > 0 ? Math.max(2, value / max * 100) : 0}%;border-radius:4px;background:${color};"></div>
+        </div>
+      </div>`;
+
+    const catMax = Math.max(...Object.values(byCat), 0);
+    const memMax = Math.max(...Object.values(byMember), 0);
+
+    let html = `
+      <div class="card" style="text-align:center;padding:28px 20px;margin-bottom:14px;">
+        <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);margin-bottom:6px;">Total spent together</div>
+        <div style="font-family:var(--font-display);font-size:40px;font-weight:500;color:var(--accent);">${escHtml(grandLabel)}</div>
+      </div>`;
+
+    if (mvp || biggest) {
+      html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">`;
+      if (mvp) html += `
+        <div class="card" style="padding:16px;">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:4px;">Fronted the most</div>
+          <div style="font-size:16px;font-weight:600;">${escHtml(nameOf(mvp[0]))}</div>
+          <div style="font-size:13px;color:var(--accent-text);">${fmt(mvp[1])}</div>
+        </div>`;
+      if (biggest) html += `
+        <div class="card" style="padding:16px;">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:4px;">Biggest expense</div>
+          <div style="font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(biggest.description)}</div>
+          <div style="font-size:13px;color:var(--accent-text);">${fmtCurrency(biggest.amount, biggest.currency)}</div>
+        </div>`;
+      html += `</div>`;
+    }
+
+    if (Object.keys(byCat).length > 0) {
+      html += `<div class="card" style="margin-bottom:14px;"><h3 style="margin-bottom:14px;">Where it went</h3>`;
+      for (const [cat, val] of Object.entries(byCat).sort((a, b) => b[1] - a[1])) {
+        html += bar(cat === 'bills' ? 'Restaurant bills' : (CATEGORY_LABELS[cat] || cat), val, catMax, 'var(--accent)');
+      }
+      html += `</div>`;
+    }
+
+    html += `<div class="card" style="margin-bottom:14px;"><h3 style="margin-bottom:14px;">Each person's share</h3>`;
+    const sortedMembers = Object.entries(byMember).sort((a, b) => b[1] - a[1]);
+    sortedMembers.forEach(([ph, val], i) => {
+      html += bar(nameOf(ph), val, memMax, getPersonColor(members.findIndex(m => m.phone === ph)));
+    });
+    html += `</div>`;
+
+    if (settlements.length > 0) {
+      html += `<div class="card"><h3 style="margin-bottom:12px;">Settled up</h3>`;
+      for (const s of settlements) {
+        html += `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;">
+          <span style="color:var(--text-2);">${escHtml(nameOf(s.paid_by))} → ${escHtml(nameOf(s.paid_to))}</span>
+          <span style="font-weight:600;">${fmtCurrency(s.amount, s.currency)}</span>
+        </div>`;
+      }
+      html += `</div>`;
+    }
+
+    html += `<p style="text-align:center;font-size:12px;color:var(--text-muted);margin-top:20px;">Made with Tab — split the bill, not the friendship.</p>`;
+
+    setHTML('recap-body', html);
+  }
+
+  init();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
+</script>
+</body>
+</html>

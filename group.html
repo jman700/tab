@@ -110,6 +110,12 @@
   </div>
   <input type="file" id="exp-scan-input" accept="image/*" style="display:none;" />
   <div id="exp-scanning-state" style="display:none;text-align:center;padding:16px 0;font-size:14px;color:var(--text-muted);">Scanning receipt with AI…</div>
+
+  <!-- Natural-language quick entry -->
+  <div style="display:flex;gap:8px;margin-bottom:14px;">
+    <input class="input" id="exp-ai-input" type="text" placeholder="Try: &quot;Maria paid $60 for gas, split with everyone&quot;" style="flex:1;font-size:13.5px;" autocomplete="off" />
+    <button class="btn btn-secondary btn-sm" id="exp-ai-btn" style="flex-shrink:0;">Fill</button>
+  </div>
   <div id="exp-items-preview" style="display:none;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:12px;font-size:13px;"></div>
 
   <div class="field">
@@ -229,6 +235,8 @@
     <h2 style="margin:0;">Group Settings</h2>
     <button class="btn btn-ghost btn-sm" id="close-settings-btn">✕</button>
   </div>
+  <button class="btn btn-secondary btn-full" id="export-csv-btn" style="margin-bottom:12px;">Export CSV</button>
+  <button class="btn btn-secondary btn-full" id="view-recap-btn" style="margin-bottom:12px;">View Trip Recap</button>
   <button class="btn btn-secondary btn-full" id="toggle-close-btn" style="margin-bottom:12px;"></button>
   <button class="btn btn-full" id="delete-group-btn" style="background:var(--danger,#c0392b);color:#fff;border:none;border-radius:var(--radius-sm);padding:12px;font-size:15px;font-weight:500;cursor:pointer;"></button>
 </div>
@@ -775,7 +783,10 @@
     return `
       <div class="bill-card fade-up" style="cursor:default;">
         <div class="bill-card-top">
-          <div class="bill-card-name">${escHtml(exp.description)}</div>
+          <div class="bill-card-name" style="display:flex;align-items:center;gap:8px;">
+            ${exp.receipt_url ? `<a href="${escHtml(exp.receipt_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="View receipt photo"><img src="${escHtml(exp.receipt_url)}" alt="Receipt" style="width:28px;height:28px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:inline-block;" /></a>` : ''}
+            ${escHtml(exp.description)}
+          </div>
           <span style="font-size:14px;font-weight:600;color:var(--accent);">${fmtCurrency(exp.amount, exp.currency)}</span>
         </div>
         <div class="bill-card-meta">
@@ -1212,6 +1223,7 @@
   });
 
   let editingExpenseId = null;
+  let pendingExpensePhoto = null;  // receipt photo URL captured during scan
   // Preserve the original split method on edits where the user didn't touch
   // the split — otherwise every edit rewrites %/shares/claim to "exact".
   let splitsDirty  = false;
@@ -1242,6 +1254,8 @@
     editingExpenseId = null;
     splitsDirty  = false;
     editOriginal = null;
+    pendingExpensePhoto = null;
+    $('exp-ai-input').value = '';
     setText('expense-sheet-title', 'Add Expense');
     $('save-expense-btn').textContent = 'Add Expense';
     setActiveCategory(null);
@@ -1266,10 +1280,55 @@
     setTimeout(() => $('exp-description').focus(), 320);
   });
 
+  // ── AI natural-language expense entry ─────────────────────
+  $('exp-ai-btn').addEventListener('click', async () => {
+    const text = $('exp-ai-input').value.trim();
+    if (!text) return showToast('Describe the expense first', 'error');
+    const btn = $('exp-ai-btn');
+    btn.disabled = true; btn.textContent = '…';
+    try {
+      const res = await fetch('/api/parse-expense', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, members: members.map(m => m.display_name) }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { showToast(data.error || 'Could not parse that', 'error'); return; }
+
+      $('exp-description').value = data.description;
+      $('exp-amount').value      = data.amount;
+      if (data.currency) $('exp-currency').value = data.currency;
+      if (data.expense_date) $('exp-date').value = data.expense_date;
+      setActiveCategory(data.category || null);
+
+      // Match names back to members
+      const byName = name => members.find(m => m.display_name.toLowerCase() === String(name).toLowerCase());
+      const payer = byName(data.paid_by_name);
+      if (payer) { $('exp-paid-by').value = payer.phone; }
+      renderParticipants();
+      if (data.participant_names?.length > 0) {
+        const included = new Set(data.participant_names.map(n => byName(n)?.phone).filter(Boolean));
+        $$('#participant-list .participant-cb').forEach(cb => {
+          if (!cb.disabled) cb.checked = included.has(cb.dataset.phone);
+        });
+      }
+      splitsDirty = true;
+      renderSplitInputs();
+      showToast('Filled in — review and save', 'success');
+    } catch (err) {
+      showToast(friendlyError(err, 'Could not reach the parser — fill in manually'), 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Fill';
+    }
+  });
+  $('exp-ai-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('exp-ai-btn').click(); } });
+
   function openEditExpense(exp) {
     editingExpenseId = exp.id;
     splitsDirty  = false;
     editOriginal = { method: exp.split_method };
+    pendingExpensePhoto = exp.receipt_url || null;
+    $('exp-ai-input').value = '';
     setText('expense-sheet-title', 'Edit Expense');
     $('save-expense-btn').textContent = 'Save Changes';
 
@@ -1453,6 +1512,7 @@
     try {
       const savedMethod = (editingExpenseId && !splitsDirty && editOriginal) ? editOriginal.method : activeSplitMethod;
       const expenseData = { description, amount, currency, paid_by, split_method: savedMethod, note, expense_date, category: activeCategory };
+      if (pendingExpensePhoto) expenseData.receipt_url = pendingExpensePhoto;
       const { error } = editingExpenseId
         ? await Groups.updateExpense(editingExpenseId, expenseData, splits)
         : await Groups.addExpense(groupId, expenseData, splits);
@@ -1732,6 +1792,49 @@
   // User search autocomplete for Add Member sheet
   attachUserSearch($('member-name-input'), $('member-phone-input'));
 
+  // ── CSV export ────────────────────────────────────────────
+  $('export-csv-btn').addEventListener('click', async () => {
+    const [expRes, setRes, billRes] = await Promise.all([
+      Groups.getExpenses(groupId),
+      Groups.getSettlements(groupId),
+      Groups.getBillsForGroup(groupId),
+    ]);
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const nameOf = ph => members.find(m => m.phone === ph)?.display_name || ph;
+    const lines = ['Type,Date,Description,Category,Amount,Currency,Paid by,Split with,Note'];
+    for (const e of (expRes.data || [])) {
+      lines.push([
+        'Expense', e.expense_date || (e.created_at || '').slice(0, 10), esc(e.description),
+        e.category || '', e.amount, e.currency, esc(nameOf(e.paid_by)),
+        esc((e.splits || []).map(s => `${nameOf(s.phone)}: ${s.amount}`).join('; ')), esc(e.note || ''),
+      ].join(','));
+    }
+    for (const b of (billRes.data || [])) {
+      lines.push([
+        'Bill', (b.created_at || '').slice(0, 10), esc(b.name), '', b.grand_total, b.currency || 'USD',
+        esc((b.billPayers || []).map(p => `${nameOf(p.phone)}: ${p.amount}`).join('; ')),
+        esc((b.memberShares || []).map(s => `${nameOf(s.phone)}: ${s.amount.toFixed(2)}`).join('; ')), '',
+      ].join(','));
+    }
+    for (const s of (setRes.data || [])) {
+      lines.push([
+        'Settlement', (s.settled_at || '').slice(0, 10), esc(`${nameOf(s.paid_by)} paid ${nameOf(s.paid_to)}`),
+        '', s.amount, s.currency, esc(nameOf(s.paid_by)), esc(nameOf(s.paid_to)), esc(s.note || ''),
+      ].join(','));
+    }
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(group?.name || 'group').replace(/[^a-z0-9]/gi, '-').toLowerCase()}-tab-export.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('CSV downloaded', 'success');
+  });
+
+  $('view-recap-btn').addEventListener('click', () => {
+    navigateTo(`/recap.html?id=${encodeURIComponent(groupId)}`);
+  });
+
   // ── Settings Sheet ────────────────────────────────────────
   $('settings-btn').addEventListener('click',       () => openSheet('settings-backdrop', 'settings-sheet'));
   $('close-settings-btn').addEventListener('click', () => closeSheet('settings-backdrop', 'settings-sheet'));
@@ -1850,6 +1953,16 @@
       if (!res.ok) throw new Error(`Server error ${res.status}`);
       const data = await res.json();
       if (data.error) throw new Error(data.error);
+
+      // Persist the receipt photo so the expense keeps its evidence
+      try {
+        const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+        const path  = `expenses/${groupId}/${Date.now()}.jpg`;
+        const { error: upErr } = await db.storage.from('receipts').upload(path, bytes.buffer, { contentType: 'image/jpeg', upsert: true });
+        if (!upErr) {
+          pendingExpensePhoto = db.storage.from('receipts').getPublicUrl(path).data.publicUrl;
+        }
+      } catch { /* photo persistence is best-effort */ }
 
       if (data.restaurant && !$('exp-description').value.trim()) {
         $('exp-description').value = data.restaurant;

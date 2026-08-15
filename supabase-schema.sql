@@ -245,9 +245,34 @@ CREATE POLICY "receipts_anon_select" ON storage.objects
   FOR SELECT TO anon
   USING (bucket_id = 'receipts');
 
+-- ── Expense receipt photo (run 2026-08-15) ───────────────────
+ALTER TABLE tab.expenses ADD COLUMN IF NOT EXISTS receipt_url TEXT;
+
+-- ── Activity log (run 2026-08-15) ────────────────────────────
+CREATE TABLE IF NOT EXISTS tab.activity (
+  id          UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  bill_id     UUID REFERENCES tab.bills(id) ON DELETE CASCADE,
+  group_id    UUID REFERENCES tab.groups(id) ON DELETE CASCADE,
+  actor_phone TEXT NOT NULL,
+  actor_name  TEXT NOT NULL,
+  verb        TEXT NOT NULL,
+  detail      JSONB DEFAULT '{}'::jsonb,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_activity_bill  ON tab.activity(bill_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_activity_group ON tab.activity(group_id, created_at DESC);
+ALTER TABLE tab.activity ENABLE ROW LEVEL SECURITY;
+CREATE POLICY public_all ON tab.activity FOR ALL USING (true) WITH CHECK (true);
+GRANT ALL ON tab.activity TO anon, authenticated, service_role;
+
 -- ── Realtime ─────────────────────────────────────────────────
--- Run these three lines in a separate query after the tables are created.
--- They add the tables to Supabase's realtime publication so live updates work.
+-- Tables in Supabase's realtime publication so live updates work.
+-- (expenses/settlements/group_members added 2026-07-19; items/groups 2026-08-15)
 ALTER PUBLICATION supabase_realtime ADD TABLE tab.claims;
 ALTER PUBLICATION supabase_realtime ADD TABLE tab.guests;
 ALTER PUBLICATION supabase_realtime ADD TABLE tab.bills;
+ALTER PUBLICATION supabase_realtime ADD TABLE tab.items;
+ALTER PUBLICATION supabase_realtime ADD TABLE tab.expenses;
+ALTER PUBLICATION supabase_realtime ADD TABLE tab.settlements;
+ALTER PUBLICATION supabase_realtime ADD TABLE tab.group_members;
+ALTER PUBLICATION supabase_realtime ADD TABLE tab.groups;
