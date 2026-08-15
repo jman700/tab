@@ -130,11 +130,16 @@
     const biggest = [...expenses].sort((a, b) => b.amount - a.amount)[0];
     const mvp = Object.entries(fronted).sort((a, b) => b[1] - a[1])[0];
 
+    // Format sums in the group's dominant currency (mixed-currency groups are
+    // approximations here; the headline total stays exact per-currency)
+    const domCur = (totalLines.sort((a, b) => b[1] - a[1])[0] || ['USD'])[0];
+    const fmtDom = v => fmtCurrency(v, domCur);
+
     const bar = (label, value, max, color) => `
       <div style="margin-bottom:10px;">
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
           <span style="color:var(--text-2);">${escHtml(label)}</span>
-          <span style="font-weight:600;">${fmt(value)}</span>
+          <span style="font-weight:600;">${fmtDom(value)}</span>
         </div>
         <div style="height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;">
           <div style="height:100%;width:${max > 0 ? Math.max(2, value / max * 100) : 0}%;border-radius:4px;background:${color};"></div>
@@ -156,7 +161,7 @@
         <div class="card" style="padding:16px;">
           <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:4px;">Fronted the most</div>
           <div style="font-size:16px;font-weight:600;">${escHtml(nameOf(mvp[0]))}</div>
-          <div style="font-size:13px;color:var(--accent-text);">${fmt(mvp[1])}</div>
+          <div style="font-size:13px;color:var(--accent-text);">${fmtDom(mvp[1])}</div>
         </div>`;
       if (biggest) html += `
         <div class="card" style="padding:16px;">
