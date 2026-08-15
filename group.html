@@ -296,12 +296,39 @@
     onGroupDataChange();
   }
 
+  async function onGroupMetaChange(payload) {
+    if (!payload.new) return;
+    const wasClosed = !!group.closed_at;
+    group = { ...group, ...payload.new };
+    setText('group-name', group.name);
+    document.title = `Tab — ${group.name}`;
+    if (!!group.closed_at !== wasClosed) {
+      // Finalize/reopen happened on another device — sync the locked UI
+      if (group.closed_at) {
+        show($('closed-banner'));
+        $('add-expense-btn').disabled = true;
+        $('add-expense-btn').textContent = 'Group Finalized';
+        showToast('Group was finalized');
+      } else {
+        hide($('closed-banner'));
+        $('add-expense-btn').disabled = false;
+        $('add-expense-btn').textContent = '+ Add Expense';
+        showToast('Group was reopened');
+      }
+      if (group.created_by === user.phone) {
+        $('toggle-close-btn').textContent = group.closed_at ? 'Reopen Group' : 'Finalize Group';
+      }
+      await loadExpenses();
+    }
+  }
+
   function subscribeRealtime() {
     db.channel(`group-${groupId}`)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'expenses',      filter: `group_id=eq.${groupId}` }, onGroupDataChange)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'settlements',   filter: `group_id=eq.${groupId}` }, onGroupDataChange)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'bills',         filter: `group_id=eq.${groupId}` }, onGroupDataChange)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'group_members', filter: `group_id=eq.${groupId}` }, onMembersChange)
+      .on('postgres_changes', { event: '*', schema: 'tab', table: 'groups',        filter: `id=eq.${groupId}`       }, onGroupMetaChange)
       .subscribe();
   }
 
@@ -322,6 +349,23 @@
 
       group   = g;
       members = m || [];
+
+      // Membership gate — direct URLs without an invite shouldn't expose the
+      // group's roster, expenses, and invite token to strangers.
+      if (!members.some(mm => mm.phone === user.phone)) {
+        document.title = 'Tab — Group';
+        setText('group-name', 'Private group');
+        setText('group-meta', '');
+        setHTML('expenses-list', `
+          <div class="empty">
+            <h3>You're not a member of this group</h3>
+            <p>Ask the group owner to add you, or use the invite link they shared.</p>
+          </div>`);
+        $('add-expense-btn').style.display = 'none';
+        $('invite-btn').style.display = 'none';
+        $('tab-bar').style.display = 'none';
+        return;
+      }
 
       document.title = `Tab — ${g.name}`;
       setText('group-name', g.name);
@@ -376,6 +420,7 @@
       setHTML('members-list', '<p style="font-size:14px;color:var(--text-muted);">No members yet.</p>');
       return;
     }
+    const canManage = group?.created_by === user.phone && !group?.closed_at;
     setHTML('members-list', members.map((m, i) => `
       <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
         <div style="
@@ -390,8 +435,28 @@
           <div style="font-size:14px;font-weight:500;">${escHtml(m.display_name)}${m.phone === user.phone ? ' <span style="font-size:11px;color:var(--text-muted);">(you)</span>' : ''}</div>
           <div style="font-size:12px;color:var(--text-muted);">Joined ${formatDateShort(m.joined_at)}</div>
         </div>
+        ${canManage && m.phone !== user.phone ? `
+        <button class="btn btn-ghost btn-sm member-remove-btn" data-phone="${escHtml(m.phone)}" data-name="${escHtml(m.display_name)}" style="font-size:11px;padding:4px 10px;color:var(--red);">Remove</button>` : ''}
       </div>
     `).join(''));
+
+    $$('.member-remove-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const phone = btn.dataset.phone, name = btn.dataset.name;
+        if (!confirm(`Remove ${name} from the group?`)) return;
+        const { error } = await Groups.removeMember(groupId, phone);
+        if (error) {
+          showToast(error.message === 'has-activity'
+            ? `${name} has expenses or settlements in this group — their balances would break. Settle up first.`
+            : 'Could not remove member', 'error', 5000);
+          return;
+        }
+        members = members.filter(mm => mm.phone !== phone);
+        setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
+        renderMembers();
+        showToast(`${name} removed`, 'success');
+      });
+    });
   }
 
   // ── Invite ────────────────────────────────────────────────
@@ -1093,11 +1158,29 @@
   $('exp-currency').addEventListener('change', renderSplitInputs);
 
   $('exp-paid-by').addEventListener('change', () => {
+    // Preserve the user's participant selection across payer changes —
+    // renderParticipants() defaults everyone to checked.
+    const prevChecked = new Set(
+      [...$$('#participant-list .participant-cb')].filter(cb => cb.checked).map(cb => cb.dataset.phone)
+    );
     renderParticipants();
+    if (prevChecked.size > 0) {
+      $$('#participant-list .participant-cb').forEach(cb => {
+        if (!cb.disabled) cb.checked = prevChecked.has(cb.dataset.phone);
+      });
+    }
     renderSplitInputs();
   });
 
   let editingExpenseId = null;
+  // Preserve the original split method on edits where the user didn't touch
+  // the split — otherwise every edit rewrites %/shares/claim to "exact".
+  let splitsDirty  = false;
+  let editOriginal = null;
+  $('split-inputs').addEventListener('input',  () => { splitsDirty = true; });
+  $('participant-list').addEventListener('change', () => { splitsDirty = true; });
+  $('exp-amount').addEventListener('input',   () => { splitsDirty = true; });
+  $$('.split-method-toggle [data-method]').forEach(b => b.addEventListener('click', () => { splitsDirty = true; }));
 
   const CATEGORY_LABELS = {
     food: 'Food & Drink', groceries: 'Groceries', transport: 'Transport',
@@ -1118,6 +1201,8 @@
 
   $('add-expense-btn').addEventListener('click', () => {
     editingExpenseId = null;
+    splitsDirty  = false;
+    editOriginal = null;
     setText('expense-sheet-title', 'Add Expense');
     $('save-expense-btn').textContent = 'Add Expense';
     setActiveCategory(null);
@@ -1144,6 +1229,8 @@
 
   function openEditExpense(exp) {
     editingExpenseId = exp.id;
+    splitsDirty  = false;
+    editOriginal = { method: exp.split_method };
     setText('expense-sheet-title', 'Edit Expense');
     $('save-expense-btn').textContent = 'Save Changes';
 
@@ -1189,7 +1276,7 @@
 
   $('save-expense-btn').addEventListener('click', async () => {
     const description = $('exp-description').value.trim();
-    const amount      = parseFloat($('exp-amount').value);
+    const amount      = Math.round(parseFloat($('exp-amount').value) * 100) / 100;
     const currency    = $('exp-currency').value;
     const paid_by     = $('exp-paid-by').value;
     const note         = $('exp-note').value.trim() || null;
@@ -1300,12 +1387,33 @@
       }
     }
 
+    // ── Universal invariant: splits must sum to the expense amount ──
+    // Round everything to cents, absorb ≤2¢ of float residue into the payer,
+    // and hard-block anything larger (e.g. a partially-claimed receipt) —
+    // a mismatch here corrupts group balances permanently.
+    splits = splits.map(s => ({ phone: s.phone, amount: Math.round(s.amount * 100) / 100 }));
+    const splitSum  = splits.reduce((s, x) => s + x.amount, 0);
+    const residual  = Math.round((amount - splitSum) * 100) / 100;
+    if (Math.abs(residual) > 0.02) {
+      if (activeSplitMethod === 'claim') {
+        showToast(`Item claims total ${fmtCurrency(splitSum, currency)} but the expense is ${fmtCurrency(amount, currency)} — assign the remaining items or adjust the amount`, 'error', 6000);
+      } else {
+        showToast(`Splits total ${fmtCurrency(splitSum, currency)} but must equal ${fmtCurrency(amount, currency)}`, 'error', 5000);
+      }
+      return;
+    }
+    if (residual !== 0) {
+      const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
+      if (payerSplit) payerSplit.amount = Math.round((payerSplit.amount + residual) * 100) / 100;
+    }
+
     const btn       = $('save-expense-btn');
     btn.disabled    = true;
     btn.textContent = 'Saving…';
 
     try {
-      const expenseData = { description, amount, currency, paid_by, split_method: activeSplitMethod, note, expense_date, category: activeCategory };
+      const savedMethod = (editingExpenseId && !splitsDirty && editOriginal) ? editOriginal.method : activeSplitMethod;
+      const expenseData = { description, amount, currency, paid_by, split_method: savedMethod, note, expense_date, category: activeCategory };
       const { error } = editingExpenseId
         ? await Groups.updateExpense(editingExpenseId, expenseData, splits)
         : await Groups.addExpense(groupId, expenseData, splits);

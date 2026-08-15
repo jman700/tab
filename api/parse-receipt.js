@@ -20,6 +20,33 @@ const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
+// Origins allowed to call this endpoint (protects the Anthropic API key from
+// being used as an open OCR proxy).
+const ALLOWED_ORIGINS = [
+  'https://tab-gray.vercel.app',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:3000',
+];
+function resolveOrigin(req) {
+  const origin = req.headers.origin || '';
+  if (ALLOWED_ORIGINS.includes(origin)) return origin;
+  if (/^https:\/\/tab-[a-z0-9-]+\.vercel\.app$/.test(origin)) return origin; // preview deploys
+  return null;
+}
+
+// Best-effort per-IP rate limit (per warm serverless instance).
+const rateBuckets = new Map();
+function rateLimited(ip) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip) || [];
+  const recent = bucket.filter(t => now - t < 60_000);
+  if (recent.length >= 10) return true;
+  recent.push(now);
+  rateBuckets.set(ip, recent);
+  return false;
+}
+
 const SYSTEM_PROMPT = `You are a receipt parser. Extract all food and drink items from receipt images.
 
 Return ONLY a valid JSON object — no markdown, no code fences, no explanation. Use this exact structure:
@@ -56,15 +83,23 @@ Rules:
 - Keep item names as close to the receipt as possible`;
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin',  '*');
+  const allowedOrigin = resolveOrigin(req);
+  res.setHeader('Access-Control-Allow-Origin',  allowedOrigin || ALLOWED_ORIGINS[0]);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Vary', 'Origin');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
+  if (!allowedOrigin)          return res.status(403).json({ error: 'Forbidden' });
 
-  const { image, mediaType } = req.body;
-  if (!image) return res.status(400).json({ error: 'No image provided' });
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  if (rateLimited(ip)) return res.status(429).json({ error: 'Too many scans — try again in a minute' });
+
+  const { image, mediaType } = req.body || {};
+  if (!image || typeof image !== 'string') return res.status(400).json({ error: 'No image provided' });
+  // 12MB body cap already applies; also refuse absurd payloads before hitting the API
+  if (image.length > 11_000_000) return res.status(413).json({ error: 'Image too large — try a smaller photo' });
 
   const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
   const type = validTypes.includes(mediaType) ? mediaType : 'image/jpeg';
@@ -143,7 +178,7 @@ export default async function handler(req, res) {
       date: (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date)))
         ? String(parsed.date)
         : null,
-      items: (parsed.items || [])
+      items: (Array.isArray(parsed.items) ? parsed.items : [])
         .map(item => ({
           name:     String(item.name     || 'Unknown Item').trim(),
           quantity: Math.max(1, parseInt(item.quantity) || 1),

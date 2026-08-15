@@ -78,11 +78,12 @@ const Groups = (() => {
     if (!inviteToken) return { error: new Error('Missing invite token') };
     const { data: group, error: e1 } = await db
       .from('groups')
-      .select('id, invite_token')
+      .select('id, invite_token, closed_at')
       .eq('id', groupId)
       .eq('invite_token', inviteToken)
       .single();
     if (e1 || !group) return { error: e1 || new Error('Invalid invite link') };
+    if (group.closed_at) return { error: new Error('This group has been finalized — invites are closed') };
 
     const { data: existing } = await db
       .from('group_members')
@@ -270,13 +271,31 @@ const Groups = (() => {
   }
 
   async function addMember(groupId, phone, displayName) {
+    // ignoreDuplicates:false so re-adding an existing member updates their
+    // display name instead of silently doing nothing.
     const { data, error } = await db
       .from('group_members')
-      .upsert({ group_id: groupId, phone, display_name: displayName }, { onConflict: 'group_id,phone', ignoreDuplicates: true })
+      .upsert({ group_id: groupId, phone, display_name: displayName }, { onConflict: 'group_id,phone', ignoreDuplicates: false })
       .select()
       .maybeSingle();
     if (error) return { error };
     return { data };
+  }
+
+  async function removeMember(groupId, phone) {
+    // Only allow removing members with no financial footprint — otherwise
+    // balances would silently change for everyone else.
+    const [splits, paid, settles] = await Promise.all([
+      db.from('expense_splits').select('expense_id, expenses!inner(group_id)').eq('phone', phone).eq('expenses.group_id', groupId).limit(1),
+      db.from('expenses').select('id').eq('group_id', groupId).eq('paid_by', phone).limit(1),
+      db.from('settlements').select('id').eq('group_id', groupId).or(`paid_by.eq.${phone},paid_to.eq.${phone}`).limit(1),
+    ]);
+    if ((splits.data || []).length > 0 || (paid.data || []).length > 0 || (settles.data || []).length > 0) {
+      return { error: new Error('has-activity') };
+    }
+    const { error } = await db.from('group_members').delete().eq('group_id', groupId).eq('phone', phone);
+    if (error) return { error };
+    return { data: true };
   }
 
   async function closeGroup(groupId, reopen = false) {
@@ -339,6 +358,7 @@ const Groups = (() => {
     addSettlement,
     getSettlements,
     addMember,
+    removeMember,
     closeGroup,
     deleteGroup,
     assignBillToGroup,

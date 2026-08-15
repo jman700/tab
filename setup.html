@@ -560,6 +560,17 @@
       const data = await res.json();
       if (data.error) throw new Error(data.error);
 
+      // A photo that produced zero items is not a receipt — don't let a
+      // hallucinated currency/tax_included flip bill settings.
+      if (!Array.isArray(data.items) || data.items.length === 0) {
+        photos[photoIdx].scanned = true;
+        renderPhotoStrip();
+        showPostUploadSections();
+        showToast('No items found in that photo — is it a receipt? Add items manually or try another photo.', 'error', 5000);
+        show($('add-photo-btn'));
+        return;
+      }
+
       // Only pull restaurant/currency/tax from the first photo
       if (isFirst) {
         if (data.restaurant && !$('bill-name').value.trim()) {
@@ -680,9 +691,18 @@
 
       row.querySelector('.item-name').addEventListener('input',  e => { items[idx].name     = e.target.value; });
       row.querySelector('.item-note').addEventListener('input',  e => { items[idx].note     = e.target.value; });
-      row.querySelector('.item-disc').addEventListener('input',  e => { items[idx].discount = toNum(e.target.value); updateTotals(); });
-      row.querySelector('.item-qty').addEventListener('input',   e => { items[idx].quantity  = toNum(e.target.value, 1); updateTotals(); });
-      row.querySelector('.item-price').addEventListener('input', e => { items[idx].price     = toNum(e.target.value);    updateTotals(); });
+      row.querySelector('.item-disc').addEventListener('input',  e => {
+        // Discount can't exceed the item price (negative effective price
+        // corrupts everyone's share ratios)
+        items[idx].discount = Math.min(Math.max(0, toNum(e.target.value)), items[idx].price || 0);
+        updateTotals();
+      });
+      row.querySelector('.item-qty').addEventListener('input',   e => {
+        // Quantity below 1 shrinks the share denominator and breaks claiming
+        items[idx].quantity = Math.max(1, Math.floor(toNum(e.target.value, 1)));
+        updateTotals();
+      });
+      row.querySelector('.item-price').addEventListener('input', e => { items[idx].price = Math.max(0, toNum(e.target.value)); updateTotals(); });
       row.querySelector('.item-delete').addEventListener('click', () => { items.splice(idx, 1); renderItems(); updateTotals(); });
     });
   }

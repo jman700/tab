@@ -474,7 +474,20 @@
       device_fingerprint: Auth.getFingerprint(),
     }).select().single();
 
-    if (!error && newGuest) {
+    if (error) {
+      // Unique-violation race (two tabs/devices joining at once) — the row
+      // exists, we just lost the insert. Recover it instead of locking the
+      // user out of claiming.
+      const { data: existing } = await db.from('guests')
+        .select('*').eq('bill_id', billId).eq('phone', user.phone).maybeSingle();
+      if (existing) {
+        if (!guests.some(g => g.id === existing.id)) guests.push(existing);
+        myGuest = existing;
+      }
+      return;
+    }
+
+    if (newGuest) {
       guests.push(newGuest);
       myGuest = newGuest;
     }
@@ -576,8 +589,18 @@
     }).join('');
   }
 
+  let itemsRerenderQueued = false;
   function renderItems() {
     const list = $('items-list');
+
+    // Don't clobber an in-progress name/note edit — realtime claim events
+    // from other guests would otherwise destroy the input mid-keystroke.
+    if (document.activeElement?.classList?.contains('item-edit-input')) {
+      itemsRerenderQueued = true;
+      return;
+    }
+    itemsRerenderQueued = false;
+
     if (!items.length) {
       list.innerHTML = '<div class="empty"><p>No items found.</p></div>';
       return;
@@ -844,45 +867,58 @@
   }
 
   // ── Claim Toggle ──────────────────────────────────────────
+  // A unit with an in-flight write ignores further taps — prevents the
+  // double-tap race where a pending optimistic row got "deleted" with a
+  // non-UUID id and the DB ended up out of sync with the UI.
+  const pendingClaimUnits = new Set();
+
   async function toggleClaim(itemId, unitIdx) {
     if (bill.status === 'closed') return;
 
     const claimPhone = kioskGuest ? kioskGuest.phone : user.phone;
     if (!kioskGuest && !myGuest) return showToast('You must join the bill first', 'error');
 
+    const unitKey = `${itemId}-${unitIdx}-${claimPhone}`;
+    if (pendingClaimUnits.has(unitKey)) return;
+
     const existing = claims.find(
       c => c.item_id === itemId && c.unit_index === unitIdx && c.guest_phone === claimPhone
     );
 
-    if (existing) {
-      claims = claims.filter(c => c.id !== existing.id);
-      renderItems();
-      renderMyTotal();
-      renderConfirmBanner();
-      await db.from('claims').delete().eq('id', existing.id);
-    } else {
-      const tmpId    = `tmp_${Date.now()}`;
-      const newClaim = { id: tmpId, bill_id: billId, item_id: itemId, unit_index: unitIdx, guest_phone: claimPhone };
-      claims.push(newClaim);
-      renderItems();
-      renderMyTotal();
-      renderConfirmBanner();
-
-      const { data: saved, error } = await db.from('claims').insert({
-        bill_id:     billId,
-        item_id:     itemId,
-        unit_index:  unitIdx,
-        guest_phone: claimPhone,
-      }).select().single();
-
-      if (error) {
-        claims = claims.filter(c => c.id !== tmpId);
+    pendingClaimUnits.add(unitKey);
+    try {
+      if (existing) {
+        claims = claims.filter(c => c.id !== existing.id);
         renderItems();
         renderMyTotal();
-        showToast('Could not claim item — try again', 'error');
+        renderConfirmBanner();
+        await db.from('claims').delete().eq('id', existing.id);
       } else {
-        claims = claims.map(c => c.id === tmpId ? saved : c);
+        const tmpId    = (crypto.randomUUID ? crypto.randomUUID() : `tmp_${Date.now()}_${Math.random()}`);
+        const newClaim = { id: tmpId, bill_id: billId, item_id: itemId, unit_index: unitIdx, guest_phone: claimPhone };
+        claims.push(newClaim);
+        renderItems();
+        renderMyTotal();
+        renderConfirmBanner();
+
+        const { data: saved, error } = await db.from('claims').insert({
+          bill_id:     billId,
+          item_id:     itemId,
+          unit_index:  unitIdx,
+          guest_phone: claimPhone,
+        }).select().single();
+
+        if (error) {
+          claims = claims.filter(c => c.id !== tmpId);
+          renderItems();
+          renderMyTotal();
+          showToast('Could not claim item — try again', 'error');
+        } else {
+          claims = claims.map(c => c.id === tmpId ? saved : c);
+        }
       }
+    } finally {
+      pendingClaimUnits.delete(unitKey);
     }
   }
 
@@ -1866,8 +1902,17 @@
     db.channel(`bill-${billId}`)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'claims', filter: `bill_id=eq.${billId}` }, onClaimsChange)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'guests', filter: `bill_id=eq.${billId}` }, onGuestsChange)
+      .on('postgres_changes', { event: '*', schema: 'tab', table: 'items',  filter: `bill_id=eq.${billId}` }, onItemsChange)
       .on('postgres_changes', { event: '*', schema: 'tab', table: 'bills',  filter: `id=eq.${billId}`      }, onBillChange)
       .subscribe();
+  }
+
+  async function onItemsChange() {
+    const { data } = await db.from('items').select('*').eq('bill_id', billId).order('position');
+    items = data || [];
+    renderItems();
+    renderMyTotal();
+    if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
   }
 
   async function onClaimsChange() {
@@ -1888,12 +1933,38 @@
   }
 
   async function onBillChange(payload) {
-    if (payload.new && payload.new.status === 'closed') {
-      bill = { ...bill, ...payload.new };
+    if (!payload.new) return;
+    const wasClosed = bill.status === 'closed';
+    bill = { ...bill, ...payload.new };
+
+    // Refresh payer state — savePayers on another device changes payers JSONB
+    if (Array.isArray(bill.payers) && bill.payers.length > 0) {
+      payers = bill.payers;
+    } else if (bill.paid_by_phone) {
+      payers = [{ phone: bill.paid_by_phone, amount: null }];
+    }
+    const payerPhones = [...new Set(payers.map(p => p.phone).filter(Boolean))];
+    const missing = payerPhones.filter(ph => !payerProfiles[ph]);
+    if (missing.length > 0) {
+      const { data: profiles } = await db.from('users').select('phone, name, venmo_handle, payment_methods').in('phone', missing);
+      for (const p of (profiles || [])) payerProfiles[p.phone] = p;
+    }
+
+    if (bill.status === 'closed' && !wasClosed) {
       show($('closed-notice'));
       hide($('owner-controls'));
-      renderItems();
+      hide($('owner-actions'));
+      showToast('The bill was closed');
+    } else if (bill.status !== 'closed' && wasClosed) {
+      hide($('closed-notice'));
+      if (isOwner) { show($('owner-controls')); show($('owner-actions')); }
+      showToast('The bill was reopened');
     }
+
+    setText('bill-name', bill.name);
+    renderItems();
+    renderMyTotal();
+    if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
   }
 
   // ── Kiosk Mode ────────────────────────────────────────────
