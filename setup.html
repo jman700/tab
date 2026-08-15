@@ -264,6 +264,12 @@
     discountAmount       = bill.discount_amount || 0;
     tipUsdAmount         = bill.tip_usd_amount || 0;
     tipInUsd             = tipUsdAmount > 0;
+    currencyCode         = bill.currency || 'USD';
+    // Sync UI state that bindEvents/HTML defaults would otherwise clobber
+    const curSel = $('currency-select');
+    if (curSel) curSel.value = currencyCode;
+    $('split-proportional').classList.toggle('active', tipSplitType === 'proportional');
+    $('split-equal').classList.toggle('active', tipSplitType === 'equal');
 
     // Load tax rows: prefer tax_items JSONB, fall back to scalar tax_amount
     if (Array.isArray(bill.tax_items) && bill.tax_items.length > 0) {

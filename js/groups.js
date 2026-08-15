@@ -200,7 +200,6 @@ const Groups = (() => {
 
     return {
       data: bills.map(bill => {
-        const paidBy     = bill.paid_by_phone || bill.created_by_phone;
         const claims     = claimsByBill[bill.id] || [];
         const items      = itemsByBill[bill.id]  || [];
         const guests     = guestsByBill[bill.id] || [];
@@ -208,21 +207,43 @@ const Groups = (() => {
           ? bill.group_participants
           : null;
 
+        // Claims are the source of truth whenever they exist — they reflect
+        // what people actually ordered. group_participants equal-split is the
+        // fallback for bills with no item claims.
         let memberShares;
-        if (participants) {
-          // Equal split among designated group participants
-          const n = participants.length;
-          const share = n > 0 ? (bill.grand_total || 0) / n : 0;
-          memberShares = participants.map(phone => ({ phone, amount: share }));
-        } else {
-          // Claims-based split among bill guests
+        if (claims.length > 0) {
           memberShares = guests.map(g => ({
             phone:  g.phone,
             amount: getPersonShare(g.phone, claims, items, guests, bill),
           }));
+        } else if (participants) {
+          const n = participants.length;
+          const share = n > 0 ? (bill.grand_total || 0) / n : 0;
+          memberShares = participants.map(phone => ({ phone, amount: share }));
+        } else {
+          memberShares = [];
         }
 
-        return { ...bill, paid_by_phone: paidBy, memberShares };
+        // Multi-payer support: bills.payers JSONB [{phone, amount}] is what the
+        // Bill Payers UI actually writes. Normalize to billPayers [{phone, amount}].
+        // Null amounts → split the grand total equally among the listed payers.
+        let billPayers;
+        if (Array.isArray(bill.payers) && bill.payers.length > 0) {
+          const withAmounts = bill.payers.filter(p => p.phone && p.amount != null && p.amount > 0);
+          if (withAmounts.length === bill.payers.length) {
+            billPayers = bill.payers.map(p => ({ phone: p.phone, amount: p.amount }));
+          } else {
+            const listed = bill.payers.filter(p => p.phone);
+            const each = listed.length > 0 ? (bill.grand_total || 0) / listed.length : 0;
+            billPayers = listed.map(p => ({ phone: p.phone, amount: p.amount != null ? p.amount : each }));
+          }
+        } else {
+          const paidBy = bill.paid_by_phone || bill.created_by_phone;
+          billPayers = [{ phone: paidBy, amount: bill.grand_total || 0 }];
+        }
+
+        const paidBy = billPayers[0]?.phone || bill.created_by_phone;
+        return { ...bill, paid_by_phone: paidBy, memberShares, billPayers };
       }),
     };
   }

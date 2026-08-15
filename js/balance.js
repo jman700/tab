@@ -32,11 +32,16 @@ const Balance = (() => {
       }
     }
 
-    // Bills: bill payer is owed back, each member's share is their debt.
-    // Invariant: memberShares include ALL members and sum to grand_total.
+    // Bills: each payer is credited what they fronted (multi-payer aware via
+    // billPayers [{phone, amount}]); each member's share is their debt.
     for (const bill of bills) {
-      if (!bill.paid_by_phone) continue;
-      addNet(bill.paid_by_phone, bill.currency, bill.grand_total);
+      const payers = Array.isArray(bill.billPayers) && bill.billPayers.length > 0
+        ? bill.billPayers
+        : (bill.paid_by_phone ? [{ phone: bill.paid_by_phone, amount: bill.grand_total }] : []);
+      if (payers.length === 0) continue;
+      for (const p of payers) {
+        addNet(p.phone, bill.currency, p.amount || 0);
+      }
       for (const share of (bill.memberShares || [])) {
         addNet(share.phone, bill.currency, -share.amount);
       }
@@ -108,7 +113,10 @@ const Balance = (() => {
       const debtor   = balances[0];                    // most negative
       const creditor = balances[balances.length - 1];  // most positive
 
-      if (Math.abs(debtor.cents) < 1 || Math.abs(creditor.cents) < 1) break;
+      // Stop when there is no actual debtor/creditor pair left. Using signed
+      // comparisons (not Math.abs) prevents emitting negative transfers when
+      // the input set isn't zero-sum (e.g. data bugs upstream).
+      if (debtor.cents > -1 || creditor.cents < 1) break;
 
       const amount = Math.min(-debtor.cents, creditor.cents);
       transfers.push({

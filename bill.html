@@ -727,6 +727,13 @@
     const target = guests.find(g => g.id === guestId);
     setText('cover-modal-name', target?.name || 'this guest');
 
+    // A guest who is covering someone can't themselves be covered (no chains —
+    // the middle guest's absorbed shares would be silently lost).
+    if (target && guests.some(g => g.covered_by_phone === target.phone)) {
+      showToast(`${target.name} is covering someone else — remove that first`, 'error');
+      return;
+    }
+
     $('cover-guest-list').innerHTML = guests
       .filter(g => g.id !== guestId && !g.covered_by_phone)
       .map(g => `<button class="btn btn-secondary btn-full" onclick="setCover('${guestId}','${escHtml(g.phone)}')">${escHtml(g.name)}</button>`)
@@ -911,10 +918,13 @@
 
     claims = claims.filter(c => c.guest_phone !== g.phone);
     guests = guests.filter(x => x.id !== guestId);
+    // Anyone this guest was covering falls back to paying their own share
+    guests = guests.map(x => x.covered_by_phone === g.phone ? { ...x, covered_by_phone: null } : x);
 
     await Promise.all([
       db.from('claims').delete().eq('bill_id', billId).eq('guest_phone', g.phone),
       db.from('guests').delete().eq('id', guestId),
+      db.from('guests').update({ covered_by_phone: null }).eq('bill_id', billId).eq('covered_by_phone', g.phone),
     ]);
 
     renderGuests();
@@ -1342,9 +1352,14 @@
     }
     if (Object.keys(paid).length === 0) return [];
 
-    const balances = guests.map(g => ({
-      phone: g.phone,
-      net: (paid[g.phone] || 0) - getPersonShare(g.phone, claims, items, guests, bill),
+    // Include payers who aren't guest rows (e.g. removed from the list after
+    // fronting money) — otherwise their credit vanishes and the whole
+    // "Who pays who" plan silently comes up empty.
+    const phoneSet = new Set(guests.map(g => g.phone));
+    for (const ph of Object.keys(paid)) phoneSet.add(ph);
+    const balances = [...phoneSet].map(phone => ({
+      phone,
+      net: (paid[phone] || 0) - getPersonShare(phone, claims, items, guests, bill),
     })).filter(b => Math.abs(b.net) > 0.005);
 
     const creditors = balances.filter(b => b.net > 0).map(b => ({ ...b })).sort((a, b) => b.net - a.net);
@@ -1524,6 +1539,7 @@
     `);
 
     // ── Payment breakdown — visible to everyone ───────────────
+    const isNonUSD = billCurrency !== 'USD';
     const hasAmountsForBreakdown = payers.length > 0 && payers.every(p => p.amount != null && p.amount > 0);
     if (hasAmountsForBreakdown) {
       const settlements = settleDebts();
@@ -1531,8 +1547,8 @@
         const rows = settlements.map(p => {
           const fromIdx   = guests.findIndex(g => g.phone === p.from);
           const toIdx     = guests.findIndex(g => g.phone === p.to);
-          const fromName  = fromIdx >= 0 ? guests[fromIdx].name : p.from;
-          const toName    = toIdx   >= 0 ? guests[toIdx].name   : p.to;
+          const fromName  = fromIdx >= 0 ? guests[fromIdx].name : (payerProfiles[p.from]?.name || Auth.formatPhone(p.from));
+          const toName    = toIdx   >= 0 ? guests[toIdx].name   : (payerProfiles[p.to]?.name   || Auth.formatPhone(p.to));
           const fromColor = getPersonColor(fromIdx >= 0 ? fromIdx : 0);
           const toColor   = getPersonColor(toIdx   >= 0 ? toIdx   : 0);
           const toProfile = payerProfiles[p.to];
@@ -1541,8 +1557,7 @@
             toMethods.unshift({ type: 'venmo', handle: toProfile.venmo_handle });
           }
           const activeMethods = toMethods.filter(m => m.handle?.trim());
-          const rawAmt    = showDual && exchangeRate ? p.amount * exchangeRate : p.amount;
-          const amtStr    = display(rawAmt);
+          const amtStr    = display(p.amount);
           const usdAmt    = isNonUSD && exchangeRate ? (p.amount * exchangeRate).toFixed(2)
                           : !isNonUSD                ? p.amount.toFixed(2) : null;
           const methodBadges = activeMethods.map(m => {
@@ -1585,7 +1600,6 @@
     const amIAPayer   = payers.some(p => p.phone === user.phone);
     const hasAmounts  = payers.length > 0 && payers.every(p => p.amount != null && p.amount > 0);
     const venmoNote   = encodeURIComponent(bill.name);
-    const isNonUSD    = billCurrency !== 'USD';
 
     function paymentCard(toPhone, rawAmount) {
       const profile = payerProfiles[toPhone];

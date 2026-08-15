@@ -45,7 +45,8 @@ const Auth = (() => {
     const user = getUser();
     if (!user) {
       if (window.location.pathname !== '/') {
-        sessionStorage.setItem('tab_return_url', window.location.href);
+        // Store a same-origin relative URL so the login page's safety check accepts it
+        sessionStorage.setItem('tab_return_url', window.location.pathname + window.location.search);
       }
       window.location.href = '/';
       return null;

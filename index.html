@@ -31,6 +31,9 @@
         tab
       </div>
       <p class="auth-tagline">Split bills beautifully</p>
+      <div class="hidden" id="invite-banner" style="margin-top:12px;padding:10px 14px;background:var(--accent-light);border:1px solid rgba(184,135,42,0.3);border-radius:var(--radius-sm);font-size:13px;color:var(--text-2);text-align:center;">
+        You've been invited to split <strong id="invite-bill-name" style="color:var(--accent);"></strong> — sign in to claim your items.
+      </div>
     </div>
 
     <div class="auth-form" id="login-form">
@@ -82,6 +85,20 @@
   const nameInput  = $('name-input');
   const phoneInput = $('phone-input');
   const loginBtn   = $('login-btn');
+
+  // Show invite context when arriving from a shared bill link
+  (async () => {
+    const ret = sessionStorage.getItem('tab_return_url') || '';
+    const m = ret.match(/^\/bill\/([0-9a-f-]{36})/i);
+    if (!m) return;
+    try {
+      const { data } = await db.from('bills').select('name').eq('id', m[1]).single();
+      if (data?.name) {
+        setText('invite-bill-name', data.name);
+        show($('invite-banner'));
+      }
+    } catch { /* non-critical */ }
+  })();
 
   phoneInput.addEventListener('input', () => {
     let digits = phoneInput.value.replace(/\D/g, '');

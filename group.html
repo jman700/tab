@@ -275,8 +275,16 @@
     realtimeTimer = setTimeout(async () => {
       await loadExpenses();
       const balancesVisible = $('balances-tab').style.display !== 'none';
-      if (balancesVisible) await loadBalances();
-      else balancesLoaded = false; // force fresh load next time the tab opens
+      if (balancesVisible) {
+        await loadBalances();
+        // Keep the settle-up (simplified) view in sync too — stale transfer
+        // cards are how double-settlements happen.
+        if (showingSimplified) {
+          renderSimplified(Balance.simplify(window._lastBalances || []));
+        }
+      } else {
+        balancesLoaded = false; // force fresh load next time the tab opens
+      }
     }, 400);
   }
 
@@ -438,7 +446,13 @@
       const adjustedBills = allBills.map(bill => {
         const filteredShares = (bill.memberShares || []).filter(s => memberPhones.has(s.phone));
         const groupTotal     = filteredShares.reduce((s, x) => s + x.amount, 0);
-        return { ...bill, grand_total: groupTotal, memberShares: filteredShares };
+        // Scale payer credits by the same member-only ratio so the bill stays
+        // zero-sum inside the group (non-member payers are dropped by toUSD
+        // anyway; non-member SHARES are excluded here).
+        const fullTotal = (bill.memberShares || []).reduce((s, x) => s + x.amount, 0);
+        const ratio     = fullTotal > 0 ? groupTotal / fullTotal : 0;
+        const scaledPayers = (bill.billPayers || []).map(p => ({ phone: p.phone, amount: (p.amount || 0) * ratio }));
+        return { ...bill, grand_total: groupTotal, memberShares: filteredShares, billPayers: scaledPayers };
       });
 
       const rates    = await Balance.fetchRates(currencies);
@@ -446,6 +460,7 @@
       const byMember = Balance.toUSD(rawNet, members, rates);
 
       window._lastBalances = byMember;
+      window._lastRawNet   = rawNet;
 
       renderBalances(byMember);
       balancesLoaded = true;
@@ -591,15 +606,18 @@
   }
 
   function renderBillCard(bill) {
-    const payer     = members.find(m => m.phone === (bill.paid_by_phone || bill.created_by_phone));
-    const payerName = payer ? payer.display_name : 'Unknown';
+    const payerPhones = Array.isArray(bill.billPayers) && bill.billPayers.length > 0
+      ? bill.billPayers.map(p => p.phone)
+      : [bill.paid_by_phone || bill.created_by_phone];
+    const payerNames = payerPhones.map(ph => members.find(m => m.phone === ph)?.display_name || 'Unknown');
+    const payerName  = payerNames.length > 1
+      ? `${payerNames[0]} +${payerNames.length - 1}`
+      : payerNames[0];
     const myShare   = (bill.memberShares || []).find(s => s.phone === user.phone);
     const myAmt     = myShare ? fmtCurrency(myShare.amount, bill.currency || 'USD') : null;
-    const iAmPayer  = (bill.paid_by_phone || bill.created_by_phone) === user.phone;
-    const canUnlink = bill.created_by_phone === user.phone;
-    const participants = Array.isArray(bill.group_participants) && bill.group_participants.length > 0
-      ? bill.group_participants.length
-      : (bill.memberShares || []).length;
+    const iAmPayer  = payerPhones.includes(user.phone);
+    const canUnlink = bill.created_by_phone === user.phone && !group?.closed_at;
+    const participants = (bill.memberShares || []).length;
 
     return `
       <div class="bill-card fade-up" style="cursor:pointer;" onclick="navigateTo('/bill/${escHtml(bill.id)}')">
@@ -1327,7 +1345,13 @@
 
   function renderSimplified(transfers) {
     if (transfers.length === 0) {
-      setHTML('simplified-list', `
+      const hasPartial = (window._lastBalances || []).some(m => m.partial);
+      setHTML('simplified-list', hasPartial ? `
+        <div class="empty">
+          <h3>Exchange rate unavailable</h3>
+          <p>Some balances are in a currency we couldn't convert right now, so the transfer plan can't be computed. Check the Balances tab for per-currency amounts and try again shortly.</p>
+        </div>
+      ` : `
         <div class="empty">
           <div class="empty-icon">✓</div>
           <h3>All settled up</h3>
@@ -1455,11 +1479,39 @@
     btn.textContent = 'Recording…';
 
     try {
+      // Guard against double-recording: re-derive the current transfer plan
+      // from fresh data and confirm this exact debt still exists (the other
+      // party may have recorded it while this sheet was open).
+      balancesLoaded = false;
+      await loadBalances();
+      const freshTransfers = Balance.simplify(window._lastBalances || []);
+      const stillOwed = freshTransfers.find(t =>
+        t.from === pendingSettle.from && t.to === pendingSettle.to &&
+        Math.abs(t.amount - pendingSettle.amount) < 0.01);
+      if (!stillOwed) {
+        closeSheet('settle-backdrop', 'settle-sheet');
+        showToast('Already settled — balances are up to date', 'success');
+        pendingSettle = null;
+        if (showingSimplified) renderSimplified(freshTransfers);
+        return;
+      }
+
+      // Record in the debt's own currency when the balance is single-currency,
+      // so a later exchange-rate move can't re-open a settled group.
+      const debtorBuckets = Object.entries((window._lastRawNet || {})[pendingSettle.from] || {})
+        .filter(([, amt]) => Math.abs(amt) >= 0.01);
+      let settleCurrency = 'USD';
+      let settleAmount   = pendingSettle.amount;
+      if (debtorBuckets.length === 1 && debtorBuckets[0][0] !== 'USD') {
+        settleCurrency = debtorBuckets[0][0];
+        settleAmount   = Math.abs(debtorBuckets[0][1]);
+      }
+
       const { error } = await Groups.addSettlement(groupId, {
         paid_by:  pendingSettle.from,
         paid_to:  pendingSettle.to,
-        amount:   pendingSettle.amount,
-        currency: 'USD',
+        amount:   settleAmount,
+        currency: settleCurrency,
         method:   activeSettleMethod,
         note:     $('settle-note').value.trim() || null,
       });
