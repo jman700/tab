@@ -14,6 +14,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="https://tab-gray.vercel.app/og-image.png" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 36'><rect x='1.5' y='1.5' width='27' height='30' rx='3' fill='%23B8872A' fill-opacity='0.15' stroke='%23B8872A' stroke-width='2'/><path d='M7 12h16M7 18h16M7 24h10' stroke='%23B8872A' stroke-width='2.5' stroke-linecap='round'/></svg>" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -51,6 +53,7 @@
     <button class="toggle-btn active" id="tab-expenses">Expenses</button>
     <button class="toggle-btn" id="tab-balances">Balances</button>
     <button class="toggle-btn" id="tab-members">Members</button>
+    <button class="toggle-btn" id="tab-activity">Activity</button>
   </div>
 
   <!-- Expenses tab -->
@@ -76,6 +79,11 @@
       </div>
     </div>
     <div id="simplified-list" style="display:none;"></div>
+  </div>
+
+  <!-- Activity tab -->
+  <div id="activity-tab" style="display:none;">
+    <div id="group-activity-list"></div>
   </div>
 
   <!-- Members tab -->
@@ -412,15 +420,34 @@
   $('tab-expenses').addEventListener('click', () => switchTab('expenses'));
   $('tab-balances').addEventListener('click', () => switchTab('balances'));
   $('tab-members').addEventListener('click',  () => switchTab('members'));
+  $('tab-activity').addEventListener('click', () => switchTab('activity'));
 
   function switchTab(tab) {
     $('expenses-tab').style.display  = tab === 'expenses' ? '' : 'none';
     $('balances-tab').style.display  = tab === 'balances' ? '' : 'none';
     $('members-tab').style.display   = tab === 'members'  ? '' : 'none';
+    $('activity-tab').style.display  = tab === 'activity' ? '' : 'none';
     $('tab-expenses').classList.toggle('active', tab === 'expenses');
     $('tab-balances').classList.toggle('active', tab === 'balances');
     $('tab-members').classList.toggle('active', tab === 'members');
+    $('tab-activity').classList.toggle('active', tab === 'activity');
     if (tab === 'balances' && !balancesLoaded) loadBalances();
+    if (tab === 'activity') loadGroupActivity();
+  }
+
+  async function loadGroupActivity() {
+    setHTML('group-activity-list', '<div class="bill-card-skeleton"><div class="skeleton" style="height:14px;width:60%;margin-bottom:8px;"></div><div class="skeleton" style="height:14px;width:45%;"></div></div>');
+    const { data } = await db.from('activity')
+      .select('*').eq('group_id', groupId)
+      .order('created_at', { ascending: false }).limit(80);
+    const rows = data || [];
+    setHTML('group-activity-list', rows.length === 0
+      ? '<div class="empty"><h3>No activity yet</h3><p>Expenses, settlements, and member changes will show up here.</p></div>'
+      : rows.map(a => `
+          <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);">
+            <span style="font-size:13.5px;color:var(--text-2);">${escHtml(describeActivity(a))}</span>
+            <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;white-space:nowrap;">${timeAgo(a.created_at)}</span>
+          </div>`).join(''));
   }
 
   // ── Members tab ───────────────────────────────────────────
@@ -464,6 +491,7 @@
         setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
         renderMembers();
         showToast(`${name} removed`, 'success');
+        logActivity({ groupId, verb: 'member_removed', detail: { name } });
       });
     });
   }
@@ -661,6 +689,7 @@
         balancesLoaded = false;
         await loadExpenses();
         showToast('Expense deleted', 'success');
+        logActivity({ groupId, verb: 'expense_deleted', detail: { description: exp.description, amount: fmtCurrency(exp.amount, exp.currency) } });
       });
     });
 
@@ -675,6 +704,7 @@
         balancesLoaded = false;
         await loadExpenses();
         showToast('Bill moved back to Bills tab', 'success');
+        logActivity({ groupId, verb: 'bill_unlinked', detail: {} });
       });
     });
   }
@@ -1435,6 +1465,7 @@
 
       closeSheet('expense-backdrop', 'expense-sheet');
       showToast(editingExpenseId ? 'Expense updated' : 'Expense added', 'success');
+      logActivity({ groupId, verb: editingExpenseId ? 'expense_edited' : 'expense_added', detail: { description, amount: fmtCurrency(amount, currency) } });
       editingExpenseId = null;
       balancesLoaded = false;
       await loadExpenses();
@@ -1510,6 +1541,8 @@
           </div>` : isYouReceiving ? `
           <div class="bill-card-footer" style="gap:8px;margin-top:8px;align-items:center;">
             <span style="flex:1;font-size:13px;color:var(--text-muted);">Awaiting payment from ${escHtml(t.fromName)}</span>
+            <a href="${escHtml(smsReminderLink(`Hey ${t.fromName.split(' ')[0]}! Reminder — you owe me ${fmtCurrency(t.amount, 'USD')} for "${group?.name || 'our group'}". Settle up here: ${window.location.origin}/group.html?id=${groupId}`))}"
+               class="btn btn-ghost btn-sm" style="font-size:12px;" onclick="event.stopPropagation()">Remind</a>
             <button class="btn btn-secondary btn-sm mark-settled-inline-btn"
                data-from="${escHtml(t.from)}" data-from-name="${escHtml(t.fromName)}"
                data-to="${escHtml(t.to)}"     data-to-name="${escHtml(t.toName)}"
@@ -1641,6 +1674,7 @@
 
       closeSheet('settle-backdrop', 'settle-sheet');
       showToast('Settlement recorded', 'success');
+      logActivity({ groupId, verb: 'settled', detail: { from: pendingSettle.fromName, to: pendingSettle.toName, amount: fmtCurrency(settleAmount, settleCurrency) } });
       pendingSettle     = null;
       showingSimplified = false;
       $('simplify-btn').textContent = 'Settle Up';
@@ -1680,6 +1714,7 @@
       if (error) { showToast('Could not add member', 'error'); return; }
       closeSheet('add-member-backdrop', 'add-member-sheet');
       showToast(`${name} added`, 'success');
+      logActivity({ groupId, verb: 'member_added', detail: { name } });
       const { data: m } = await Groups.getMembers(groupId);
       members = m || [];
       setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
@@ -1735,6 +1770,7 @@
         $('simplified-list').style.display = '';
         renderSimplified(Balance.simplify(window._lastBalances || []));
         showToast('Group finalized', 'success');
+        logActivity({ groupId, verb: 'finalized' });
       } else {
         group.closed_at = null;
         hide($('closed-banner'));
@@ -1746,6 +1782,7 @@
         $('simplified-list').style.display = 'none';
         switchTab('expenses');
         showToast('Group reopened', 'success');
+        logActivity({ groupId, verb: 'reopened', detail: { what: 'the group' } });
       }
       btn.textContent = group.closed_at ? 'Reopen Group' : 'Finalize Group';
     } finally {
@@ -1863,6 +1900,11 @@
   });
 
   init();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
 </script>
 </body>
 </html>

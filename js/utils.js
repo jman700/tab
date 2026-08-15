@@ -353,6 +353,67 @@ function confirmDialog({ title = 'Are you sure?', message = '', confirmLabel = '
   });
 }
 
+// ── Activity log ────────────────────────────────────────────
+// Fire-and-forget audit trail. Money disputes get resolved by the log.
+// verb examples: 'claimed', 'unclaimed', 'joined', 'guest_added',
+// 'guest_removed', 'closed', 'reopened', 'expense_added', 'expense_edited',
+// 'expense_deleted', 'settled', 'member_added', 'member_removed',
+// 'bill_linked', 'bill_unlinked', 'finalized'
+function logActivity({ billId = null, groupId = null, verb, detail = {} }) {
+  try {
+    const u = Auth.getUser();
+    if (!u) return;
+    db.from('activity').insert({
+      bill_id:     billId,
+      group_id:    groupId,
+      actor_phone: u.phone,
+      actor_name:  u.name,
+      verb,
+      detail,
+    }).then(() => {});
+  } catch { /* never block the action being logged */ }
+}
+
+function describeActivity(a) {
+  const d = a.detail || {};
+  const who = a.actor_name;
+  switch (a.verb) {
+    case 'claimed':         return `${who} claimed ${d.item || 'an item'}`;
+    case 'unclaimed':       return `${who} unclaimed ${d.item || 'an item'}`;
+    case 'joined':          return `${who} joined the bill`;
+    case 'guest_added':     return `${who} added ${d.name || 'a guest'}`;
+    case 'guest_removed':   return `${who} removed ${d.name || 'a guest'}`;
+    case 'closed':          return `${who} closed the bill`;
+    case 'reopened':        return `${who} reopened ${d.what || 'the bill'}`;
+    case 'expense_added':   return `${who} added "${d.description || 'an expense'}" (${d.amount || ''})`;
+    case 'expense_edited':  return `${who} edited "${d.description || 'an expense'}"`;
+    case 'expense_deleted': return `${who} deleted "${d.description || 'an expense'}" (${d.amount || ''})`;
+    case 'settled':         return `${who} recorded ${d.from || '?'} paying ${d.to || '?'} ${d.amount || ''}`;
+    case 'member_added':    return `${who} added ${d.name || 'a member'}`;
+    case 'member_removed':  return `${who} removed ${d.name || 'a member'}`;
+    case 'bill_linked':     return `${who} moved bill "${d.name || ''}" into the group`;
+    case 'bill_unlinked':   return `${who} removed bill "${d.name || ''}" from the group`;
+    case 'finalized':       return `${who} finalized the group`;
+    default:                return `${who} — ${a.verb}`;
+  }
+}
+
+function timeAgo(ts) {
+  const s = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+  if (s < 60)     return 'just now';
+  if (s < 3600)   return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400)  return `${Math.floor(s / 3600)}h ago`;
+  if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
+  return formatDateShort(ts);
+}
+
+// ── SMS reminder deep link ──────────────────────────────────
+// `sms:?&body=` opens the user's Messages app with prefilled text on both
+// iOS and Android. No recipient — the sender picks who to text.
+function smsReminderLink(message) {
+  return `sms:?&body=${encodeURIComponent(message)}`;
+}
+
 // ── Clipboard ───────────────────────────────────────────────
 async function copyToClipboard(text) {
   try {

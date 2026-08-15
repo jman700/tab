@@ -19,7 +19,9 @@ const Auth = (() => {
   function setUser(name, phone) {
     const user = {
       name:        name.trim(),
-      phone:       normalizePhone(phone),
+      // '@guest_…' placeholder identities (zero-login claiming) pass through
+      // untouched; real phones get normalized.
+      phone:       String(phone).startsWith('@') ? String(phone) : normalizePhone(phone),
       fingerprint: getFingerprint(),
     };
     localStorage.setItem(USER_KEY, JSON.stringify(user));
