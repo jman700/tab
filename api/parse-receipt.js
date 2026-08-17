@@ -49,9 +49,14 @@ function rateLimited(ip) {
 
 const SYSTEM_PROMPT = `You are a receipt parser. Extract all food and drink items from receipt images.
 
+You handle BOTH photos of paper receipts AND screenshots of digital/delivery receipts
+(DoorDash, Uber Eats, Grubhub, Postmates, Seamless, Deliveroo, Just Eat, Rappi, iFood,
+Instacart, Amazon, or an emailed order confirmation).
+
 Return ONLY a valid JSON object — no markdown, no code fences, no explanation. Use this exact structure:
 {
-  "restaurant": "restaurant name if visible, otherwise null",
+  "restaurant": "restaurant or merchant name if visible, otherwise null",
+  "source":     "doordash",
   "currency":   "MXN",
   "items": [
     {
@@ -62,23 +67,42 @@ Return ONLY a valid JSON object — no markdown, no code fences, no explanation.
     }
   ],
   "taxes": [
-    { "label": "Tax", "amount": 3.50 }
+    { "label": "Tax", "amount": 3.50 },
+    { "label": "Delivery Fee", "amount": 2.99 }
   ],
   "tax_included": false,
+  "tip":          7.50,
+  "discount":     5.00,
   "date":         "2024-03-15"
 }
 
 Rules:
 - "currency" is the ISO 4217 code (e.g. USD, MXN, EUR, GBP, JPY, CAD, AUD, BRL). Detect from currency symbols, words like "pesos", "euros", "yenes", price formatting, or country context. Default to "USD" if genuinely unclear.
+- "source" identifies where the receipt came from: "doordash", "ubereats", "grubhub", "postmates", "deliveroo", "justeat", "rappi", "ifood", "instacart", "amazon", "email", or "paper" for a photographed paper receipt. Use "paper" if unsure.
 - "price" is the price per unit (not total for the line)
 - "quantity" is the number of units ordered
+- "note" captures item modifiers/options printed under an item (e.g. "no onions, extra cheese", "Large"). Combine multiple modifiers into one string. Use null if none.
 - "tax_included" is true only if tax is already baked into item prices (no separate tax line on the receipt)
 - "date" is the date printed on the receipt in YYYY-MM-DD format, or null if not visible or not a date you're confident about
-- "taxes" is an array of all separate tax/fee lines on the receipt (Tax, IVA, VAT, Service Fee, etc.). Each entry has a "label" (as printed) and "amount". If no separate tax lines, use an empty array [].
-- If tax_included is true, set "taxes" to [].
-- Use separate entries in "taxes" for distinct tax lines (e.g. food tax + alcohol tax = two entries).
+
+TAXES AND FEES:
+- "taxes" is an array of every separate tax AND fee line: Tax, IVA, VAT, Service Fee, Delivery Fee, Small Order Fee, Priority Fee, Regulatory Response Fee, Bag Fee, Checkout Fee, Booking Fee, etc.
+- Each entry has a "label" exactly as printed on the receipt and an "amount".
+- These are shared costs split across everyone, so capture them all. If none, use an empty array [].
+- If tax_included is true, still include separate FEE lines (delivery/service fees are charged on top even when tax is included); only omit the tax line itself.
+- Use separate entries for distinct lines (food tax + alcohol tax = two entries).
+
+TIP (important for digital receipts):
+- "tip" is the tip/gratuity amount ALREADY CHARGED on this receipt, as a number. Delivery receipts almost always include a tip the customer already chose, and auto-gratuity appears on many paper restaurant receipts too.
+- Set "tip" to 0 if there is no tip line, or if the tip line reads $0.00 / "No tip".
+- Never include the tip as an item and never include it in "taxes".
+
+DISCOUNTS:
+- "discount" is the total of any promotion, coupon, credit, or comp applied to the order (e.g. "Promotion -$5.00", "DashPass savings", "Buy 1 Get 1", "Manager comp"), as a POSITIVE number. Use 0 if none.
+- Do not subtract the discount from item prices — report items at their listed price and the discount separately.
+
+GENERAL:
 - Do NOT include items with $0 price (complimentary items, service charges listed as $0)
-- Do NOT include tip/gratuity as an item
 - If you cannot confidently read a price, make your best estimate
 - Keep item names as close to the receipt as possible`;
 
@@ -169,12 +193,19 @@ export default async function handler(req, res) {
     // Keep scalar `tax` for backward compat — sum of all tax lines
     const taxTotal = taxes.reduce((s, t) => s + t.amount, 0);
 
+    const VALID_SOURCES = ['doordash','ubereats','grubhub','postmates','deliveroo','justeat','rappi','ifood','instacart','amazon','email','paper'];
+    const src = String(parsed.source || 'paper').toLowerCase().trim();
+
     const sanitized = {
       restaurant:   parsed.restaurant || null,
+      source:       VALID_SOURCES.includes(src) ? src : 'paper',
       currency:     validCurrencies.includes(detectedCurrency) ? detectedCurrency : 'USD',
       taxes,
       tax:          taxTotal,
       tax_included: Boolean(parsed.tax_included),
+      // Tip already charged on the receipt — the app must NOT add another tip on top
+      tip:          Math.max(0, Math.round((parseFloat(parsed.tip) || 0) * 100) / 100),
+      discount:     Math.max(0, Math.round((parseFloat(parsed.discount) || 0) * 100) / 100),
       date: (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date)))
         ? String(parsed.date)
         : null,

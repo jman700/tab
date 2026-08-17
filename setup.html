@@ -56,8 +56,14 @@
              style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;" />
       <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></div>
       <p>Tap to upload a receipt photo</p>
-      <span>JPG, PNG, HEIC supported</span>
+      <span>Or a screenshot from DoorDash, Uber&nbsp;Eats, Grubhub…</span>
     </label>
+    <p class="text-muted mt-8" style="font-size:12px;line-height:1.5;">
+      Screenshots work just as well as photos — delivery fees and any tip you already
+      paid get picked up automatically. On desktop you can paste one with
+      <kbd style="font-family:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:11px;">Ctrl/⌘ V</kbd>.
+    </p>
+    <p class="hidden mt-8" id="scan-source-note" style="font-size:12px;color:var(--accent-text);font-weight:500;"></p>
     <div class="photo-strip hidden" id="photo-strip"></div>
     <img id="receipt-preview" class="upload-preview hidden" alt="Receipt" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" />
     <button class="btn btn-primary btn-full mt-8 hidden" id="scan-btn">Scan Receipt →</button>
@@ -136,6 +142,7 @@
       </div>
     </div>
     <p class="text-muted mt-4 hidden" style="font-size:12px;" id="tip-usd-note"></p>
+    <p class="hidden mt-4" id="tip-detected-note" style="font-size:12px;color:var(--accent-text);font-weight:500;line-height:1.45;"></p>
     <div style="margin-top:14px;">
       <label class="label mb-8" style="display:block;">Split tip</label>
       <div class="toggle-group">
@@ -480,6 +487,18 @@
   }
 
   // ── File handling + OCR ───────────────────────────────────
+  // Paste a screenshot straight from the clipboard (Ctrl/Cmd+V) — how most
+  // people have a DoorDash/Uber Eats receipt on desktop.
+  document.addEventListener('paste', e => {
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (!item) return;
+    const file = item.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    selectFile(file);
+    showToast('Screenshot pasted — tap Scan', 'success');
+  });
+
   function selectFile(file) {
     if (!file) return;
     if (file.type && !file.type.startsWith('image/')) {
@@ -583,12 +602,25 @@
           $('currency-select').value = currencyCode;
         }
         taxIncluded = data.tax_included || false;
-        if (taxIncluded) {
+        const scannedLines = (Array.isArray(data.taxes) ? data.taxes : [])
+          .map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount) }))
+          .filter(t => t.amount > 0);
+        // Delivery receipts often bake tax into prices but still charge separate
+        // delivery/service fees — keep those even when tax_included is true.
+        const feeOnly = scannedLines.filter(t => !/^(tax|iva|vat|gst|hst|pst|sales tax)$/i.test(t.label.trim()));
+
+        if (taxIncluded && feeOnly.length > 0) {
+          taxRows = feeOnly;
+          setText('tax-note', 'Tax included in prices. Fees below are split across everyone.');
+        } else if (taxIncluded) {
           taxRows = [];
           setText('tax-note', 'Tax is included in item prices above.');
-        } else if (Array.isArray(data.taxes) && data.taxes.length > 0) {
-          taxRows = data.taxes.map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount) }));
-          setText('tax-note', 'Tax lines detected from receipt.');
+        } else if (scannedLines.length > 0) {
+          taxRows = scannedLines;
+          const hasFees = feeOnly.length > 0;
+          setText('tax-note', hasFees
+            ? 'Taxes and fees detected — these are split across everyone.'
+            : 'Tax lines detected from receipt.');
         } else if (data.tax > 0) {
           taxRows = [{ label: 'Tax', amount: toNum(data.tax) }];
           setText('tax-note', 'Tax detected from receipt.');
@@ -597,6 +629,42 @@
           setText('tax-note', '');
         }
         renderTaxRows();
+
+        // ── Discount already applied on the receipt ──────────
+        const scannedDiscount = toNum(data.discount);
+        if (scannedDiscount > 0) {
+          discountAmount = scannedDiscount;
+          $('discount-input').value = scannedDiscount.toFixed(2);
+        }
+
+        // ── Tip already charged (delivery receipts, auto-gratuity) ──
+        // Critical: without this the app stacks a default 20% on top of a tip
+        // the customer already paid at checkout.
+        const isDigital     = data.source && data.source !== 'paper';
+        const scannedTip    = toNum(data.tip);
+        if (scannedTip > 0) {
+          tipIsFixed  = true;
+          tipInUsd    = false;
+          tipFixedAmt = scannedTip;
+          applyFixedTipUI(scannedTip);
+          setText('tip-detected-note', `${fmtCurrency(scannedTip, currencyCode)} tip already on this receipt — included below, not added again.`);
+          show($('tip-detected-note'));
+        } else if (isDigital) {
+          // Digital receipt with no tip line: the tip choice was already made
+          // at checkout, so don't default to 20%.
+          tipIsFixed = false;
+          tipPct     = 0;
+          setActiveTipBtn(0);
+          setText('tip-detected-note', 'No tip on this receipt — add one below if you want to.');
+          show($('tip-detected-note'));
+        } else {
+          hide($('tip-detected-note'));
+        }
+
+        if (isDigital) {
+          setText('scan-source-note', `${SOURCE_LABELS[data.source] || 'Digital'} receipt detected.`);
+          show($('scan-source-note'));
+        }
       }
 
       // Merge items from this photo into the running list
@@ -794,6 +862,31 @@
     setText('t-tip-label', tipLabel);
     setText('t-tip',       fmtCurrency(tip,   currencyCode));
     setText('t-total',     fmtCurrency(grand,  currencyCode));
+  }
+
+  const SOURCE_LABELS = {
+    doordash: 'DoorDash', ubereats: 'Uber Eats', grubhub: 'Grubhub',
+    postmates: 'Postmates', deliveroo: 'Deliveroo', justeat: 'Just Eat',
+    rappi: 'Rappi', ifood: 'iFood', instacart: 'Instacart',
+    amazon: 'Amazon', email: 'Emailed',
+  };
+
+  // Put the tip controls into fixed-amount mode showing `amt` (used when a
+  // receipt already includes a tip, so we never stack a % on top of it).
+  function applyFixedTipUI(amt) {
+    $$('.tip-btn').forEach(b => b.classList.toggle('active', b.dataset.val === 'custom'));
+    show($('tip-custom-row'));
+    $('tip-type-fixed').classList.add('active');
+    $('tip-type-pct').classList.remove('active');
+    $('tip-cur-local').classList.add('active');
+    $('tip-cur-usd').classList.remove('active');
+    hide($('tip-usd-note'));
+    if (currencyCode !== 'USD') show($('tip-currency-toggle'));
+    const inp = $('tip-custom-input');
+    inp.placeholder = '0.00';
+    inp.removeAttribute('max');
+    inp.step  = '0.01';
+    inp.value = amt.toFixed(2);
   }
 
   function setActiveTipBtn(pct) {
