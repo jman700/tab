@@ -57,3 +57,13 @@ ALTER TABLE tab.bills ADD COLUMN IF NOT EXISTS paid_by_phone TEXT;
 
 ## SESSION START
 At the start of every session: read `HANDOFF.md` and `.claude/memory/*.md` before doing anything else. These files contain the current project state and exact next step. Do not rely on git log or assumptions — read the files.
+
+## Migration rules (Supabase default privileges, 2026-10-22 / 2026-10-30)
+
+New tables, functions and views get NO browser-role access by default any more. Every new migration must:
+
+- **table:** `enable row level security` + explicit minimal `grant ... to authenticated` (anon only for public-by-design data) + `grant all ... to service_role` (+ sequences).
+- **function:** `revoke execute ... from public, anon, authenticated`, then grant only what is needed; `set search_path`.
+- **view:** `with (security_invoker = on)` - re-state it on every `create or replace view`.
+
+Copy-paste template and details: `docs/MIGRATION_RULES.md`. Enforced for migrations dated on/after 2026-10-22 by `scripts/check-migration-rules.cjs` (`node scripts/check-migration-rules.cjs`).
