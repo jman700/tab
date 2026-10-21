@@ -242,12 +242,13 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
-<script src="/js/user-search.js"></script>
-<script src="/js/groups.js"></script>
-<script src="/js/balance.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
+<script src="/js/user-search.js?v=c1"></script>
+<script src="/js/groups.js?v=c1"></script>
+<script src="/js/balance.js?v=c1"></script>
 <script>
   const user = Auth.requireAuth();
   if (!user) throw new Error('Not authenticated');
@@ -313,10 +314,11 @@
     onGroupDataChange();
   }
 
-  async function onGroupMetaChange(payload) {
-    if (!payload.new) return;
+  async function onGroupMetaChange() {
+    const { data: fresh } = await Groups.getGroup(groupId);
+    if (!fresh || !group) return;
     const wasClosed = !!group.closed_at;
-    group = { ...group, ...payload.new };
+    group = { ...group, ...fresh };
     setText('group-name', group.name);
     document.title = `Tab — ${group.name}`;
     if (!!group.closed_at !== wasClosed) {
@@ -340,13 +342,12 @@
   }
 
   function subscribeRealtime() {
-    db.channel(`group-${groupId}`)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'expenses',      filter: `group_id=eq.${groupId}` }, onGroupDataChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'settlements',   filter: `group_id=eq.${groupId}` }, onGroupDataChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'bills',         filter: `group_id=eq.${groupId}` }, onGroupDataChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'group_members', filter: `group_id=eq.${groupId}` }, onMembersChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'groups',        filter: `id=eq.${groupId}`       }, onGroupMetaChange)
-      .subscribe();
+    // Server broadcasts a data-free ping { t: [changed tables] }; we refetch through the API.
+    subscribeTopic(`group-${groupId}`, tables => {
+      if (tables.includes('members')) onMembersChange();
+      if (tables.includes('group'))   onGroupMetaChange();
+      if (tables.some(t => t === 'expenses' || t === 'settlements' || t === 'bills')) onGroupDataChange();
+    });
   }
 
   async function loadGroup() {
@@ -390,10 +391,8 @@
 
       // Load payment profiles so settle-up Venmo links can carry recipients
       try {
-        const phones = members.map(mm => mm.phone);
-        const { data: profiles } = await db.from('users').select('phone, name, venmo_handle, payment_methods').in('phone', phones);
-        memberProfiles = {};
-        for (const p of (profiles || [])) memberProfiles[p.phone] = p;
+        const { data: profiles } = await Groups.getMemberProfiles(groupId);
+        memberProfiles = profiles || {};
       } catch { /* non-critical */ }
 
       if (g.created_by === user.phone) {
@@ -445,9 +444,7 @@
 
   async function loadGroupActivity() {
     setHTML('group-activity-list', '<div class="bill-card-skeleton"><div class="skeleton" style="height:14px;width:60%;margin-bottom:8px;"></div><div class="skeleton" style="height:14px;width:45%;"></div></div>');
-    const { data } = await db.from('activity')
-      .select('*').eq('group_id', groupId)
-      .order('created_at', { ascending: false }).limit(80);
+    const { data } = await Api.call('activity_list', { group_id: groupId });
     const rows = data || [];
     setHTML('group-activity-list', rows.length === 0
       ? '<div class="empty"><h3>No activity yet</h3><p>Expenses, settlements, and member changes will show up here.</p></div>'
@@ -1289,7 +1286,7 @@
     try {
       const res = await fetch('/api/parse-expense', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
         body: JSON.stringify({ text, members: members.map(m => m.display_name) }),
       });
       const data = await res.json();
@@ -1514,7 +1511,7 @@
       const expenseData = { description, amount, currency, paid_by, split_method: savedMethod, note, expense_date, category: activeCategory };
       if (pendingExpensePhoto) expenseData.receipt_url = pendingExpensePhoto;
       const { error } = editingExpenseId
-        ? await Groups.updateExpense(editingExpenseId, expenseData, splits)
+        ? await Groups.updateExpense(editingExpenseId, expenseData, splits, groupId)
         : await Groups.addExpense(groupId, expenseData, splits);
 
       if (error) {
@@ -1947,7 +1944,7 @@
 
       const res = await fetch('/api/parse-receipt', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
         body:    JSON.stringify({ image: base64, mediaType }),
       });
       if (!res.ok) throw new Error(`Server error ${res.status}`);
@@ -1957,10 +1954,11 @@
       // Persist the receipt photo so the expense keeps its evidence
       try {
         const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-        const path  = `expenses/${groupId}/${Date.now()}.jpg`;
-        const { error: upErr } = await db.storage.from('receipts').upload(path, bytes.buffer, { contentType: 'image/jpeg', upsert: true });
-        if (!upErr) {
-          pendingExpensePhoto = db.storage.from('receipts').getPublicUrl(path).data.publicUrl;
+        // Private bucket: the server issues a signed upload slot for this group's receipts.
+        const { data: slot, error: slotErr } = await Api.call('receipt_upload', { kind: 'expense', id: groupId });
+        if (!slotErr) {
+          const { error: upErr } = await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, new Blob([bytes], { type: 'image/jpeg' }), { contentType: 'image/jpeg' });
+          if (!upErr) pendingExpensePhoto = slot.path;
         }
       } catch { /* photo persistence is best-effort */ }
 

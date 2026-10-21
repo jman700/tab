@@ -41,6 +41,7 @@ const Auth = (() => {
 
   function logout() {
     localStorage.removeItem(USER_KEY);
+    try { localStorage.removeItem('tab_token'); localStorage.removeItem('tab_admin_key'); } catch { /* ignore */ }
   }
 
   function requireAuth() {

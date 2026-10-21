@@ -66,9 +66,10 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
 <script>
   const user = Auth.requireAuth();
   if (!user) throw new Error('Not authenticated');
@@ -122,9 +123,8 @@
   });
 
   async function loadProfile() {
-    const { data } = await db.from('users')
-      .select('name, venmo_handle, payment_methods')
-      .eq('phone', user.phone).single();
+    const { data: me } = await Api.call('me');
+    const data = me?.profile;
     if (!data) return;
     $('name-input').value = data.name || user.name;
 
@@ -157,16 +157,10 @@
     const venmoHandle = venmoMethod?.handle || null;
 
     try {
-      await Promise.all([
-        db.from('users').upsert({
-          phone:           user.phone,
-          name,
-          venmo_handle:    venmoHandle,
-          payment_methods: cleanMethods,
-          updated_at:      new Date().toISOString(),
-        }, { onConflict: 'phone' }),
-        db.from('guests').update({ name }).eq('phone', user.phone),
-      ]);
+      // Server updates your profile (venmo_handle is kept in sync from the Venmo method)
+      // and the name on your bills.
+      const { error: saveErr } = await Api.call('profile_save', { name, payment_methods: cleanMethods });
+      if (saveErr) throw saveErr;
 
       Auth.updateLocalUser({ name });
       showToast('Profile saved!', 'success');

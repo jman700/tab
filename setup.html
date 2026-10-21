@@ -195,10 +195,11 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
-<script src="/js/groups.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
+<script src="/js/groups.js?v=c1"></script>
 <script>
   const user = Auth.requireAuth();
   if (!user) throw new Error('Not authenticated');
@@ -260,7 +261,8 @@
     setText('page-title', 'Edit Bill');
     $('publish-btn').textContent = 'Save Changes';
 
-    const { data: bill, error } = await db.from('bills').select('*').eq('id', id).single();
+    const { data: loaded, error } = await Api.call('bill_load', { id });
+    const bill = loaded?.bill;
     if (error || !bill) { showToast('Bill not found', 'error'); return; }
     if (bill.created_by_phone !== user.phone) { navigateTo('/dashboard.html'); return; }
 
@@ -289,7 +291,7 @@
       taxRows = [];
     }
 
-    const { data: dbItems } = await db.from('items').select('*').eq('bill_id', id).order('position');
+    const dbItems = loaded.items;
     items = (dbItems || []).map(i => ({ ...i, tempId: i.id, discount: toNum(i.discount) }));
     originalItemIds = items.map(i => i.id);
 
@@ -569,7 +571,7 @@
 
       const res = await fetch('/api/parse-receipt', {
         method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
         body:    JSON.stringify({ image: base64, mediaType }),
       });
 
@@ -945,17 +947,16 @@
           } catch {
             blob = photos[i].file;
           }
-          const path = `${billId}/${existingReceiptUrls.length + i}.jpg`;
-          const { data: upData, error: upErr } = await db.storage.from('receipts').upload(path, blob, {
-            contentType: 'image/jpeg',
-            upsert: true,
-          });
-          if (upErr) {
-            console.error('Storage upload error:', JSON.stringify(upErr));
+          // The bucket is private: the server hands out a one-time signed upload slot for this bill.
+          const { data: slot, error: slotErr } = await Api.call('receipt_upload', { kind: 'bill', id: billId, index: existingReceiptUrls.length + i });
+          const put = slotErr
+            ? { error: slotErr }
+            : await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
+          if (put.error) {
+            console.error('Storage upload error:', JSON.stringify(put.error));
             uploadErrors++;
           } else {
-            const { data: urlData } = db.storage.from('receipts').getPublicUrl(path);
-            receiptUrls.push(urlData.publicUrl);
+            receiptUrls.push(slot.path);
           }
         } catch (e) {
           console.error('Photo upload exception for photo', i, e);
@@ -969,7 +970,11 @@
       // Legacy scalar tax_amount = sum of all tax rows (for old getPersonShare callers)
       const taxAmountScalar = taxTotal;
 
-      const billPayload = {
+      // One server call creates (or edits) the bill: the bill row, the owner as first guest and the
+      // items. When editing, items keep their ids so existing claims survive.
+      const { error: saveErr } = await Api.call('bill_save', {
+        id:              billId,
+        edit:            isEditMode,
         name,
         currency:        currencyCode,
         tip_percentage:  effectiveTipPct,
@@ -982,91 +987,20 @@
         discount_amount: discountAmount,
         grand_total:     grand,
         receipt_urls:    receiptUrls,
-      };
-
-      if (!isEditMode) {
-        const groupId = $('bill-group-select').value || null;
-        const { error: bErr } = await db.from('bills').insert({
-          id:                 billId,
-          ...billPayload,
-          created_by_phone:   user.phone,
-          created_by_name:    user.name,
-          status:             'active',
-          group_id:           groupId,
-          group_participants: groupId ? groupParticipants : [],
-        });
-        if (bErr) throw bErr;
-
-        const { error: gErr } = await db.from('guests').insert({
-          bill_id:            billId,
-          name:               user.name,
-          phone:              user.phone,
-          device_fingerprint: Auth.getFingerprint(),
-        });
-        if (gErr) throw gErr;
-      } else {
-        const { error: bErr } = await db.from('bills').update({
-          ...billPayload,
-          status: 'active',
-        }).eq('id', billId);
-        if (bErr) throw bErr;
-
-        // Split items into existing (has a real DB UUID) vs newly added
-        const existingItems = items.filter(i => i.id && !String(i.id).startsWith('tmp_'));
-        const newItems      = items.filter(i => !i.id || String(i.id).startsWith('tmp_'));
-        const keptIds       = new Set(existingItems.map(i => i.id));
-
-        // Delete items the user removed (cascade removes their claims too)
-        const removedIds = originalItemIds.filter(id => !keptIds.has(id));
-        if (removedIds.length) {
-          await db.from('items').delete().in('id', removedIds);
-        }
-
-        // Update existing items in place — claims survive since item IDs don't change
-        for (const item of existingItems) {
-          const { error: uErr } = await db.from('items').update({
-            name:     item.name,
-            price:    item.price,
-            quantity: item.quantity,
-            note:     item.note || null,
-            position: items.indexOf(item),
-            discount: item.discount || 0,
-          }).eq('id', item.id);
-          if (uErr) throw uErr;
-          // Drop claims for unit slots that no longer exist (quantity reduced)
-          await db.from('claims').delete().eq('item_id', item.id).gte('unit_index', item.quantity);
-        }
-
-        // Insert brand-new items
-        if (newItems.length) {
-          const newRows = newItems.map(item => ({
-            bill_id:  billId,
-            name:     item.name,
-            price:    item.price,
-            quantity: item.quantity,
-            note:     item.note || null,
-            position: items.indexOf(item),
-            discount: item.discount || 0,
-          }));
-          const { error: iErr } = await db.from('items').insert(newRows);
-          if (iErr) throw iErr;
-        }
-
-        navigateTo(`/bill/${billId}`);
-        return;
-      }
-
-      const itemRows = items.map((item, i) => ({
-        bill_id:  billId,
-        name:     item.name,
-        price:    item.price,
-        quantity: item.quantity,
-        note:     item.note || null,
-        position: i,
-        discount: item.discount || 0,
-      }));
-      const { error: iErr } = await db.from('items').insert(itemRows);
-      if (iErr) throw iErr;
+        owner_name:      user.name,
+        fingerprint:     Auth.getFingerprint(),
+        group_id:        isEditMode ? null : ($('bill-group-select').value || null),
+        group_participants: isEditMode ? [] : groupParticipants,
+        items: items.map(item => ({
+          id:       item.id && !String(item.id).startsWith('tmp_') ? item.id : null,
+          name:     item.name,
+          price:    item.price,
+          quantity: item.quantity,
+          note:     item.note || null,
+          discount: item.discount || 0,
+        })),
+      });
+      if (saveErr) throw saveErr;
 
       navigateTo(`/bill/${billId}`);
 

@@ -76,9 +76,10 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
 <script>
   if (Auth.getUser()) {
     window.location.replace('/dashboard.html');
@@ -94,9 +95,9 @@
     const m = ret.match(/^\/bill\/([0-9a-f-]{36})/i);
     if (!m) return;
     try {
-      const { data } = await db.from('bills').select('name').eq('id', m[1]).single();
-      if (data?.name) {
-        setText('invite-bill-name', data.name);
+      const { data } = await Api.pub('bill_peek', { id: m[1] });
+      if (data?.bill?.name) {
+        setText('invite-bill-name', data.bill.name);
         show($('invite-banner'));
       }
     } catch { /* non-critical */ }
@@ -127,21 +128,17 @@
     loginBtn.textContent = 'Loading…';
 
     const fp = Auth.getFingerprint();
-    Auth.setUser(name, phone);
 
-    try {
-      // Refresh fingerprint everywhere, but only rename on OPEN bills —
-      // closed bills are historical records.
-      const { data: openBills } = await db.from('bills').select('id').neq('status', 'closed');
-      const openIds = (openBills || []).map(b => b.id);
-      await Promise.all([
-        db.from('guests').update({ device_fingerprint: fp }).eq('phone', phone),
-        openIds.length > 0
-          ? db.from('guests').update({ name }).eq('phone', phone).in('bill_id', openIds)
-          : Promise.resolve(),
-        db.from('users').upsert({ phone, name, updated_at: new Date().toISOString() }, { onConflict: 'phone', ignoreDuplicates: false }),
-      ]);
-    } catch { /* non-critical */ }
+    // The server creates/updates the account row, refreshes this device on your bills
+    // (renaming only on OPEN bills — closed bills are historical records) and returns a session token.
+    const { data: session, error } = await Api.pub('session_login', { name, phone, fingerprint: fp });
+    if (error || !session?.token) {
+      loginBtn.disabled    = false;
+      loginBtn.textContent = 'Get Started';
+      return showToast(error?.code === 'network' ? 'No connection — try again' : 'Could not sign in — try again', 'error');
+    }
+    Auth.setUser(name, phone);
+    Api.setToken(session.token);
 
     const returnUrl = sessionStorage.getItem('tab_return_url');
     sessionStorage.removeItem('tab_return_url');

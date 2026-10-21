@@ -1,7 +1,8 @@
 // ============================================================
 // TAB — User Search
 // Live name-search and phone-reverse-lookup autocomplete.
-// Depends on: global `db` (Supabase, tab schema), Auth
+// Depends on: Api (js/api.js), Auth. Name search only covers people you already
+// share a bill or group with; typing a full phone number finds that account.
 // Usage: attachUserSearch(nameInputEl, phoneInputEl)
 // ============================================================
 
@@ -47,12 +48,7 @@ function attachUserSearch(nameInput, phoneInput) {
 
   async function searchByName(query) {
     const gen = ++searchGen;
-    const { data, error } = await db
-      .from('users')
-      .select('name, phone')
-      .ilike('name', `%${query}%`)
-      .order('name')
-      .limit(5);
+    const { data, error } = await Api.call('users_search', { q: query });
     if (gen !== searchGen || error || !data) return;
     showDropdown(data, nameInput);
   }
@@ -61,11 +57,7 @@ function attachUserSearch(nameInput, phoneInput) {
     const phone = Auth.normalizePhone(raw);
     if (!phone) return;
     const gen = ++searchGen;
-    const { data, error } = await db
-      .from('users')
-      .select('name, phone')
-      .eq('phone', phone)
-      .limit(1);
+    const { data, error } = await Api.call('users_search', { phone });
     if (gen !== searchGen || error || !data?.length) return;
     // Don't show dropdown if name is already filled with the matched name
     if (nameInput.value.trim() === data[0].name) return;

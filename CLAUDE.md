@@ -8,7 +8,9 @@ Real-time bill splitter. Upload a receipt → Claude Vision parses items → sha
 - Database + Realtime: Supabase (schema: `tab`, project: `xittuxwilxmzzawjdivd.supabase.co` — the shared "JSE" project, migrated 2026-07-19 off the free-tier `fcscdimjhycxgstnzucd` project which kept auto-suspending from inactivity. Old project kept intact as a backup, not in active use.)
 - Hosting: Vercel (auto-deploy from main)
 - OCR: Claude Vision API via Vercel serverless (`api/parse-receipt.js`)
-- Storage: Supabase `receipts` bucket (public)
+- Storage: Supabase `receipts` bucket (**private**; signed URLs only)
+- Data access: the browser NEVER touches the database. All reads/writes go through `POST /api/tab` (`api/tab.js` ->
+  `lib/tab/*`, service-role key in env). See `docs/security-model.md` (C1 lockdown, 2026-10-22).
 
 ## Pages
 | File | Route | Purpose |
@@ -21,7 +23,11 @@ Real-time bill splitter. Upload a receipt → Claude Vision parses items → sha
 | `profile.html` | `/profile` | Display name + Venmo handle |
 
 ## Key Files
-- `js/config.js` — Supabase credentials (edit this for local dev)
+- `js/api.js` — browser client for `/api/tab` (`Api.call`, `Api.pub`), realtime ping helper
+- `api/tab.js`, `lib/tab/` — the data API: router, authorization (`ctx.js`), ops (`ops/*.js`)
+- `js/config.js` — public Supabase URL + anon key; used ONLY for Realtime Broadcast pings and signed receipt uploads
+- `supabase/migrations/20261022a_tab_lockdown.sql` — drops `public_all`, revokes anon/authenticated, private bucket (apply AFTER deploy)
+- `scripts/` — `dev-server.mjs`, `smoke-test.mjs` (authorization tests), `check-no-direct-db.mjs` (guard)
 - `js/auth.js` — session management, `updateLocalUser()`
 - `js/utils.js` — `fmt`, `fmtCurrency`, `getPersonShare`, etc.
 - `css/style.css` — full design system
@@ -29,7 +35,11 @@ Real-time bill splitter. Upload a receipt → Claude Vision parses items → sha
 - `api/parse-receipt.js` — Claude Vision OCR with JSON fallback
 
 ## Auth Model
-localStorage fingerprint for device recognition. Phone number re-entry on new devices. No SMS/OTP (by design for MVP).
+The phone number is the identity (no SMS/OTP, by design for MVP): name + phone at login -> `session_login` returns an
+HMAC session token (`tab_token` in localStorage). The server derives the phone from the token, never from a request body.
+Bill UUID in the share link = capability; owner/guest/admin/group-member checks per op. Admin also needs `TAB_ADMIN_KEY`.
+Env vars: `TAB_SUPABASE_URL`, `TAB_SUPABASE_SERVICE_KEY`, `TAB_SESSION_SECRET`, `TAB_ADMIN_KEY`, `ANTHROPIC_API_KEY`.
+Never add `db.from(...)` to browser code (`node scripts/check-no-direct-db.mjs`).
 
 ## Venmo Integration
 - Payer sets Venmo handle in profile

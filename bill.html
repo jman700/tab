@@ -340,11 +340,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
-<script src="/js/user-search.js"></script>
-<script src="/js/groups.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
+<script src="/js/user-search.js?v=c1"></script>
+<script src="/js/groups.js?v=c1"></script>
 <script>
   // Zero-login claiming: a guest arriving from a share link picks their name
   // instead of hitting the login wall. Existing sessions skip the picker.
@@ -388,13 +389,11 @@
 
   // ── Zero-login claim picker ───────────────────────────────
   async function guestPickerFlow() {
-    const [billRes, guestsRes] = await Promise.all([
-      db.from('bills').select('id, name, status, created_by_name').eq('id', billId).single(),
-      db.from('guests').select('id, name, phone').eq('bill_id', billId).order('joined_at'),
-    ]);
-    if (billRes.error || !billRes.data) { window.location.href = '/'; return; }
-    const pickBill   = billRes.data;
-    const pickGuests = guestsRes.data || [];
+    // Before you pick a name the server shows only the bill name and guest names (no phone numbers).
+    const peek = await Api.pub('bill_peek', { id: billId });
+    if (peek.error || !peek.data) { window.location.href = '/'; return; }
+    const pickBill   = peek.data.bill;
+    const pickGuests = peek.data.guests || [];
 
     setText('picker-bill-name', pickBill.name);
     document.title = `Tab — ${pickBill.name}`;
@@ -402,7 +401,7 @@
     setHTML('picker-guest-list', pickGuests.map((g, i) => {
       const color = getPersonColor(i);
       return `
-        <button class="btn btn-secondary btn-full picker-guest-btn" data-name="${escHtml(g.name)}" data-phone="${escHtml(g.phone)}"
+        <button class="btn btn-secondary btn-full picker-guest-btn" data-guest-id="${escHtml(g.id)}"
                 style="display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:12px 16px;">
           <span style="width:34px;height:34px;border-radius:50%;background:${color}22;color:${color};border:1.5px solid ${color}44;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">${getInitials(g.name)}</span>
           <span style="font-size:15px;">${escHtml(g.name)}</span>
@@ -413,8 +412,12 @@
     document.body.style.overflow = 'hidden';
 
     $$('.picker-guest-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        Auth.setUser(btn.dataset.name, btn.dataset.phone);
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const { data, error } = await Api.pub('session_pick', { bill_id: billId, guest_id: btn.dataset.guestId });
+        if (error || !data?.token) { btn.disabled = false; return showToast('Could not continue — try again', 'error'); }
+        Auth.setUser(data.user.name, data.user.phone);
+        Api.setToken(data.token);
         location.reload();
       });
     });
@@ -464,7 +467,7 @@
         const saveVal  = newVal || (field === 'name' ? 'Unnamed Item' : null);
         item[field]    = saveVal;
         renderItems();
-        const { error } = await db.from('items').update({ [field]: saveVal }).eq('id', itemId);
+        const { error } = await Api.call('item_edit', { item_id: itemId, field, value: saveVal });
         if (error) showToast('Could not save — try again', 'error');
       }
 
@@ -518,19 +521,13 @@
   }
 
   async function loadAll() {
-    const [billRes, itemsRes, guestsRes, claimsRes] = await Promise.all([
-      db.from('bills').select('*').eq('id', billId).single(),
-      db.from('items').select('*').eq('bill_id', billId).order('position'),
-      db.from('guests').select('*').eq('bill_id', billId).order('joined_at'),
-      db.from('claims').select('*').eq('bill_id', billId),
-    ]);
+    const { data: loaded, error: loadErr } = await Api.call('bill_load', { id: billId });
+    if (loadErr || !loaded?.bill) { navigateTo('/dashboard.html'); return; }
 
-    if (billRes.error || !billRes.data) { navigateTo('/dashboard.html'); return; }
-
-    bill   = billRes.data;
-    items  = itemsRes.data  || [];
-    guests = guestsRes.data || [];
-    claims = claimsRes.data || [];
+    bill   = loaded.bill;
+    items  = loaded.items  || [];
+    guests = loaded.guests || [];
+    claims = loaded.claims || [];
 
     // Load payers — new JSONB column, fall back to legacy paid_by_phone
     if (Array.isArray(bill.payers) && bill.payers.length > 0) {
@@ -540,11 +537,8 @@
     } else {
       payers = [{ phone: bill.created_by_phone, amount: null }];
     }
-    const payerPhones = [...new Set(payers.map(p => p.phone).filter(Boolean))];
-    if (payerPhones.length > 0) {
-      const { data: profiles } = await db.from('users').select('phone, name, venmo_handle, payment_methods').in('phone', payerPhones);
-      for (const p of (profiles || [])) payerProfiles[p.phone] = p;
-    }
+    // Payment profiles of the payers come with the bill (server only reveals people on this bill)
+    for (const p of Object.values(loaded.profiles || {})) payerProfiles[p.phone] = p;
 
     isOwner = bill.created_by_phone === user.phone || adminView;
     myGuest = guests.find(g => g.phone === user.phone) || null;
@@ -557,40 +551,20 @@
   // ── Auto-join as guest ────────────────────────────────────
   async function ensureJoined() {
     if (myGuest) {
-      const fp = Auth.getFingerprint();
-      if (myGuest.device_fingerprint !== fp) {
-        await db.from('guests').update({ device_fingerprint: fp }).eq('id', myGuest.id);
-      }
+      // Already on the bill — just let the server note this device (fire and forget).
+      Api.call('bill_join', { id: billId, name: user.name, fingerprint: Auth.getFingerprint() });
       return;
     }
 
     if (bill.status === 'closed') return;
 
-    const { data: newGuest, error } = await db.from('guests').insert({
-      bill_id:            billId,
-      name:               user.name,
-      phone:              user.phone,
-      device_fingerprint: Auth.getFingerprint(),
-    }).select().single();
+    // The server adds you as a guest (and recovers cleanly if two tabs join at once).
+    const { data: joined, error } = await Api.call('bill_join', { id: billId, name: user.name, fingerprint: Auth.getFingerprint() });
+    if (error || !joined?.guest) return;
 
-    if (error) {
-      // Unique-violation race (two tabs/devices joining at once) — the row
-      // exists, we just lost the insert. Recover it instead of locking the
-      // user out of claiming.
-      const { data: existing } = await db.from('guests')
-        .select('*').eq('bill_id', billId).eq('phone', user.phone).maybeSingle();
-      if (existing) {
-        if (!guests.some(g => g.id === existing.id)) guests.push(existing);
-        myGuest = existing;
-      }
-      return;
-    }
-
-    if (newGuest) {
-      guests.push(newGuest);
-      myGuest = newGuest;
-      logActivity({ billId, verb: 'joined' });
-    }
+    if (!guests.some(g => g.id === joined.guest.id)) guests.push(joined.guest);
+    myGuest = joined.guest;
+    if (joined.created) logActivity({ billId, verb: 'joined' });
   }
 
   // ── Render ────────────────────────────────────────────────
@@ -879,7 +853,7 @@
   }
 
   async function setCover(coveredId, coveringPhone) {
-    const { error } = await db.from('guests').update({ covered_by_phone: coveringPhone }).eq('id', coveredId);
+    const { error } = await Api.call('guest_update', { guest_id: coveredId, patch: { covered_by_phone: coveringPhone } });
     if (error) { showToast('Could not save — try again', 'error'); return; }
     const idx = guests.findIndex(g => g.id === coveredId);
     if (idx >= 0) guests[idx].covered_by_phone = coveringPhone;
@@ -889,7 +863,7 @@
   }
 
   async function removeCover(coveredId) {
-    const { error } = await db.from('guests').update({ covered_by_phone: null }).eq('id', coveredId);
+    const { error } = await Api.call('guest_update', { guest_id: coveredId, patch: { covered_by_phone: null } });
     if (error) { showToast('Could not remove — try again', 'error'); return; }
     const idx = guests.findIndex(g => g.id === coveredId);
     if (idx >= 0) guests[idx].covered_by_phone = null;
@@ -932,10 +906,7 @@
     const name  = input ? input.value.trim() : '';
     if (!name) { showToast('Enter a name for your party', 'error'); return; }
 
-    const { error } = await db
-      .from('guests')
-      .update({ name, headcount: 2 })
-      .eq('id', guestId);
+    const { error } = await Api.call('guest_update', { guest_id: guestId, patch: { name, headcount: 2 } });
 
     if (error) { showToast('Could not save — try again', 'error'); return; }
 
@@ -953,10 +924,7 @@
       ? user.name
       : (g?.name || '').split(' & ')[0] || g?.name || '';
 
-    const { error } = await db
-      .from('guests')
-      .update({ name: originalName, headcount: 1 })
-      .eq('id', guestId);
+    const { error } = await Api.call('guest_update', { guest_id: guestId, patch: { name: originalName, headcount: 1 } });
 
     if (error) { showToast('Could not reset — try again', 'error'); return; }
 
@@ -993,7 +961,7 @@
         renderItems();
         renderMyTotal();
         renderConfirmBanner();
-        await db.from('claims').delete().eq('id', existing.id);
+        await Api.call('claim_remove', { claim_id: existing.id });
         logActivity({ billId, verb: 'unclaimed', detail: { item: items.find(i => i.id === itemId)?.name } });
       } else {
         const tmpId    = (crypto.randomUUID ? crypto.randomUUID() : `tmp_${Date.now()}_${Math.random()}`);
@@ -1003,12 +971,12 @@
         renderMyTotal();
         renderConfirmBanner();
 
-        const { data: saved, error } = await db.from('claims').insert({
+        const { data: saved, error } = await Api.call('claim_add', {
           bill_id:     billId,
           item_id:     itemId,
           unit_index:  unitIdx,
           guest_phone: claimPhone,
-        }).select().single();
+        });
 
         if (error) {
           claims = claims.filter(c => c.id !== tmpId);
@@ -1050,9 +1018,7 @@
     $('toggle-activity-btn').textContent = activityVisible ? 'Hide' : 'Show';
     if (!activityVisible) return;
     setHTML('activity-list', '<div style="padding:12px 16px;font-size:13px;color:var(--text-muted);">Loading…</div>');
-    const { data } = await db.from('activity')
-      .select('*').eq('bill_id', billId)
-      .order('created_at', { ascending: false }).limit(50);
+    const { data } = await Api.call('activity_list', { bill_id: billId });
     const rows = data || [];
     setHTML('activity-list', rows.length === 0
       ? '<div style="padding:12px 16px;font-size:13px;color:var(--text-muted);">No activity recorded yet.</div>'
@@ -1066,7 +1032,7 @@
   // ── Confirm Items ─────────────────────────────────────────
   $('confirm-btn').addEventListener('click', async () => {
     if (!myGuest) return;
-    const { error } = await db.from('guests').update({ has_confirmed: true }).eq('id', myGuest.id);
+    const { error } = await Api.call('guest_update', { guest_id: myGuest.id, patch: { has_confirmed: true } });
     if (error) return showToast('Could not confirm — try again', 'error');
     myGuest          = { ...myGuest, has_confirmed: true };
     guests           = guests.map(g => g.id === myGuest.id ? myGuest : g);
@@ -1077,7 +1043,7 @@
 
   // ── Owner: toggle paid ────────────────────────────────────
   async function togglePaid(guestId, paid) {
-    const { error } = await db.from('guests').update({ has_paid: paid }).eq('id', guestId);
+    const { error } = await Api.call('guest_update', { guest_id: guestId, patch: { has_paid: paid } });
     if (error) return showToast('Could not update — try again', 'error');
     guests = guests.map(g => g.id === guestId ? { ...g, has_paid: paid } : g);
     renderGuests();
@@ -1098,11 +1064,8 @@
     // Anyone this guest was covering falls back to paying their own share
     guests = guests.map(x => x.covered_by_phone === g.phone ? { ...x, covered_by_phone: null } : x);
 
-    await Promise.all([
-      db.from('claims').delete().eq('bill_id', billId).eq('guest_phone', g.phone),
-      db.from('guests').delete().eq('id', guestId),
-      db.from('guests').update({ covered_by_phone: null }).eq('bill_id', billId).eq('covered_by_phone', g.phone),
-    ]);
+    // Server clears their claims, removes them and un-covers anyone they were covering.
+    await Api.call('guest_remove', { guest_id: guestId });
 
     renderGuests();
     renderItems();
@@ -1116,7 +1079,7 @@
   $('reopen-bill-btn').addEventListener('click', async () => {
     if (!isOwner) return;
     if (!(await confirmDialog({ title: 'Reopen this bill?', message: 'Guests will be able to change their claims again.', confirmLabel: 'Reopen' }))) return;
-    const { error } = await db.from('bills').update({ status: 'active', closed_at: null }).eq('id', billId);
+    const { error } = await Api.call('bill_status', { id: billId, status: 'active' });
     if (error) return showToast('Could not reopen — try again', 'error');
     bill = { ...bill, status: 'active', closed_at: null };
     logActivity({ billId, verb: 'reopened', detail: { what: 'the bill' } });
@@ -1131,7 +1094,7 @@
   async function deleteBill() {
     if (!isOwner) return;
     if (!(await confirmDialog({ title: `Delete "${bill.name}"?`, message: 'This cannot be undone — all items, guests, and claims will be removed.', confirmLabel: 'Delete Bill', danger: true }))) return;
-    const { error } = await db.from('bills').delete().eq('id', billId);
+    const { error } = await Api.call('bill_delete', { id: billId });
     if (error) return showToast('Could not delete — try again', 'error');
     navigateTo('/dashboard.html');
   }
@@ -1143,9 +1106,7 @@
     if (!isOwner) return;
     if (!(await confirmDialog({ title: 'Close this bill?', message: 'Claims will be locked. You can reopen it later if needed.', confirmLabel: 'Close Bill' }))) return;
 
-    const { error } = await db.from('bills').update({
-      status: 'closed', closed_at: new Date().toISOString(),
-    }).eq('id', billId);
+    const { error } = await Api.call('bill_status', { id: billId, status: 'closed' });
 
     if (error) return showToast('Could not close bill — try again', 'error');
 
@@ -1505,8 +1466,8 @@
   async function updatePayerPhone(idx, phone) {
     payers[idx].phone = phone;
     if (phone && !payerProfiles[phone]) {
-      const { data: p } = await db.from('users').select('phone, name, venmo_handle, payment_methods').eq('phone', phone).single();
-      if (p) payerProfiles[phone] = p;
+      const { data: ps } = await Api.call('bill_profiles', { id: billId, phones: [phone] });
+      if (ps?.[phone]) payerProfiles[phone] = ps[phone];
     }
     await savePayers();
   }
@@ -1523,7 +1484,7 @@
   }
 
   async function savePayers() {
-    const { error } = await db.from('bills').update({ payers }).eq('id', billId);
+    const { error } = await Api.call('bill_payers', { id: billId, payers });
     if (error) { showToast('Could not save payers', 'error'); return; }
     if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
   }
@@ -2052,43 +2013,49 @@
 
   // ── Realtime ──────────────────────────────────────────────
   function subscribeRealtime() {
-    db.channel(`bill-${billId}`)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'claims', filter: `bill_id=eq.${billId}` }, onClaimsChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'guests', filter: `bill_id=eq.${billId}` }, onGuestsChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'items',  filter: `bill_id=eq.${billId}` }, onItemsChange)
-      .on('postgres_changes', { event: '*', schema: 'tab', table: 'bills',  filter: `id=eq.${billId}`      }, onBillChange)
-      .subscribe();
+    // Server broadcasts a data-free ping { t: [changed tables] }; we refetch through the API.
+    subscribeTopic(`bill-${billId}`, tables => {
+      if (tables.includes('claims')) onClaimsChange();
+      if (tables.includes('guests')) onGuestsChange();
+      if (tables.includes('items'))  onItemsChange();
+      if (tables.includes('bill'))   onBillChange();
+    });
   }
 
   async function onItemsChange() {
-    const { data } = await db.from('items').select('*').eq('bill_id', billId).order('position');
-    items = data || [];
+    const { data } = await Api.call('bill_load', { id: billId, parts: ['items'] });
+    if (!data) return;
+    items = data.items || [];
     renderItems();
     renderMyTotal();
     if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
   }
 
   async function onClaimsChange() {
-    const { data } = await db.from('claims').select('*').eq('bill_id', billId);
-    claims = data || [];
+    const { data } = await Api.call('bill_load', { id: billId, parts: ['claims'] });
+    if (!data) return;
+    claims = data.claims || [];
     renderItems();
     renderMyTotal();
     renderConfirmBanner();
   }
 
   async function onGuestsChange() {
-    const { data } = await db.from('guests').select('*').eq('bill_id', billId).order('joined_at');
-    guests  = data || [];
+    const { data } = await Api.call('bill_load', { id: billId, parts: ['guests'] });
+    if (!data) return;
+    guests  = data.guests || [];
     myGuest = guests.find(g => g.phone === user.phone) || null;
     renderGuests();
     setText('guest-count', guests.length);
     setText('bill-meta', `${formatDate(bill.created_at)} · ${guests.length} guest${guests.length !== 1 ? 's' : ''}`);
   }
 
-  async function onBillChange(payload) {
-    if (!payload.new) return;
+  async function onBillChange() {
+    const { data: fresh } = await Api.call('bill_load', { id: billId, parts: ['bill'] });
+    if (!fresh?.bill) return;
     const wasClosed = bill.status === 'closed';
-    bill = { ...bill, ...payload.new };
+    bill = { ...bill, ...fresh.bill };
+    for (const p of Object.values(fresh.profiles || {})) payerProfiles[p.phone] = p;
 
     // Refresh payer state — savePayers on another device changes payers JSONB
     if (Array.isArray(bill.payers) && bill.payers.length > 0) {
@@ -2096,13 +2063,6 @@
     } else if (bill.paid_by_phone) {
       payers = [{ phone: bill.paid_by_phone, amount: null }];
     }
-    const payerPhones = [...new Set(payers.map(p => p.phone).filter(Boolean))];
-    const missing = payerPhones.filter(ph => !payerProfiles[ph]);
-    if (missing.length > 0) {
-      const { data: profiles } = await db.from('users').select('phone, name, venmo_handle, payment_methods').in('phone', missing);
-      for (const p of (profiles || [])) payerProfiles[p.phone] = p;
-    }
-
     if (bill.status === 'closed' && !wasClosed) {
       show($('closed-notice'));
       hide($('owner-controls'));
@@ -2281,19 +2241,8 @@
 
       const toInsert = normalized.filter(g => !g.phone || !existingPhones.has(g.phone));
 
-      // Resolve registered display names for any phone that has an account
-      const realPhones = toInsert.map(g => g.phone).filter(p => p && !p.startsWith('@'));
-      let profileByPhone = {};
-      if (realPhones.length > 0) {
-        const { data: profiles } = await db.from('users').select('name, phone').in('phone', realPhones);
-        profileByPhone = Object.fromEntries((profiles || []).map(u => [u.phone, u.name]));
-      }
-
-      const rows = toInsert.map(g => ({
-        bill_id: billId,
-        name:    (g.phone && profileByPhone[g.phone]) || g.name,
-        phone:   g.phone || `@${crypto.randomUUID().slice(0, 8)}`,
-      }));
+      // The server resolves registered display names and gives phone-less guests a kiosk id
+      const rows = toInsert.map(g => ({ name: g.name, phone: g.phone || null }));
 
       if (rows.length === 0) {
         showToast('All contacts are already on this bill', 'error');
@@ -2302,7 +2251,7 @@
         return;
       }
 
-      const { data: newGuests, error } = await db.from('guests').insert(rows).select();
+      const { data: newGuests, error } = await Api.call('guests_add', { id: billId, guests: rows });
       if (error) throw error;
 
       guests = [...guests, ...(newGuests || [])];

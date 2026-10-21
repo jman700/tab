@@ -144,10 +144,11 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
-<script src="/js/groups.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
+<script src="/js/groups.js?v=c1"></script>
 <script>
   const user = Auth.requireAuth();
   if (!user) throw new Error('Not authenticated');
@@ -164,31 +165,11 @@
   // ── Load Bills ───────────────────────────────────────────
   async function loadBills() {
     try {
-      const [{ data: owned, error: e1 }, { data: guestRows, error: e2 }] = await Promise.all([
-        db.from('bills').select('*').eq('created_by_phone', user.phone).order('created_at', { ascending: false }),
-        db.from('guests').select('bill_id').eq('phone', user.phone),
-      ]);
+      // One call: your bills (created or joined, not in a group) with their items, guests and claims.
+      const { data: allBills, error } = await Api.call('bills_mine');
+      if (error) throw error;
 
-      if (e1) throw e1;
-      if (e2) throw e2;
-
-      let joined = [];
-      if (guestRows && guestRows.length > 0) {
-        const ownedIds   = (owned || []).map(b => b.id);
-        const foreignIds = guestRows.map(r => r.bill_id).filter(id => !ownedIds.includes(id));
-        if (foreignIds.length > 0) {
-          const { data: joinedBills } = await db
-            .from('bills').select('*').in('id', foreignIds).order('created_at', { ascending: false });
-          joined = joinedBills || [];
-        }
-      }
-
-      const allBills = [...(owned || []), ...joined]
-        .filter((b, i, arr) => arr.findIndex(x => x.id === b.id) === i)
-        .filter(b => !b.group_id)
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-      renderDashboard(allBills, owned || []);
+      renderDashboard(allBills || [], (allBills || []).filter(b => b._owned));
     } catch (err) {
       console.error(err);
       setHTML('active-bills', `
@@ -247,14 +228,9 @@
 
   async function renderBillCard(bill, ownedBills) {
     const isOwner = ownedBills.some(b => b.id === bill.id);
-    const [claimsRes, itemsRes, guestsRes] = await Promise.all([
-      db.from('claims').select('*').eq('bill_id', bill.id),
-      db.from('items').select('*').eq('bill_id', bill.id),
-      db.from('guests').select('*').eq('bill_id', bill.id),
-    ]);
-    const allClaims = claimsRes.data || [];
-    const items     = itemsRes.data  || [];
-    const guests    = guestsRes.data || [];
+    const allClaims = bill.claims || [];
+    const items     = bill.items  || [];
+    const guests    = bill.guests || [];
     const guestCount = guests.length;
     const myShare = getPersonShare(user.phone, allClaims, items, guests, bill);
 
@@ -304,7 +280,7 @@
   async function quickCloseBill(id, btn) {
     if (!(await confirmDialog({ title: 'Close this bill?', message: 'Everything is claimed — closing locks it in. You can reopen later.', confirmLabel: 'Close Bill' }))) return;
     btn.disabled = true;
-    const { error } = await db.from('bills').update({ status: 'closed', closed_at: new Date().toISOString() }).eq('id', id);
+    const { error } = await Api.call('bill_status', { id, status: 'closed' });
     if (error) { btn.disabled = false; return showToast('Could not close bill', 'error'); }
     logActivity({ billId: id, verb: 'closed' });
     showToast('Bill closed', 'success');
@@ -442,7 +418,7 @@
   switchDashTab(initialTab, !!location.hash);
 
   (async () => {
-    const { data } = await db.from('users').select('is_admin').eq('phone', user.phone).single();
+    const { data } = await Api.call('me');
     if (data?.is_admin) show($('admin-link'));
   })();
 </script>

@@ -6,6 +6,7 @@
 // ============================================================
 
 import Anthropic from '@anthropic-ai/sdk';
+import { makeCtx } from '../lib/tab/ctx.js';
 
 // Raise Vercel's default 4.5 MB body limit — base64 phone photos can hit 6–8 MB
 export const config = {
@@ -110,12 +111,16 @@ export default async function handler(req, res) {
   const allowedOrigin = resolveOrigin(req);
   res.setHeader('Access-Control-Allow-Origin',  allowedOrigin || ALLOWED_ORIGINS[0]);
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Vary', 'Origin');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
   if (!allowedOrigin)          return res.status(403).json({ error: 'Forbidden' });
+  // Only people signed in to the app may spend Anthropic credit (session token from /api/tab).
+  let signedIn = false;
+  try { signedIn = !!makeCtx(req).phone; } catch { /* not configured -> refuse */ }
+  if (!signedIn) return res.status(401).json({ error: 'Sign in required' });
 
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
   if (rateLimited(ip)) return res.status(429).json({ error: 'Too many scans — try again in a minute' });

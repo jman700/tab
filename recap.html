@@ -44,11 +44,12 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/js/config.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/utils.js"></script>
-<script src="/js/groups.js"></script>
-<script src="/js/balance.js"></script>
+<script src="/js/config.js?v=c1"></script>
+<script src="/js/auth.js?v=c1"></script>
+<script src="/js/api.js?v=c1"></script>
+<script src="/js/utils.js?v=c1"></script>
+<script src="/js/groups.js?v=c1"></script>
+<script src="/js/balance.js?v=c1"></script>
 <script>
   const params  = new URLSearchParams(window.location.search);
   const groupId = params.get('id');
@@ -70,19 +71,16 @@
   };
 
   async function init() {
-    const [{ data: group }, { data: membersData }, expRes, billRes, setRes] = await Promise.all([
-      Groups.getGroup(groupId),
-      Groups.getMembers(groupId),
-      Groups.getExpenses(groupId),
-      Groups.getBillsForGroup(groupId),
-      Groups.getSettlements(groupId),
-    ]);
+    // One public call; the server swaps phone numbers for opaque ids, so a forwarded recap
+    // link shows names and amounts but never numbers.
+    const { data: recap } = await Groups.getRecap(groupId);
+    const group = recap?.group;
     if (!group) { setText('recap-name', 'Group not found'); return; }
 
-    const members     = membersData || [];
-    const expenses    = expRes.data || [];
-    const bills       = billRes.data || [];
-    const settlements = setRes.data || [];
+    const members     = recap.members || [];
+    const expenses    = recap.expenses || [];
+    const bills       = recap.bills || [];
+    const settlements = recap.settlements || [];
 
     document.title = `Tab — ${group.name} Recap`;
     setText('recap-name', group.name);

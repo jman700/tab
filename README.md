@@ -17,8 +17,9 @@ A clean, real-time bill splitter. Upload a receipt, share a link, everyone claim
 ### 1. Supabase
 1. Create a new Supabase project at https://supabase.com
 2. Go to **SQL Editor** and run the contents of `supabase-schema.sql`
-3. In **Database → Replication**, enable realtime for: `bills`, `guests`, `claims`
-4. Copy your **Project URL** and **anon public key** from **Project Settings → API**
+3. Run `supabase/migrations/20261022a_tab_lockdown.sql` (RLS stays on with no policies; only the server's service role can touch `tab.*`)
+4. Copy your **Project URL**, **anon public key** and **service_role key** from **Project Settings → API**
+   (realtime needs no table replication: the server sends Broadcast pings)
 
 ### 2. Configure credentials
 Open `js/config.js` and replace the placeholder values:
@@ -27,11 +28,15 @@ const SUPABASE_URL      = 'https://your-project.supabase.co';
 const SUPABASE_ANON_KEY = 'your-anon-key-here';
 ```
 
-### 3. Anthropic API Key
-In Vercel (step 4 below), add an environment variable:
+### 3. Environment variables (Vercel, never in git)
 ```
-ANTHROPIC_API_KEY = sk-ant-...
+TAB_SUPABASE_URL          = https://your-project.supabase.co
+TAB_SUPABASE_SERVICE_KEY  = <service_role key>
+TAB_SESSION_SECRET        = <32+ random bytes, hex>
+TAB_ADMIN_KEY             = <random string; typed once on /admin per device>
+ANTHROPIC_API_KEY         = sk-ant-...
 ```
+See `docs/security-model.md`.
 
 ### 4. Deploy to Vercel
 1. Push this repo to GitHub

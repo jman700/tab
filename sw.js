@@ -4,11 +4,12 @@
 // for pages and everything else. Data (Supabase) is never cached.
 // ============================================================
 
-const CACHE = 'tab-shell-v1';
+const CACHE = 'tab-shell-v2';
 const SHELL = [
   '/css/style.css',
   '/js/config.js',
   '/js/auth.js',
+  '/js/api.js',
   '/js/utils.js',
   '/js/groups.js',
   '/js/balance.js',

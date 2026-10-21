@@ -363,14 +363,8 @@ function logActivity({ billId = null, groupId = null, verb, detail = {} }) {
   try {
     const u = Auth.getUser();
     if (!u) return;
-    db.from('activity').insert({
-      bill_id:     billId,
-      group_id:    groupId,
-      actor_phone: u.phone,
-      actor_name:  u.name,
-      verb,
-      detail,
-    }).then(() => {});
+    // The server records the actor from the session; the name is display-only.
+    Api.call('activity_add', { bill_id: billId, group_id: groupId, actor_name: u.name, verb, detail }).then(() => {});
   } catch { /* never block the action being logged */ }
 }
 

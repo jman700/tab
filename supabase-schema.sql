@@ -2,6 +2,11 @@
 -- TAB — Supabase Schema
 -- Run this in your Supabase SQL editor.
 --
+-- !! SECURITY (2026-10-22): the `public_all` policies, anon grants and anon storage
+-- !! policies below are the OLD, wide-open design. After running this file on a new
+-- !! project, ALSO run supabase/migrations/20261022a_tab_lockdown.sql. The app now reads
+-- !! and writes only through /api/tab (service role); see docs/security-model.md.
+--
 -- Uses a dedicated "tab" schema so this app can share a
 -- Supabase project with other tools without table name conflicts.
 --

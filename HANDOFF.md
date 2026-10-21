@@ -1,5 +1,12 @@
 # Tab — Session Handoff
 
+## 2026-10-22 — C1 security lockdown (branch security/c1-lockdown, NOT pushed, NOT deployed)
+The browser used to read/write every `tab.*` table with the public anon key (audit F-01). The app now talks only to
+`/api/tab` (service-role server code with per-op authorization); receipts bucket is private (signed URLs); realtime is
+Broadcast pings. **Rollout:** set the 4 new Vercel env vars (docs/security-model.md) -> push/deploy the branch -> verify ->
+THEN apply supabase/migrations/20261022a_tab_lockdown.sql (the old app breaks the moment it is applied).
+Residual risk: the phone number is still the credential (no OTP) — recommended next step.
+
 ## What was done this session
 
 ### Venmo pay button
