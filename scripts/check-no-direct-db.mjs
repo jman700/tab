@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP_DIRS = new Set(['node_modules', '.git', '.claude', '.superpowers', 'docs', 'scripts', 'lib', 'api']);
+const SKIP_DIRS = new Set(['node_modules', '.git', '.claude', '.superpowers', 'docs', 'scripts', 'lib', 'api', 'vendor']); // vendor = third-party libraries copied in unchanged (js/vendor)
 const FORBIDDEN = [
   [/\bdb\s*\.\s*from\s*\(/, 'db.from( - direct table access'],
   [/\bdb\s*\n?\s*\.\s*from\s*\(/, 'db.from( - direct table access'],

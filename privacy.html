@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Privacy — Tab</title>
+  <meta name="description" content="What Tab stores, who it shares it with, and what it never does." />
+  <meta name="theme-color" content="#B8872A" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 36'><rect x='1.5' y='1.5' width='27' height='30' rx='3' fill='%23B8872A' fill-opacity='0.15' stroke='%23B8872A' stroke-width='2'/><path d='M7 12h16M7 18h16M7 24h10' stroke='%23B8872A' stroke-width='2.5' stroke-linecap='round'/></svg>" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    .privacy { max-width: 640px; margin: 0 auto; padding: 40px 20px 64px; color: var(--text-2); font-size: 15px; line-height: 1.65; }
+    .privacy h1 { font-family: var(--font-display); font-size: 36px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+    .privacy h2 { font-family: var(--font-body); font-size: 15px; font-weight: 600; color: var(--text); margin: 28px 0 6px; }
+    .privacy p, .privacy ul { margin-bottom: 10px; }
+    .privacy ul { padding-left: 20px; }
+    .privacy li { margin-bottom: 4px; }
+    .privacy a { color: var(--accent); }
+    .privacy .muted { color: var(--text-muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+<main class="privacy">
+  <p><a href="/">Back to Tab</a></p>
+  <h1>Privacy</h1>
+  <p class="muted">Last updated October 26, 2026</p>
+
+  <p>Tab is a small bill-splitting app run privately by Antonio Concha for friends and family. This page explains, in plain words, what it keeps and who else sees it.</p>
+
+  <h2>What Tab keeps</h2>
+  <ul>
+    <li>The name and phone number you sign in with, and any payment handles (Venmo, Cash App, PayPal) you add to your profile.</li>
+    <li>The bills and groups you create or join: items, amounts, who claimed what, and receipt photos you upload.</li>
+  </ul>
+  <p>Your name, phone number and payment handles are visible to the other people on the bills and groups you join. Your phone number is only used to find your bills. Tab does not send you texts.</p>
+
+  <h2>Cookies and tracking</h2>
+  <p>Tab uses no cookies, no analytics, no advertising and no tracking of any kind, so there is nothing to opt in or out of and no cookie banner. Your browser keeps a small note (local storage) so you stay signed in on this device. Signing out removes it.</p>
+  <p>Fonts and code libraries are served from Tab's own address, so opening the app does not contact any font or code service.</p>
+
+  <h2>Services Tab relies on</h2>
+  <ul>
+    <li><strong>Vercel</strong> hosts the app.</li>
+    <li><strong>Supabase</strong> stores the data and receipt photos and sends live updates between the people on a bill.</li>
+    <li><strong>Anthropic (Claude)</strong> reads a receipt photo, or a description you type, to list the items, only when you ask Tab to do that.</li>
+    <li>Exchange rates come from the Frankfurter service, fetched by Tab's own server. Nothing about you is sent.</li>
+  </ul>
+  <p>Payment buttons open Venmo, Cash App or PayPal only when you tap them. From that point their own privacy terms apply.</p>
+
+  <h2>Removing your information</h2>
+  <p>Ask the person who invited you, or Antonio directly, to remove you from a bill or delete your account and its data.</p>
+</main>
+</body>
+</html>

@@ -1,7 +1,20 @@
 {
   "rewrites": [
-    { "source": "/bill/:id", "destination": "/bill.html" },
-    { "source": "/setup/:id", "destination": "/setup.html" },
-    { "source": "/setup",    "destination": "/setup.html" }
+    {
+      "source": "/bill/:id",
+      "destination": "/bill.html"
+    },
+    {
+      "source": "/setup/:id",
+      "destination": "/setup.html"
+    },
+    {
+      "source": "/setup",
+      "destination": "/setup.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    }
   ]
 }

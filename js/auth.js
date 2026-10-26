@@ -44,12 +44,23 @@ const Auth = (() => {
     try { localStorage.removeItem('tab_token'); localStorage.removeItem('tab_admin_key'); } catch { /* ignore */ }
   }
 
+  // Current page as a same-origin relative URL, minus campaign tags and ad click IDs
+  // (utm_*, gclid, fbclid, ...), so they are never written to browser storage.
+  function returnUrl() {
+    const params = new URLSearchParams(window.location.search);
+    for (const k of [...params.keys()]) {
+      if (/^utm_/i.test(k) || /^(gclid|gbraid|wbraid|dclid|fbclid|msclkid|ttclid|twclid|li_fat_id|mc_eid|_gl)$/i.test(k)) params.delete(k);
+    }
+    const q = params.toString();
+    return window.location.pathname + (q ? '?' + q : '');
+  }
+
   function requireAuth() {
     const user = getUser();
     if (!user) {
       if (window.location.pathname !== '/') {
         // Store a same-origin relative URL so the login page's safety check accepts it
-        sessionStorage.setItem('tab_return_url', window.location.pathname + window.location.search);
+        sessionStorage.setItem('tab_return_url', returnUrl());
       }
       window.location.href = '/';
       return null;
@@ -78,6 +89,6 @@ const Auth = (() => {
     return updated;
   }
 
-  return { getUser, setUser, updateLocalUser, getFingerprint, logout, requireAuth, normalizePhone, formatPhone };
+  return { getUser, setUser, updateLocalUser, getFingerprint, logout, requireAuth, returnUrl, normalizePhone, formatPhone };
 
 })();
