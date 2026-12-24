@@ -18,7 +18,7 @@ No email, no SMS, no new paid AI (the receipt scan stays optional), no second da
 
 ## Decisions
 - **PIN:** 4 to 6 digits, hashed with scrypt. Forgotten: answer 2 security questions, then admin reset (one-time code from the Admin page, valid 24 hours, by text or copied). Five wrong tries lock for 15 minutes, then 1 hour, then 24 hours. A new PIN signs out every device.
-- **Existing accounts with no PIN yet:** always need a one-time code from the admin (valid 7 days), then choose a PIN. An admin may use the admin key as that code. Changed after the security review: device ids saved before PINs could be written by anyone, so they cannot vouch for a person.
+- **Existing accounts with no PIN yet:** choose one at their next sign-in, with no code (Antonio's decision on 2026-12-23, knowing that someone else could choose it first). An admin account needs a one-time code or the admin key.
 - **Bill links stay PIN-free.** Someone with a bill link can pick their name or add one and claim items. That session works for that one bill only, never has owner powers and cannot open the person's account. The bill's owner must sign in.
 - **Partners:** one accepted partner at a time. While linked, each sees the other's visits, ratings, notes, wants and added places. Either may enter a rating for the other; it is labelled as entered by them until the person saves their own, and never overwrites one the person entered. After unlinking, visits both attended stay with both; solo visits stay with their owner.
 - **Scores** are whole numbers 1 to 10. A person's score for a place or dish is their most recent rated one. "Where you two disagree" lists places and dishes whose scores differ by 3 or more, biggest gap first.

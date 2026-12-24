@@ -15,7 +15,7 @@ Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vis
 ## Pages
 | File | Route | Purpose |
 |------|-------|---------|
-| `index.html` | `/` | Sign in with phone + PIN, first PIN with a one-time code, forgot PIN |
+| `index.html` | `/` | Sign in with phone + PIN, first PIN, forgot PIN |
 | `dashboard.html` | `/dashboard.html` | Active + closed bills, admin link |
 | `setup.html` | `/setup` | Create/edit bill, multi-photo receipt upload |
 | `bill.html` | `/bill/:id` | Claim items, summary, Venmo pay button |
@@ -41,7 +41,7 @@ Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vis
 
 ## Auth Model
 Phone + PIN (4 to 6 digits, hashed in `tab.user_secrets`, tries limited). No email or SMS, by choice. Forgot PIN: two security
-questions, then a one-time code from Admin. An account with no PIN always needs a code (or the admin key, for an admin).
+questions, then a one-time code from Admin. An account from before PINs chooses its first PIN with no code (Antonio's decision); an admin account needs a code or the admin key.
 `session_login` returns an HMAC token (`tab_token`) checked against `session_version` on every request; the server takes the
 phone from the token, never from a request body. Someone opening a bill link needs no PIN and gets a session for that bill only
 (allow-list `BILL_OPS` in `lib/tab/router.js`). Partners (`tab.partner_links`) see each other's visits; unlinking ends that.

@@ -44,7 +44,7 @@
   </main>
 </div>
 
-<!-- Create an account, choose a first PIN, or use a one-time code -->
+<!-- #create an account, #choose a first PIN, or use a one-time #code -->
 <div id="v-setup" class="view hidden">
   <nav class="topbar"><a href="#"><span data-icon="chevron-left"></span>Sign in</a></nav>
   <main class="acct">
@@ -143,9 +143,10 @@
   }
   const check = p => Api.pub('session_check', { phone: p }).then(must);
 
-  // ── Views: #create, #code, #forgot, or sign in ─────
+  // ── Views: #create, #choose, #code, #forgot, or sign in ─────
   const SETUP = {
     create: { title: 'Create your account', text: 'Pick a PIN of 4 to 6 digits. You need it whenever you sign in on a new phone.', button: 'Create account', name: true },
+    choose: { title: 'Choose your PIN', text: 'Your account and bills are still here. Pick a PIN of 4 to 6 digits, so only you can open them. You only do this once.', button: 'Save PIN' },
     code:   { title: 'Use your one-time code', text: 'Enter the code Antonio gave you, then choose your PIN. If you are the admin, use the admin key.', button: 'Save PIN', code: true },
   };
   let mode = 'create', readQuestions = null;
@@ -175,11 +176,12 @@
     $('signin-pin-wrap').classList.toggle('hidden', !yes);
     setText('signin-btn', yes ? 'Sign in' : label);
   }
-  const OLD_ACCOUNT = 'Ask Antonio for your one-time code, then choose your PIN. Your bills are still here. If you are the admin, use the admin key as the code.';
+  const NEEDS_CODE = 'This account needs a one-time code. Ask Antonio for it, then choose your PIN. If you are the admin, use the admin key as the code.';
   onSubmit($('signin-form'), 'One moment', async () => {
     const p = readPhone($('signin-phone')), { state } = await check(p);
     if (state === 'new') return openView('create', 'There is no account for this number yet. Check the number, or create one here with a PIN of 4 to 6 digits.');
-    if (state === 'code') return openView('code', OLD_ACCOUNT);
+    if (state === 'choose') return openView('choose');
+    if (state === 'code') return openView('code', NEEDS_CODE);
     const pin = $('signin-pin');
     showPin(true);
     if (!/^\d{4,6}$/.test(pin.value)) throw fieldError(pin, 'Enter your PIN, 4 to 6 digits.');
@@ -196,8 +198,9 @@
     if (s.code && !(args.code = $('setup-code').value.trim())) throw fieldError($('setup-code'), 'Enter the one-time code.');
     args.pin = readPin();
     args.questions = readQuestions();
+    if (mode === 'choose' && (await check(args.phone)).state === 'new') return openView('create', 'There is no account for this number yet. Check the number, or add your name to create one.');
     const { data, error } = await Api.pub(s.code ? 'pin_reset' : 'session_signup', args);
-    if (error?.code === 'needs_code') return openView('code', OLD_ACCOUNT);
+    if (error?.code === 'needs_code') return openView('code', NEEDS_CODE);
     if (error) throw fieldError({ weak_pin: $('setup-pin'), wrong_code: $('setup-code'), has_pin: $('setup-phone') }[error.code], error.message);
     await signedIn(data);
   });
@@ -229,9 +232,9 @@
       if (!oldToken) note('You were signed out. Enter your PIN to carry on.');
       try {
         const { state } = await check(last.phone);
-        if (state === 'code') {
-          note('Tab now uses a PIN, so only you can open your bills. Ask Antonio for your one-time code, then choose your PIN. You only do this once.');
-          if (Auth.normalizePhone($('signin-phone').value) === last.phone) showPin(false, 'I have my code');
+        if (state === 'choose' || state === 'code') {
+          note(state === 'choose' ? 'Tab now uses a PIN, so only you can open your bills. Choose yours now. You only do this once.' : 'Tab now uses a PIN. ' + NEEDS_CODE);
+          if (Auth.normalizePhone($('signin-phone').value) === last.phone) showPin(false, state === 'choose' ? 'Choose my PIN' : 'I have my code');
         } else if (oldToken) note('Tab now uses a PIN. Enter yours to carry on.');
       } catch { /* offline: the form still explains itself when used */ }
       return;

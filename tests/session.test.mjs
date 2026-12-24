@@ -12,7 +12,8 @@ test.after(() => t.stop());
 const code = r => r.error?.code || r.status;
 const signup = (phone, pin, more = {}) => t.api(null, 'session_signup', { phone, name: 'Nia', pin, questions: Q, ...more });
 const login = (phone, pin) => t.api(null, 'session_login', { phone, pin });
-// A code from the admin, which is how every account from before PINs gets its first PIN.
+const redeem = (phone, given, pin = '4821') => t.api(null, 'pin_reset', { phone, pin, code: given, questions: Q });
+// A code from the admin.
 const adminCode = async phone => (await t.api(await adminToken(), 'admin_pin_reset', { phone }, ADMIN)).data.code;
 const adminToken = async () => { const [s] = await t.sql('select session_version v from tab.user_secrets where phone = $1', [ALEX]); await t.login(ALEX); return mintToken(ALEX, s?.v ?? 1); };
 const wipe = () => t.sql('delete from tab.user_secrets');
@@ -68,16 +69,31 @@ test('unknown numbers answer like known ones', async () => {
   assert.equal(code(await t.api(null, 'pin_reset', { phone: '5550109999', pin: '7351', code: 'ABCD', questions: Q })), 'wrong_code');
 });
 
-test('an account from before PINs always needs a code: a device id proves nothing', async () => {
+test('an account from before PINs chooses its first PIN without a code, once', async () => {
   await wipe();
-  const check = (phone, fingerprint) => t.api(null, 'session_check', { phone, fingerprint }).then(r => r.data.state);
-  // fp-sam is on Sam's guest row, exactly as an impostor's device id could be.
-  for (const fp of ['fp-sam', 'fp-other', undefined]) {
-    assert.equal(await check(SAM, fp), 'code');
-    assert.equal(code(await signup(SAM, '4821', { fingerprint: fp })), 'needs_code');
-  }
-  const r = await signup(SAM, '4821', { code: await adminCode(SAM), name: 'Hacker' });
+  const check = phone => t.api(null, 'session_check', { phone }).then(r => r.data.state);
+  assert.equal(await check(SAM), 'choose');
+  assert.equal(code(await signup(SAM, '1234')), 'weak_pin');
+  const r = await signup(SAM, '4821', { name: 'Hacker' });
   assert.equal(r.status, 200); assert.equal(r.data.user.name, 'Sam', 'the name on file stays');
+  assert.equal(await check(SAM), 'pin');
+  assert.equal(code(await signup(SAM, '7351')), 'has_pin');
+  assert.equal((await login(SAM, '4821')).status, 200);
+  await wipe();
+  const both = await Promise.all([signup(SAM, '4821'), signup(SAM, '7351')]);
+  assert.equal(both.filter(x => x.status === 200).length, 1, 'two at once: only one wins');
+});
+
+test('an admin account never gets a first PIN without a code, and a code takes an account back', async () => {
+  await wipe();
+  assert.equal((await t.api(null, 'session_check', { phone: ALEX })).data.state, 'code');
+  for (const more of [{}, { code: '' }, { fingerprint: 'fp-alex' }]) assert.equal(code(await signup(ALEX, '4821', more)), 'needs_code');
+  assert.equal(code(await signup(ALEX, '4821', { code: 'nope' })), 'wrong_code');
+  assert.equal((await t.api(null, 'session_check', { phone: ALEX })).data.state, 'code');
+  const thief = (await signup(SAM, '4821')).data.token;
+  assert.equal((await t.api(null, 'pin_reset', { phone: SAM, pin: '7351', code: await adminCode(SAM), questions: Q })).status, 200);
+  assert.equal((await t.api(thief, 'me')).status, 401);
+  assert.equal(code(await login(SAM, '4821')), 'wrong_pin');
 });
 
 test('a code lasts 7 days with no PIN yet, 24 hours after that', async () => {
@@ -112,7 +128,7 @@ test('a long admin key works while recovery is locked; a short one waits', async
       assert.equal((await signup(ALEX, '4821', { code: key })).status, want);
     }
     await wipe();
-    assert.equal(code(await signup(SAM, '4821', { code: long })), 'wrong_code', 'never for anyone else');
+    assert.equal(code(await redeem(SAM, long)), 'wrong_code', 'never for anyone else');
   } finally { process.env.TAB_ADMIN_KEY = old; }
 });
 
@@ -164,10 +180,10 @@ test('admin code: once, for one person, limited tries, 24 hours', async () => {
   assert.equal(code(await t.api(await t.login(SAM), 'admin_pin_reset', { phone: SAM }, ADMIN)), 'not_admin');
   const { data } = await t.api(alex, 'admin_pin_reset', { phone: SAM }, ADMIN);
   assert.match(data.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  assert.equal(code(await signup(PAT, '4821', { code: data.code })), 'wrong_code');
-  assert.equal(code(await signup(SAM, '4821', { code: 'AAAA-AAAA-AAAA' })), 'wrong_code');
+  assert.equal(code(await redeem(PAT, data.code)), 'wrong_code');
+  assert.equal(code(await redeem(SAM, 'AAAA-AAAA-AAAA')), 'wrong_code');
   await t.sql(`update tab.user_secrets set reset_expires_at = now() - interval '1 minute' where phone = $1`, [SAM]);
-  assert.equal(code(await signup(SAM, '4821', { code: data.code })), 'wrong_code');
+  assert.equal(code(await redeem(SAM, data.code)), 'wrong_code');
   await t.sql(`update tab.user_secrets set reset_expires_at = now() + interval '1 hour' where phone = $1`, [SAM]);
   const both = await Promise.all(['4821', '7351'].map(pin => t.api(null, 'pin_reset', { phone: SAM, pin, code: data.code.toLowerCase().replace(/-/g, ' '), questions: Q })));
   assert.equal(both.filter(r => r.status === 200).length, 1, 'a code works once');
@@ -180,7 +196,7 @@ test('admin code: once, for one person, limited tries, 24 hours', async () => {
 
 test('the admin key opens admin accounts only', async () => {
   await wipe();
-  assert.equal(code(await signup(SAM, '4821', { code: 'local-admin-key' })), 'wrong_code');
+  assert.equal(code(await redeem(SAM, 'local-admin-key')), 'wrong_code');
   assert.equal((await signup(ALEX, '4821', { code: 'local-admin-key' })).status, 200);
 });
 

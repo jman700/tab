@@ -42,8 +42,9 @@ Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.j
   PIN tries and recovery tries (answers and codes together) are counted separately. A right answer clears the count.
 - **Signing out everywhere.** Every new PIN changes `session_version`; `loadCtx` compares it on each request. A missing row means version 1.
   Versions are random, so a token from a deleted account with the same number never matches. v1 tokens (before PINs) are refused.
-- **First PIN on an account from before PINs** always needs a one-time code from the admin, or `TAB_ADMIN_KEY` when that account is an admin.
-  Device ids prove nothing: before PINs, any caller could write theirs onto anyone's guest rows. Sign-up can never replace an existing PIN.
+- **First PIN on an account from before PINs:** whoever types the number first chooses it, with no code. Accepted risk, Antonio's decision
+  (2026-12-23): until someone sets their PIN, a person who knows their number could take the account; an admin code takes it back and signs
+  the other person out. **Admin accounts** always need a one-time code or `TAB_ADMIN_KEY`. Device ids prove nothing: before PINs, any caller could write theirs onto anyone's guest rows. Sign-up can never replace an existing PIN.
 - **Deleted accounts.** While a number without an account still owns bills or groups, sign-up is refused until the admin creates the account
   again and makes a code. A number that is only a guest on bills can sign up freely.
 - **Forgotten PIN:** both security answers, or a one-time code (60 bits, one use, shown once on /admin; 24 hours, or 7 days when the account has no PIN yet).

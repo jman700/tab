@@ -147,7 +147,7 @@
 
   function drawReset(problem = '') {
     setText('pin-help', person?.has_pin ? 'If they forgot their PIN, call them first to be sure it is really them asking. Choosing a new PIN signs out their other devices.'
-      : 'They have no PIN yet. Send them a one-time code so they can choose one.');
+      : (person?.is_admin ? 'They have no PIN yet. An admin needs a one-time code to choose one.' : 'They have no PIN yet. They choose one the next time they sign in. Until then, anyone who knows their number could choose it first.'));
     setHTML('code-area', `<p class="err" role="alert">${escHtml(problem)}</p><button class="pill soft" type="button" id="reset-pin">${icon('key-round')}Make a code</button>`);
     $('reset-pin').addEventListener('click', resetPin);
   }

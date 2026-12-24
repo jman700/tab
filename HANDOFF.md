@@ -6,11 +6,11 @@ Migrations `20261224a` to `20261224e` are applied to live (bills, people and cla
 Design: `docs/superpowers/specs/2026-12-23-restaurant-guide-design.md`. Contracts: `docs/superpowers/plans/2026-12-23-restaurant-guide.md`.
 Security: `docs/security-model.md`.
 
-**Next step:** Antonio opens Admin (`TAB_ADMIN_KEY`, visible in Vercel, Environment Variables), filters "No PIN yet" and texts each
-person a one-time code. Then try the share sheet, "Text it" and the payment buttons on a real phone.
+**Next step:** Antonio asks everyone to sign in and choose a PIN soon (Admin, "No PIN yet", shows who has not). Then try the share
+sheet and the payment buttons on a real phone.
 
 ## Good to know
-- Every account from before PINs needs a one-time code. Old device ids prove nothing: the old app wrote them for anyone who picked a name.
+- Accounts from before PINs choose their first PIN with no code (his decision). Admin accounts and deleted accounts that still own bills need one.
 - Friends on a bill link need no PIN. Their session opens that one bill only.
 - Codes and the admin key share the recovery try limit; an admin key of 20 characters or more works even while that is locked.
 - Local work never touches live data: `node scripts/dev-server.mjs 3000 --local`, then `/dev/login?as=5550100001&to=/guide`.
