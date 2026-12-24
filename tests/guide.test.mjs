@@ -91,9 +91,10 @@ test('unlinking: shared visits stay with both, solo visits go, private notes clo
   assert.equal(s.rating.partner.score, 9); assert.equal(s.rating.partner.note, null);
   assert.equal(s.dishes[0].rating.partner.score, 8);
   assert.equal((await good('alex', 'place_get', { id: shared })).visits.length, 1);
-  // Still editable, but no longer able to rate for the other or take them off.
-  const r = await good('alex', 'visit_save', { id: both, people: ['me'], rating: { me: { score: 3 }, partner: { score: 1 } } });
+  // Still editable by who logged it, but no longer able to rate for the other or take them off.
+  const r = await good('alex', 'visit_save', { id: both, rating: { me: { score: 3 }, partner: { score: 1 } } });
   assert.deepEqual(r.skipped, ['restaurant']);
+  await good('alex', 'visit_save', { id: both, people: ['me'] });
   assert.deepEqual((await good('sam', 'visit_get', { id: both })).people, ['me', 'partner']);
   assert.equal((await good('sam', 'visit_get', { id: both })).rating.me.score, 4);
   await fails(400, 'no_partner', 'alex', 'visit_save', visit());
@@ -147,7 +148,10 @@ test('partner edits a visit they were not at: "partner" is the one who was', asy
   let a = await good('alex', 'visit_get', { id });
   assert.deepEqual([a.people, a.total, a.rating.me.score, a.dishes[0].rating.me.score, a.dishes[0].rating.me.entered_by_other], [['me'], 50, 9, 8, true]);
   await fails(400, 'not_there', 'sam', 'visit_save', { id, people: ['partner'], rating: { me: { score: 5 } } });
-  await good('sam', 'visit_save', { id, people: ['me', 'partner'], rating: { me: { score: 5 } } });
+  await fails(403, 'not_creator', 'sam', 'visit_save', { id, people: ['me', 'partner'], rating: { me: { score: 5 } } });
+  assert.equal((await good('sam', 'visit_get', { id })).can_edit_people, false);
+  await good('alex', 'visit_save', { id, people: ['me', 'partner'] });
+  await good('sam', 'visit_save', { id, rating: { me: { score: 5 } } });
   a = await good('alex', 'visit_get', { id });
   assert.deepEqual([a.people, a.rating.partner.score], [['me', 'partner'], 5]);
   // Alex cannot take Sam off now that Sam rated it; Sam can.
@@ -260,16 +264,121 @@ test('bill amounts match the bill page (fees, tax in prices, fixed tip)', async 
   }
 });
 
-test('a partner who is not on the bill sees the receipt but not the bill, and cannot drop the link by saving', async () => {
+test('a visit never gives the bill away: receipts are copies in the guide', async () => {
   await fresh();
-  const bill = await makeBill('alex');
-  const { id } = await good('alex', 'visit_save', visit({ people: ['me'], bill_id: bill, receipt_paths: [`${bill}/1.jpg`] }));
-  const x = await good('sam', 'visit_get', { id });
-  assert.equal(x.bill_id, null); assert.equal(x.receipts.length, 1);
+  const bill = await makeBill('alex', ['pat']);
+  await t.sql('update tab.bills set receipt_urls = $2 where id = $1', [bill, [`${bill}/1.jpg`, `${bill}/lost.jpg`]]);
+  const log = console.error; console.error = () => {};
+  const saved = await good('alex', 'visit_save', visit({ people: ['me'], bill_id: bill, receipt_paths: [`${bill}/1.jpg`, `${bill}/lost.jpg`] }));
+  console.error = log;
+  assert.equal(saved.receipts_failed, 1);
+  const { id } = saved, x = await good('sam', 'visit_get', { id });
+  assert.ok(!JSON.stringify([x, await good('sam', 'place_get', { id: shared }), await good('sam', 'guide_home')]).includes(bill));
+  assert.equal(x.bill_id, null); assert.equal(x.receipts.length, 1); assert.match(x.receipts[0].path, /^guide\//); assert.ok(x.receipts[0].url);
   await good('sam', 'visit_save', { id, bill_id: null, receipt_paths: x.receipts.map(r => r.path), tip: 3 });
+  // Sending the bill's photo again makes no second copy.
+  assert.equal((await good('alex', 'visit_save', { id, receipt_paths: [`${bill}/1.jpg`] })).receipts_failed, 0);
   const y = await good('alex', 'visit_get', { id });
   assert.deepEqual([y.bill_id, y.receipts.length, y.tip], [bill, 1, 3]);
   await fails(403, 'not_on_bill', 'sam', 'visit_save', visit({ people: ['me'], bill_id: bill }));
+  // An old row with a bill path is never shown, and the receipt outlives the bill.
+  await t.sql('update tab.visits set receipt_paths = receipt_paths || $2 where id = $1', [id, [`${bill}/1.jpg`]]);
+  assert.ok(!JSON.stringify(await good('sam', 'visit_get', { id })).includes(bill));
+  await t.sql('delete from tab.bills where id = $1', [bill]); t.backend.files.delete(`${bill}/1.jpg`);
+  const after = await good('alex', 'visit_get', { id });
+  assert.equal(after.receipts.length, 1); assert.ok(after.receipts[0].url);
+});
+
+test('nobody puts themselves on a partner\'s solo visit, not even through a shared bill', async () => {
+  await fresh();
+  const bill = await makeBill('alex', ['sam']);
+  const { id } = await good('alex', 'visit_save', visit({ people: ['me'], bill_id: bill, rating: { me: { score: 9 } } }));
+  await fails(403, 'not_creator', 'sam', 'visit_save', { id, people: ['me', 'partner'] });
+  await fails(403, 'not_creator', 'sam', 'visit_save', { id, people: ['me'] });
+  assert.equal((await good('sam', 'visit_from_bill', { bill_id: bill })).existing_visit_id, null);
+  const own = await good('sam', 'visit_save', visit({ people: ['me'], bill_id: bill, rating: { me: { score: 5 } } }));
+  assert.notEqual(own.id, id);
+  assert.deepEqual((await good('alex', 'visit_get', { id })).people, ['me']);
+  await unlink();
+  await fails(404, 'visit_not_found', 'sam', 'visit_get', { id });
+  // Who logged a visit cannot be taken off it by the other person.
+  await link();
+  const both = (await good('alex', 'visit_save', visit())).id;
+  assert.deepEqual((await good('sam', 'visit_save', { id: both, people: ['me'] })).kept, ['partner']);
+});
+
+test('after unlinking neither can damage the other\'s part of a shared visit', async () => {
+  await fresh();
+  const [pa, ps] = [await upload('alex'), await upload('sam')];
+  const { id } = await good('alex', 'visit_save', visit({ total: 50, rating: { me: { score: 9 } }, photo_paths_add: [pa], dishes: [dish('Laing', { me: { score: 8 }, partner: { score: 6 } }), dish('Plain')] }));
+  await good('sam', 'visit_save', { id, rating: { me: { score: 4 } }, photo_paths_add: [ps] });
+  assert.equal((await good('sam', 'visit_get', { id })).can_delete, false);
+  await unlink(); await link('sam', 'pat');
+
+  // The former partner: own ratings and photos only.
+  let s = await good('sam', 'visit_get', { id });
+  assert.deepEqual([s.can_edit, s.can_edit_details, s.can_edit_people, s.can_delete, s.delete_removes], [true, false, false, true, 'me']);
+  for (const x of [{ visited_on: '2026-01-01' }, { restaurant_id: shared }, { total: 1 }, { tip: null }, { currency: 'EUR' }, { people: ['me'] }, { bill_id: null }, { dishes: [dish('Mine')] }]) await fails(403, 'details_locked', 'sam', 'visit_save', { id, ...x });
+  const own = await upload('sam');
+  await good('sam', 'visit_save', { id, rating: { me: { score: 5 } }, dishes: [{ id: s.dishes[0].id, name: 'Renamed', price: 99, quantity: 9, rating: { me: { score: 7 } }, photo_paths_add: [own] }] });
+  let a = await good('alex', 'visit_get', { id });
+  assert.deepEqual(a.dishes.map(d => [d.name, d.price, d.quantity]), [['Laing', 10, 1], ['Plain', 10, 1]]);
+  assert.deepEqual([a.total, a.rating.partner.score, a.dishes[0].rating.partner.score], [50, 5, 7]);
+
+  // Sam's new partner looks but does not touch.
+  const p = await good('pat', 'visit_get', { id });
+  assert.deepEqual([p.can_edit, p.can_edit_details, p.can_delete, p.rating.me], [false, false, false, null]);
+  await fails(403, 'view_only', 'pat', 'visit_save', { id, rating: { partner: { score: 1 } } });
+  await fails(403, 'not_yours', 'pat', 'visit_delete', { id });
+
+  // Who logged it edits the details, but a dish the other has a rating on stays.
+  assert.deepEqual([a.can_edit_details, a.can_edit_people, a.can_rate_partner, a.delete_removes], [true, false, false, 'me']);
+  assert.deepEqual((await good('alex', 'visit_save', { id, total: 60, dishes: [] })).kept, ['Laing']);
+  await fails(400, 'use_delete', 'alex', 'visit_save', { id, people: ['partner'] });
+
+  // Alex leaves: only Alex's part goes and the visit is Sam's.
+  assert.equal((await good('alex', 'visit_delete', { id })).removed, 'me');
+  await fails(404, 'visit_not_found', 'alex', 'visit_get', { id });
+  s = await good('sam', 'visit_get', { id });
+  assert.deepEqual([s.people, s.rating.me.score, s.total, s.photos.length, s.dishes[0].rating.me.score], [['me'], 5, 60, 1, 7]);
+  assert.deepEqual([s.can_edit_details, s.can_delete, s.delete_removes], [true, true, 'visit']);
+  assert.ok(!t.backend.files.has(pa)); assert.ok(t.backend.files.has(ps));
+  assert.equal((await good('sam', 'visit_delete', { id })).removed, 'visit');
+  assert.equal((await t.sql('select count(*)::int n from tab.visits'))[0].n, 0); assert.ok(!t.backend.files.has(ps));
+
+  // The one who did not log it leaves; and both leaving at once leaves nothing.
+  await unlink(); await link();
+  const [v1, v2] = [(await good('alex', 'visit_save', visit())).id, (await good('alex', 'visit_save', visit())).id];
+  await unlink();
+  await good('sam', 'visit_delete', { id: v1 });
+  assert.deepEqual((await good('alex', 'visit_get', { id: v1 })).people, ['me']);
+  await Promise.all([good('alex', 'visit_delete', { id: v2 }), good('sam', 'visit_delete', { id: v2 })]);
+  assert.equal((await t.sql('select count(*)::int n from tab.visits where id = $1', [v2]))[0].n, 0);
+});
+
+test('a visit logged for the partner alone is theirs once unlinked', async () => {
+  await fresh();
+  const { id } = await good('alex', 'visit_save', visit({ people: ['partner'], rating: { partner: { score: 7 } } }));
+  assert.equal((await good('alex', 'visit_get', { id })).can_edit_details, true);
+  await unlink();
+  await fails(404, 'visit_not_found', 'alex', 'visit_get', { id });
+  await fails(404, 'visit_not_found', 'alex', 'visit_save', { id, total: 1 });
+  await fails(404, 'visit_not_found', 'alex', 'visit_delete', { id });
+  assert.equal((await good('alex', 'place_get', { id: shared })).visits.length, 0);
+  const s = await good('sam', 'visit_get', { id });
+  assert.deepEqual([s.people, s.can_edit_details, s.can_delete], [['me'], true, true]);
+  await good('sam', 'visit_delete', { id });
+});
+
+test('names without letters only match themselves', async () => {
+  await fresh();
+  const place = name => good('alex', 'place_save', { city_id: city, name });
+  const [a, b] = [await place('🍕'), await place('🍣')];
+  assert.notEqual(a.id, b.id); assert.equal((await place('🍕')).id, a.id);
+  await good('alex', 'visit_save', visit({ dishes: [dish('🍜', { me: { score: 9 } }), dish('🍰', { me: { score: 2 } })] }));
+  assert.deepEqual((await good('alex', 'place_get', { id: shared })).dishes.map(d => [d.name, d.rating.me.score]), [['🍜', 9], ['🍰', 2]]);
+  const bill = await makeBill('alex', [], { name: '🎉' });
+  assert.equal((await good('alex', 'visit_from_bill', { bill_id: bill })).restaurant_guess, null);
 });
 
 test('added places: mine and my partner\'s only, edits, reuse, web address', async () => {
@@ -377,24 +486,29 @@ test('receipts are only added, or removed by name, even when both save at once',
   await fresh();
   const bill = await makeBill('alex'), onBill = `${bill}/1.jpg`, first = await upload('alex', 'receipt');
   const { id, kept } = await good('alex', 'visit_save', visit({ bill_id: bill, receipt_paths: [onBill, first] }));
+  const copy = (await good('alex', 'visit_get', { id })).receipts.map(r => r.path).find(p => p !== first);
   assert.deepEqual(kept, []);
   const paths = async () => (await good('alex', 'visit_get', { id })).receipts.map(r => r.path);
   for (let i = 0; i < 4; i++) {
     const [a, s] = [await upload('alex', 'receipt'), await upload('sam', 'receipt')];
     await Promise.all([good('alex', 'visit_save', { id, receipt_paths: [a] }), good('sam', 'visit_save', { id, receipt_paths: [first, s] })]);
-    const now = await paths(); for (const p of [a, s, first, onBill]) assert.ok(now.includes(p));
+    const now = await paths(); for (const p of [a, s, first, copy]) assert.ok(now.includes(p));
   }
   assert.equal((await paths()).length, 10);
   const foreign = await upload('pat', 'receipt');
-  await good('sam', 'visit_save', { id, receipt_paths: [], receipt_paths_remove: [first, onBill, foreign] });
+  await good('sam', 'visit_save', { id, receipt_paths: [], receipt_paths_remove: [first, copy, foreign] });
   assert.equal((await paths()).length, 8);
-  assert.ok(!t.backend.files.has(first)); assert.ok(t.backend.files.has(onBill)); assert.ok(t.backend.files.has(foreign));
-  // A former partner's receipt can be taken off, but its file is theirs.
+  assert.ok(!t.backend.files.has(first)); assert.ok(!t.backend.files.has(copy)); assert.ok(t.backend.files.has(onBill)); assert.ok(t.backend.files.has(foreign));
+  // A former partner's receipts stay, whoever logged the visit.
   await unlink();
-  const all = await paths(), prefix = p => p.split('/')[1], alexs = prefix(first);
-  await good('alex', 'visit_save', { id, receipt_paths_remove: all });
-  assert.deepEqual(await paths(), []);
-  for (const p of all) assert.equal(t.backend.files.has(p), prefix(p) !== alexs);
+  const all = await paths(), alexs = all.filter(p => p.split('/')[1] === first.split('/')[1]), sams = all.filter(p => !alexs.includes(p));
+  await fails(403, 'not_yours', 'alex', 'visit_save', { id, receipt_paths_remove: all });
+  await fails(403, 'not_yours', 'sam', 'visit_save', { id, receipt_paths_remove: [alexs[0]] });
+  const seen = (await good('alex', 'visit_get', { id })).receipts;
+  assert.ok(seen.every(x => x.can_remove === alexs.includes(x.path)));
+  await good('alex', 'visit_save', { id, receipt_paths_remove: alexs });
+  assert.deepEqual(await paths(), sams);
+  for (const p of all) assert.equal(t.backend.files.has(p), sams.includes(p));
 });
 
 test('a write that fails part-way loses nothing stored, and trying again finishes the edit', async () => {

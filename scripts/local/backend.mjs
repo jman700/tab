@@ -85,6 +85,11 @@ export async function createBackend({ base = 'http://localhost:3100' } = {}) {
     async createSignedUrls(list) { return { data: list.map(p => ({ path: p, signedUrl: files.has(p) ? `${base}/storage/v1/object/sign/receipts/${encodeURI(p)}?token=local` : null, error: files.has(p) ? null : 'not found' })), error: null }; },
     async createSignedUploadUrl(p) { const token = crypto.randomUUID(); uploads.set(token, p); return { data: { path: p, token, signedUrl: `${base}/storage/v1/object/upload/sign/receipts/${p}?token=${token}` }, error: null }; },
     async list(dir) { return { data: [...files.keys()].filter(k => k.startsWith(dir + '/') && !k.slice(dir.length + 1).includes('/')).map(k => ({ name: k.slice(dir.length + 1) })), error: null }; },
+    async copy(from, to) {
+      if (!files.has(from)) return { data: null, error: { message: 'Object not found', statusCode: '404' } };
+      if (files.has(to)) return { data: null, error: { message: 'The resource already exists', statusCode: '409' } };
+      files.set(to, files.get(from)); return { data: { path: to }, error: null };
+    },
     async remove(paths) { paths.forEach(p => files.delete(p)); return { data: [], error: null }; },
   };
   be.client = {

@@ -32,6 +32,7 @@
     V = data; if (V.partner_name) names.partner = G.first(V.partner_name);
     document.title = V.restaurant.name + ', ' + G.date(V.visited_on) + ' - Tab'; draw();
   }
+  const leaves = () => V.delete_removes === 'me'; // someone else keeps the visit
   const nums = r => ({ me: r?.me?.score, partner: r?.partner?.score });
   function notes(r) {
     return ['me', 'partner'].filter(w => names[w]).map(w => {
@@ -47,7 +48,7 @@
     const kept = sessionStorage.getItem('tab_visit_note:' + id); sessionStorage.removeItem('tab_visit_note:' + id);
     const title = V.restaurant.name + ', ' + G.date(V.visited_on), hasScore = G.scores(nums(V.rating));
     app.innerHTML = G.hero({ photo: pics[0]?.url, name: V.restaurant.name, cls: 'short',
-      top: G.back('/place/' + V.restaurant.id, 'Back to ' + V.restaurant.name) + '<a class="round" href="/log?visit=' + V.id + '" aria-label="Edit this visit">' + icon('pencil', 19) + '</a>', text: '<h1>' + escHtml(title) + '</h1>' }) +
+      top: G.back('/place/' + V.restaurant.id, 'Back to ' + V.restaurant.name) + (V.can_edit ? '<a class="round" href="/log?visit=' + V.id + '" aria-label="Edit this visit">' + icon('pencil', 19) + '</a>' : ''), text: '<h1>' + escHtml(title) + '</h1>' }) +
       '<main class="g-main roomy">' + (kept ? '<div class="note-box" role="status">' + icon('info', 20) + '<div class="small">' + escHtml(kept) + '</div></div>' : '') +
       '<div class="head" style="align-items:flex-end">' + (hasScore ? G.scores(nums(V.rating), 'big') : '<span class="muted">Not rated yet</span>') + '<span class="muted">' + escHtml(who) + '</span></div>' +
       notes(V.rating) +
@@ -60,7 +61,7 @@
         (V.receipts.length ? '<button type="button" class="link" data-receipt>' + icon('receipt', 19) + 'See the receipt' + (V.receipts.length > 1 ? 's' : '') + '</button>' : '') + '</section>' : '') +
       '<div class="stack" style="gap:12px"><p class="muted">' + (V.bill_id ? 'This visit is linked to a bill.' : 'Friends with you? Start a bill with these dishes already filled in.') + '</p><div class="btns">' +
       (V.bill_id ? '<a class="pill" href="/bill/' + V.bill_id + '">' + icon('receipt', 20) + 'Open the bill</a>' : '<a class="pill" href="/setup?visit=' + V.id + '">' + icon('split', 20) + 'Split this visit</a>') + '</div></div>' +
-      '<div class="btns"><a class="pill soft" href="/log?visit=' + V.id + '">' + icon('pencil', 18) + 'Edit</a>' + (V.can_delete ? '<button type="button" class="pill plain danger" data-del>' + icon('trash-2', 18) + 'Delete</button>' : '') + '</div></main>';
+      '<div class="btns">' + (V.can_edit ? '<a class="pill soft" href="/log?visit=' + V.id + '">' + icon('pencil', 18) + 'Edit</a>' : '') + (V.can_delete ? '<button type="button" class="pill plain danger" data-del>' + icon('trash-2', 18) + (leaves() ? 'Remove' : 'Delete') + '</button>' : '') + '</div></main>';
   }
   app.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -70,7 +71,7 @@
       showToast('Photo removed'); await load(); return true;
     });
     if ('receipt' in b.dataset) G.viewer(V.receipts.filter(r => r.url).map(r => ({ url: r.url, alt: 'Receipt' })));
-    if ('del' in b.dataset && await G.ask({ title: 'Delete this visit?', message: 'The ratings, notes, photos and receipt from this visit go too' + (names.partner && V.people.includes('partner') ? ', including what ' + names.partner + ' wrote' : '') + '. This cannot be undone.', yes: 'Delete', no: 'Keep it', danger: true })) {
+    if ('del' in b.dataset && await G.ask(leaves() ? { title: 'Remove this visit from your guide?', message: 'Your ratings, notes and photos from this visit are deleted. ' + (names.partner && V.people.includes('partner') ? names.partner : 'The other person') + ' keeps the visit, with the dishes, totals and receipts. This cannot be undone.', yes: 'Remove', no: 'Keep it', danger: true } : { title: 'Delete this visit?', message: 'The ratings, notes, photos and receipt from this visit go too' + (names.partner && V.people.includes('partner') ? ', including what ' + names.partner + ' wrote' : '') + '. This cannot be undone.', yes: 'Delete', no: 'Keep it', danger: true })) {
       b.disabled = true;
       const { error } = await Api.call('visit_delete', { id });
       if (error) { b.disabled = false; return showToast(G.errText(error), 'error'); }
