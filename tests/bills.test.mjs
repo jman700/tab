@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { start } from '../scripts/local/harness.mjs';
+import { mintToken, mintBillToken } from '../lib/tab/core.js';
 
 const OWNER = '5550100001', SAM = '5550100002', PAT = '5550100003', OUT = '5550100009';
 const draft = (id, extra = {}) => ({ id, name: 'Dinner', owner_name: 'Alex', currency: 'USD', tip_percentage: 0, tip_split_type: 'proportional', tax_items: [], items: [{ name: 'Soup', price: 10, quantity: 2 }, { name: 'Fish', price: 20, quantity: 1 }], ...extra });
@@ -119,4 +120,22 @@ test('strangers cannot edit, close, delete or remove guests', async () => {
   const b = await make(), g = b.guests.find(x => x.phone === SAM);
   for (const [op, args] of [['bill_save', edited(b)], ['bill_status', { id: b.id, status: 'closed' }], ['bill_delete', { id: b.id }], ['guest_remove', { guest_id: g.id }], ['guest_update', { guest_id: g.id, patch: { has_paid: true } }]])
     assert.equal((await t.api(out, op, args)).status, 403, op);
+});
+
+test('receipt scans need a current account session, not an old token or a bill link', async () => {
+  const { default: scan } = await import('../api/parse-receipt.js');
+  const phone = '5550109001', token = await t.login(phone);
+  const status = async tok => {
+    let code = 200;
+    const res = { setHeader() {}, status(c) { code = c; return this; }, json() { return this; }, end() { return this; } };
+    // No image: a session that is let in gets 400 and nothing is ever sent to the paid service.
+    await scan({ method: 'POST', headers: { origin: 'http://localhost:3000', ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: {} }, res);
+    return code;
+  };
+  assert.equal(await status(token), 400);
+  assert.equal(await status(null), 401);
+  assert.equal(await status(mintBillToken(phone, crypto.randomUUID())), 401);
+  await t.sql('insert into tab.user_secrets (phone, pin_hash, session_version) values ($1, $2, 2)', [phone, 'x']);
+  assert.equal(await status(token), 401);
+  assert.equal(await status(mintToken(phone, 2)), 400);
 });
