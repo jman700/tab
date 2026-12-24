@@ -180,7 +180,7 @@
   async function drawLinks() {
     const { data } = await Api.call('share_mine');
     $('links-part').hidden = !data?.length;
-    $('links').innerHTML = (data || []).map(l => `<div class="link-row" data-id="${escHtml(l.id)}" data-token="${escHtml(l.token)}"><b>${escHtml(l.title)}</b><small>Made ${escHtml(new Date(l.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</small>
+    $('links').innerHTML = (data || []).map(l => `<div class="link-row" data-id="${escHtml(l.id)}" data-token="${escHtml(l.token)}"><b>${escHtml(l.title)}</b><small>${l.by ? `Shared by ${escHtml(l.by)}, includes your ratings. ` : ''}Made ${escHtml(new Date(l.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</small>
       <div class="link-acts"><button type="button" data-do="copy" aria-label="Copy the link to ${escHtml(l.title)}">${icon('copy', 18)}Copy link</button><button type="button" class="off" data-do="off" aria-label="Turn off ${escHtml(l.title)}">${icon('eye-off', 18)}Turn off</button></div></div>`).join('');
   }
   $('links').addEventListener('click', async e => {

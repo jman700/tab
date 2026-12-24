@@ -111,7 +111,7 @@ test('include and ids narrow the list, and ids cannot reach past what the owner 
 test('bad, turned-off and guessed links all give the same answer', async () => {
   const s = await share();
   assert.match(s.token, /^[A-Za-z0-9_-]{22}$/);
-  assert.equal((await t.api(sam, 'share_revoke', { id: s.id })).status, 404, 'only the owner can turn it off');
+  assert.equal((await t.api(pat, 'share_revoke', { id: s.id })).status, 404, 'a stranger cannot turn it off');
   assert.equal((await t.api(alex, 'share_revoke', { id: s.id })).status, 200);
   const answers = [];
   for (const token of [s.token, 'A'.repeat(22), s.token.slice(0, 21), '', null, { a: 1 }, '%', s.id]) { const r = await t.api(null, 'share_view', { token }); answers.push([r.status, r.error]); }
@@ -122,9 +122,9 @@ test('bad, turned-off and guessed links all give the same answer', async () => {
 
 test('my links: only mine, and 50 at most', async () => {
   const s = await share();
-  assert.deepEqual((await t.api(sam, 'share_mine')).data, []);
+  assert.deepEqual((await t.api(pat, 'share_mine')).data, []);
   const mine = (await t.api(alex, 'share_mine')).data;
-  assert.deepEqual(Object.keys(mine[0]).sort(), ['created_at', 'id', 'title', 'token']);
+  assert.deepEqual(Object.keys(mine[0]).sort(), ['by', 'created_at', 'id', 'title', 'token']);
   await t.sql(`insert into tab.guide_shares (token, owner_phone, city_id, title) select 'x' || g, $1, $2, 'x' from generate_series(1, 49) g`, [ALEX, city]);
   const full = await t.api(alex, 'share_create', { city_id: city, title: 'x', options: ALL });
   assert.equal(full.error.code, 'too_many_links');
@@ -171,4 +171,33 @@ test('a former partner’s photo on a shared visit is not sent, and closed place
   for (const p of theirs) assert.ok(!raw.includes(p));
   await t.sql('update tab.restaurants set closed = true where id = $1', [R.kaya]);
   assert.deepEqual(names(await view(token)), ['Capa']);
+});
+
+test('a partner linked after the link was made never appears in it', async () => {
+  const link = who => t.sql(`insert into tab.partner_links (requester_phone, partner_phone, status, accepted_at) values ($1, $2, 'accepted', now())`, [ALEX, who]);
+  const withSam = (await share()).token;
+  await unlink();
+  const single = (await share()).token, before = await view(single);
+  await link(SAM);
+  assert.deepEqual(await view(single), before, 'made while single: linking changes nothing');
+  assert.deepEqual(before.by, ['Alex']);
+  assert.ok(names(await view(withSam)).includes('Camille'), 'back with the same partner');
+  const saved = (await t.api(pat, 'share_save', { token: single, restaurant_id: R.camille }));
+  assert.equal(saved.status, 404);
+  assert.deepEqual((await t.api(sam, 'share_mine')).data.map(l => l.token), [withSam]);
+  await unlink(); await link(KIM);
+  const kims = await place('Kim place', KIM); await visit(kims, KIM, '2026-04-04', [KIM]);
+  for (const token of [withSam, single]) { const v = await view(token); assert.deepEqual(v.by, ['Alex']); assert.ok(!names(v).includes('Kim place') && !names(v).includes('Camille')); }
+  assert.equal((await t.api(pat, 'share_save', { token: withSam, restaurant_id: kims })).status, 404);
+});
+
+test('the included partner sees the link, without a phone, and can turn it off', async () => {
+  const both = await share(), mine = await share({ whose: 'me' });
+  const list = (await t.api(sam, 'share_mine')).data;
+  assert.deepEqual(list.map(l => [l.id, l.by]), [[both.id, 'Alex']]);
+  for (const raw of [JSON.stringify(list), JSON.stringify((await t.api(alex, 'share_mine')).data), JSON.stringify(both), JSON.stringify(await view(both.token))]) assert.ok(!raw.includes(ALEX) && !raw.includes(SAM) && !raw.includes('options'));
+  assert.equal((await t.api(sam, 'share_revoke', { id: mine.id })).status, 404, 'not one without their data');
+  assert.equal((await t.api(sam, 'share_revoke', { id: both.id })).status, 200);
+  assert.equal((await t.api(null, 'share_view', { token: both.token })).status, 404);
+  assert.deepEqual((await t.api(alex, 'share_mine')).data.map(l => [l.id, l.by]), [[mine.id, null]]);
 });
