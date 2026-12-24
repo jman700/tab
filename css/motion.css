@@ -1,0 +1,156 @@
+/* ============================================================
+   TAB - motion. Loaded last on every page; js/motion.js does the parts CSS cannot.
+   One character throughout: quick to answer, slow to settle, a little spring on things you touch.
+   Moves use translate / scale, never transform, so they add to the positions set elsewhere.
+   ============================================================ */
+:root {
+  --m-out:    cubic-bezier(.22, 1, .36, 1);
+  --m-in:     cubic-bezier(.5, 0, .9, .4);
+  --m-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --m-glow:   0 10px 24px -10px rgba(184,135,42,.6);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --m-spring: linear(0, .32 9%, .72 18%, 1.02 28%, 1.1 36%, 1.08 44%, 1.01 58%, .985 68%, 1 84%, 1); }
+}
+a, button, label, summary { -webkit-tap-highlight-color: transparent; }
+
+/* ── The selected part of a switch or tab row is its own layer, so it can slide (also drawn with motion off) ── */
+.segmented button, .toggle-group .toggle-btn, .dash-tab, .tabs button { position: relative; }
+.segmented button[aria-pressed="true"], .toggle-group .toggle-btn.active { z-index: 1; background: none; border-color: transparent; box-shadow: none; }
+.segmented button[aria-pressed="true"]::before, .toggle-group .toggle-btn.active::before { content: ''; position: absolute; z-index: -1; left: 0; top: 0; width: 100%; height: 100%; border-radius: inherit; }
+.segmented button[aria-pressed="true"]::before { left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); background: var(--accent-soft); border: 1px solid var(--accent); }
+.toggle-group .toggle-btn.active::before { background: var(--surface); box-shadow: var(--shadow-sm); }
+.dash-tab.active, .tabs button[aria-selected="true"] { border-bottom-color: transparent; }
+.dash-tab.active::before, .tabs button[aria-selected="true"]::before { content: ''; position: absolute; left: 0; bottom: -2px; width: 100%; height: 2px; border-radius: 2px; background: var(--accent); }
+
+/* Small gold bar over the current item of the bottom bar */
+.dock-mark { position: absolute; top: -1px; left: 8px; width: calc((100% - 16px) / 5); height: 3px; translate: calc(var(--i) * 100%) 0; pointer-events: none; }
+.dock-mark::after { content: ''; display: block; width: 32px; height: 3px; margin: 0 auto; border-radius: 0 0 3px 3px; background: var(--accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ── Page changes ───────────────────────────────────────── */
+  /* Switched on in js/motion.js, which runs before any stylesheet has loaded. */
+  .header { view-transition-name: tab-header; }
+  .dock { view-transition-name: tab-dock; }
+  .dock-mark { view-transition-name: tab-mark; transition: translate .5s var(--m-out); }
+
+  ::view-transition-group(*) { animation-duration: .42s; animation-timing-function: var(--m-out); }
+  ::view-transition-old(root) { animation: m-out .14s linear both; }
+  ::view-transition-new(root) { animation: m-in .42s .04s var(--m-out) both; }
+  ::view-transition-old(tab-dock):only-child { animation: m-drop .3s var(--m-in) both; }
+  ::view-transition-new(tab-dock):only-child { animation: m-lift .42s var(--m-out) both; }
+  ::view-transition-old(tab-mark):only-child { animation: m-gone .08s both; }
+  ::view-transition-new(tab-mark):only-child { animation: m-fade .2s .34s both; }
+  html:active-view-transition-type(forward) { --m-x: 44px; }
+  html:active-view-transition-type(right)   { --m-x: 44px; }
+  html:active-view-transition-type(back)    { --m-x: -44px; }
+  html:active-view-transition-type(left)    { --m-x: -44px; }
+  html:active-view-transition-type(rise)::view-transition-old(root) { animation: m-recede .42s var(--m-out) both; }
+  html:active-view-transition-type(rise)::view-transition-new(root) { animation: m-rise .46s var(--m-out) both; }
+  html:active-view-transition-type(sink)::view-transition-old(root) { animation: m-sink .34s var(--m-in) both; z-index: 1; }
+  html:active-view-transition-type(sink)::view-transition-new(root) { animation: m-return .42s var(--m-out) both; }
+  @keyframes m-out    { to   { opacity: 0; translate: calc(var(--m-x, 0px) * -.5) 0; } }
+  @keyframes m-in     { from { opacity: 0; translate: var(--m-x, 0px) 0; } }
+  @keyframes m-drop   { to   { translate: 0 100%; } }
+  @keyframes m-lift   { from { translate: 0 100%; } }
+  @keyframes m-rise   { from { opacity: 0; translate: 0 90px; } }
+  @keyframes m-sink   { 70% { opacity: 0; } to { opacity: 0; translate: 0 120px; } }
+  @keyframes m-recede { to   { opacity: 0; scale: .96; } }
+  @keyframes m-return { from { scale: .96; } }
+  @keyframes m-gone   { to   { opacity: 0; } }
+
+  /* The tapped photo grows into the top of the restaurant page */
+  ::view-transition-group(tab-photo) { animation-duration: .54s; z-index: 1; }
+  ::view-transition-image-pair(tab-photo) { overflow: clip; border-radius: 0; animation: m-corner .54s var(--m-out); }
+  ::view-transition-old(tab-photo), ::view-transition-new(tab-photo) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+  ::view-transition-old(tab-photo):only-child { animation: m-gone .14s linear both; }
+  @keyframes m-corner { from { border-radius: 14px; } }
+
+  /* ── Buttons ────────────────────────────────────────────── */
+  .btn, .pill, .round, .btn-icon, .bar-btn, .iconbtn, .g-chip, .tip-btn, .chips button, .segmented button, .toggle-btn, .want, .add-shot, .item-delete, .paid-toggle, .unit, .kiosk-card, .chip, .dock-add, .sh-save, .text-btn, .link, .acts > *, .link-acts button {
+    transition: scale .5s var(--m-spring), translate .4s var(--m-out), background-color .22s, border-color .22s, color .22s, box-shadow .3s, opacity .2s;
+  }
+  .btn:active:not(:disabled), .pill:active:not(:disabled), .g-chip:active, .tip-btn:active, .chips button:active, .paid-toggle:active, .add-shot:active { scale: .955; transition-duration: .09s, .09s, .09s, .09s, .09s, .09s, .09s; }
+  .round:active:not(:disabled), .btn-icon:active, .bar-btn:active, .iconbtn:active, .want:active, .item-delete:active, .dock-add:active, .unit:active, .sh-save:active { scale: .86; transition-duration: .09s; }
+  .link:active, .text-btn:active, .acts > *:active, .link-acts button:active, .toggle-btn:active, .segmented button:active { scale: .97; transition-duration: .09s; }
+  .chip:active:not(:disabled), .kiosk-card:active { transform: none; scale: .94; transition-duration: .09s; }
+
+  /* A band of light crosses the main buttons as they are pressed or pointed at */
+  .btn-primary, .pill:not(.soft, .plain, .line, .danger, .on-photo) { position: relative; overflow: hidden; }
+  .btn-primary::after, .pill:not(.soft, .plain, .line, .danger, .on-photo)::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 32%, rgba(255,255,255,.34) 50%, transparent 68%); translate: -101% 0; }
+  .btn-primary:active:not(:disabled)::after, .pill:active:not(:disabled)::after { translate: 101% 0; transition: translate .6s var(--m-out); }
+
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled, :active), .pill:not(.soft, .plain, .line, .danger, .on-photo):hover:not(:disabled, :active) { translate: 0 -2px; box-shadow: var(--m-glow); }
+    .btn-primary:hover:not(:disabled)::after, .pill:hover:not(:disabled)::after { translate: 101% 0; transition: translate .8s var(--m-out); }
+    .btn-secondary:hover:not(:disabled, :active), .pill.soft:hover:not(:disabled, :active), .pill.plain:hover:not(:active), .pill.line:hover:not(:active) { translate: 0 -1px; }
+    .round:hover:not(:disabled, :active), .want:hover:not(:active) { scale: 1.07; }
+    .dock-add:hover:not(:active) { box-shadow: var(--m-glow); }
+    .dock-add:hover .icon { rotate: 90deg; }
+    .link:hover .icon { translate: 2px 0; }
+    .next:hover > .icon { translate: 5px 0; }
+    .row-link:hover .ph, a.row:hover .ph, .grid button:hover img { scale: 1.045; }
+    .bill-card:has(a):hover, .soft-card:has(.card-link):hover { translate: 0 -3px; box-shadow: var(--shadow-lg); }
+  }
+  .icon { transition: rotate .5s var(--m-spring), translate .35s var(--m-out), fill .2s; }
+  .ph, .grid img { transition: scale .6s var(--m-out); }
+  .dock-link { transition: color .25s; }
+  .dock-link .icon { transition: scale .5s var(--m-spring), translate .5s var(--m-spring); }
+  .dock-link:active .icon { scale: .82; transition-duration: .09s; }
+  .dock-link[aria-current="page"] .icon { translate: 0 -1px; scale: 1.08; }
+
+  /* Rows and cards give a little under the finger */
+  .row-link, a.row, .next, .sheet-row, .bill-card, .soft-card, .person, .guest-row { transition: scale .5s var(--m-spring), translate .4s var(--m-out), box-shadow .3s, border-color .2s, background-color .2s; }
+  .row-link:active, a.row:active, .next:active, .bill-card:has(.bill-card-name a:active), .soft-card:has(.card-link:active) { scale: .975; transition-duration: .1s; }
+
+  /* Switches, sliders, fields */
+  .switch input { transition: background-color .3s; }
+  .switch input::after { transition: transform .5s var(--m-spring), width .2s; }
+  .slide::-webkit-slider-thumb { transition: scale .4s var(--m-spring); }
+  .slide:active::-webkit-slider-thumb { scale: 1.22; }
+  .input, .in, .g-input, .share-input { transition: border-color .2s, box-shadow .25s; }
+  .input:focus, .in:focus, .g-input:focus, .share-input:focus { box-shadow: 0 0 0 4px var(--accent-light); }
+
+  /* ── Sheets, dialogs, messages ──────────────────────────── */
+  .sheet { transition: transform .26s var(--m-in); }
+  .sheet.visible { transition: transform .52s var(--m-out); }
+  .sheet-backdrop { transition: opacity .28s; }
+  .dialog { animation: m-pop .4s var(--m-out); }
+  dialog.g-sheet[open] { animation: m-sheet .5s var(--m-out); }
+  dialog.g-sheet::backdrop, dialog.viewer::backdrop { animation: m-fade .3s; }
+  dialog.viewer[open] { animation: m-view .36s var(--m-out); }
+  .leaving { pointer-events: none; }
+  .dialog.leaving, dialog.viewer.leaving { animation: m-pop-out .16s var(--m-in) forwards; }
+  dialog.g-sheet.leaving { animation: m-sheet-out .22s var(--m-in) forwards; }
+  dialog.leaving::backdrop, .sheet-backdrop.leaving { opacity: 0; transition: opacity .2s; }
+  @keyframes m-fade      { from { opacity: 0; } }
+  @keyframes m-pop       { from { opacity: 0; scale: .92; translate: 0 10px; } }
+  @keyframes m-pop-out   { to   { opacity: 0; scale: .96; } }
+  @keyframes m-view      { from { opacity: 0; scale: .96; } }
+  @keyframes m-sheet     { from { translate: 0 100%; } }
+  @keyframes m-sheet-out { to   { translate: 0 100%; } }
+  @media (min-width: 700px) {
+    @keyframes m-sheet     { from { opacity: 0; translate: 0 40px; } }
+    @keyframes m-sheet-out { to   { opacity: 0; translate: 0 30px; } }
+  }
+  .toast { transform: translateY(18px) scale(.94); transition: transform .5s var(--m-spring), opacity .22s; }
+  .toast.show { transform: none; }
+
+  /* Things that open in place */
+  .accordion-body.open > * { animation: m-open .42s var(--m-out) backwards; }
+  .accordion-body.open > :nth-child(2) { animation-delay: .04s; }
+  .accordion-body.open > :nth-child(n+3) { animation-delay: .08s; }
+  .accordion-chevron { transition: transform .45s var(--m-spring); }
+  .guests-header .icon, details summary .icon { transition: transform .45s var(--m-spring); }
+  details[open] > :not(summary) { animation: m-open .42s var(--m-out); }
+  .user-search-dropdown { animation: m-open .22s var(--m-out); }
+  @keyframes m-open { from { opacity: 0; translate: 0 -8px; } }
+  .bar > i, .summary-bar-fill { transition: width .7s var(--m-out), background-color .3s; }
+
+  /* The photo at the top trails behind the page as it scrolls */
+  html:has(#locations) { scroll-behavior: smooth; }
+  @supports (animation-timeline: scroll()) {
+    .hero > img, .sh-list > .sh-hero > img { animation: m-trail linear both; animation-timeline: scroll(root); animation-range: 0 430px; }
+    @keyframes m-trail { to { translate: 0 22%; } }
+  }
+}

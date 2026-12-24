@@ -34,6 +34,7 @@ Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vis
 - `supabase/migrations/20261022a_tab_lockdown.sql` — drops `public_all`, revokes anon/authenticated, private bucket (apply AFTER deploy)
 - `scripts/` — `dev-server.mjs` (`--local` = in-memory sample data), `local/` (test harness, headless screenshots), `build-seed.mjs` (Orlando list), guards. Tests: `npm test`
 - `js/auth.js` — session management, `updateLocalUser()`
+- `js/motion.js`, `css/motion.css` — page transitions, button and sheet motion; off with "reduce motion"
 - `js/utils.js` — `fmt`, `fmtCurrency`, `getPersonShare`, etc.
 - `css/style.css` — full design system
 - `supabase-schema.sql` — full schema + all migration comments

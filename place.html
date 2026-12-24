@@ -9,8 +9,10 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
 <div id="app"></div>
@@ -28,10 +30,16 @@
   let P = null;
 
   async function load() {
-    if (!P) app.innerHTML = '<div class="hero hero-none" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    const seen = Motion.arrived(); // the photo and name tapped on the way here
+    if (!P) app.innerHTML = (seen ? G.hero({ photo: seen.src, name: seen.name, top: G.back('/guide', 'Back to guide'), text: '<h1 class="' + G.sizeOf(seen.name) + '">' + escHtml(seen.name) + '</h1>' }) : '<div class="hero hero-none" aria-hidden="true"></div>') + '<main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
     const [{ data, error }] = await Promise.all([Api.call('place_get', { id }), G.people()]);
     if (error) return P ? showToast(G.errText(error), 'error') : G.fail(app, error, load);
-    P = data; document.title = P.name + ' - Tab'; draw();
+    const first = !P, top = () => $('.hero h1')?.getBoundingClientRect().top, was = top();
+    P = data; document.title = P.name + ' - Tab';
+    // Links to the same photo differ each time: keep the one already on screen so it does not load twice.
+    if (first && seen?.src && P.photo_url && new URL(seen.src, location).pathname === new URL(P.photo_url, location).pathname) P.photo_url = seen.src;
+    draw();
+    if (first && seen) Motion.from($('.hero-text'), was - top());
   }
 
   function who(w) {
@@ -120,5 +128,6 @@
   load();
 })();
 </script>
+<i id="page-end" hidden></i>
 </body>
 </html>

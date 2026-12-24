@@ -9,8 +9,10 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
 <div id="app"></div>
@@ -49,11 +51,12 @@
   }
   const filtered = () => F.q || F.michelin || F.price.size || F.cuisine || F.status;
 
+  const ask = offset => Api.call('places_search', { city_id: city.id, offset, ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
   async function search(more = false) {
     marks();
     const mine = ++run, box = $('[data-rows]');
     if (!more) box.innerHTML = G.skeleton(4);
-    const { data, error } = await Api.call('places_search', { city_id: city.id, offset: more ? rows.length : 0, ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
+    const { data, error } = await ask(more ? rows.length : 0);
     if (mine !== run) return; // a newer search is on its way
     if (error) {
       if (more) { const b = $('[data-more]'); b.disabled = false; b.textContent = 'Load more'; return showToast(G.errText(error), 'error'); }
@@ -70,6 +73,26 @@
       : '<div class="blank"><h2>' + (filtered() ? 'Nothing matches' : 'No places here yet') + '</h2><p class="muted">' + (F.q ? 'We could not find "' + escHtml(F.q) + '" in ' + escHtml(city.name) + '. You can add it yourself.' : filtered() ? 'Try fewer filters.' : 'Add the first one and it will show up here.') + '</p><div class="btns" style="width:100%"><button type="button" class="pill" data-add>' + icon('plus', 20) + 'Add a place</button>' + (filtered() ? '<button type="button" class="pill soft" data-reset>Clear filters</button>' : '') + '</div></div>';
     if (more) $$('.row-link', box)[had]?.focus({ preventScroll: true });
   }
+
+  // Coming back from a restaurant: new scores and bookmarks appear in place, without losing the spot in the list.
+  async function freshen() {
+    const mine = ++run, got = [];
+    while (got.length < rows.length) {
+      const { data, error } = await ask(got.length);
+      if (mine !== run || error) return;
+      got.push(...data.rows); total = data.total;
+      if (!data.rows.length) break;
+    }
+    const old = $$('.row', $('[data-rows]'));
+    if (got.length !== rows.length || got.some((p, i) => p.id !== rows[i].id)) return search();
+    rows = got;
+    rows.forEach((p, i) => {
+      const t = document.createElement('template'); t.innerHTML = G.placeRow(p);
+      const wanted = $('[data-want]', old[i]).getAttribute('aria-pressed') === 'true';
+      if (t.content.textContent !== old[i].textContent || !!p.want?.me !== wanted) old[i].replaceWith(t.content);
+    });
+  }
+  addEventListener('pageshow', e => { if (e.persisted && rows.length) freshen(); });
 
   let wait;
   $('#q').addEventListener('input', e => { clearTimeout(wait); wait = setTimeout(() => { F.q = e.target.value.trim(); search(); }, 250); });
@@ -96,5 +119,6 @@
   search();
 })();
 </script>
+<i id="page-end" hidden></i>
 </body>
 </html>

@@ -68,7 +68,7 @@ const G = (() => {
     const body = link ? `<a class="hero-text" href="${escHtml(link)}">${text}</a>` : `<div class="hero-text">${text}</div>`;
     return `<div class="hero ${photo ? '' : 'hero-none'} ${cls}">${photo ? `<img src="${escHtml(photo)}" alt="${escHtml(name)}"><span class="shade"></span>` : `<span class="initial" aria-hidden="true">${escHtml((name || '?').trim().charAt(0).toUpperCase())}</span>`}<div class="hero-in"><div class="hero-top">${top}</div>${body}</div></div>`;
   }
-  const back = (href, label) => `<a class="round" href="${escHtml(href)}" aria-label="${escHtml(label)}">${icon('chevron-left', 22)}</a>`;
+  const back = (href, label) => `<a class="round" data-back href="${escHtml(href)}" aria-label="${escHtml(label)}">${icon('chevron-left', 22)}</a>`;
   const noteBy = (who, r) => r?.note ? `<p class="serif">${escHtml(r.note)} <span class="by c-${who}">${escHtml(names[who])}</span></p>` : '';
   // Who typed a rating, when it was not the person themselves.
   const enteredBy = (who, r) => r?.entered_by_other ? (who === 'me' ? `Entered by ${names.partner || 'your partner'}` : 'Entered by you') : '';
@@ -98,10 +98,10 @@ const G = (() => {
       d.setAttribute('aria-label', title);
       d.innerHTML = `<div class="head"><h2>${escHtml(title)}</h2>${closable ? `<button type="button" class="round" data-close aria-label="Close">${icon('x', 20)}</button>` : ''}</div>${body}`;
       let value;
-      const close = v => { value = v; d.close(); };
+      const close = async v => { if (d.classList.contains('leaving')) return; value = v; await Motion.leave(d); d.close(); };
       d.addEventListener('close', () => { d.remove(); done(value); });
       d.addEventListener('click', e => { if (e.target.closest('[data-close]') || (e.target === d && closable && outside(d, e))) close(); });
-      if (!closable) d.addEventListener('cancel', e => e.preventDefault());
+      d.addEventListener('cancel', e => { if (e.target !== d) return; e.preventDefault(); if (closable) close(); });
       document.body.appendChild(d); d.showModal(); mount?.(d, close);
     });
   }
@@ -119,6 +119,7 @@ const G = (() => {
     document.body.appendChild(d); d.showModal();
     const strip = $('.viewer-strip', d);
     let at = start;
+    const shut = () => Motion.leave(d).then(() => d.close());
     const show = () => {
       $('[data-n]', d).textContent = photos.length > 1 ? `${at + 1} of ${photos.length}` : photos[at].alt || '';
       $('[data-rm]', d).hidden = !(onRemove && photos[at].mine);
@@ -129,10 +130,11 @@ const G = (() => {
     strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / strip.clientWidth); if (i !== at && photos[i]) { at = i; show(); } });
     d.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); } });
     d.addEventListener('click', async e => {
-      if (e.target.closest('[data-close]')) d.close();
+      if (e.target.closest('[data-close]')) shut();
       const g = e.target.closest('[data-go]'); if (g) go(at + Number(g.dataset.go));
-      if (e.target.closest('[data-rm]') && await ask({ title: 'Remove this photo?', message: 'It is taken out of your guide for good.', yes: 'Remove', no: 'Keep it', danger: true }) && await onRemove(photos[at])) d.close();
+      if (e.target.closest('[data-rm]') && await ask({ title: 'Remove this photo?', message: 'It is taken out of your guide for good.', yes: 'Remove', no: 'Keep it', danger: true }) && await onRemove(photos[at])) shut();
     });
+    d.addEventListener('cancel', e => { e.preventDefault(); shut(); });
     d.addEventListener('close', () => d.remove());
     go(start);
   }

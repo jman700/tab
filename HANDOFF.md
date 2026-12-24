@@ -3,6 +3,7 @@
 ## Status: LIVE since 2026-12-23
 The restaurant guide, PIN sign-in, partner linking, sharing and the audit fixes are on `main` and at tab-gray.vercel.app.
 Migrations `20261224a` to `20261224e` are applied to live (bills, people and claims checked unchanged; 150 Orlando places in).
+Locations (`20261225a`, `20261225b`, 14 extra addresses) applied to live and published 2026-12-24. Motion across the whole app published the same day.
 Design: `docs/superpowers/specs/2026-12-23-restaurant-guide-design.md`. Contracts: `docs/superpowers/plans/2026-12-23-restaurant-guide.md`.
 Security: `docs/security-model.md`.
 
@@ -17,6 +18,8 @@ sheet and the payment buttons on a real phone.
   Screenshots without opening a window: `scripts/local/shot.mjs`. Tests: `npm test`.
 - The local sample data includes Papa Llama, which has closed. The real list does not.
 - Restaurants can have several locations (`tab.restaurant_locations`, design in `docs/superpowers/specs/2026-12-23-restaurant-locations-design.md`).
+- Motion lives in `js/motion.js` (in `<head>`, before the styles) and `css/motion.css` (last stylesheet). Content settles in when it replaces a
+  `.skeleton` or loses `hidden`; later refreshes never move. New pages need both files and `<i id="page-end" hidden></i>` before `</body>`.
 - To change the Orlando list, edit `data/orlando.json` or `data/orlando-locations.json`, then run `node scripts/build-seed.mjs`.
 
 ## Supabase

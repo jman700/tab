@@ -17,6 +17,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <style>
     body { font-variant-numeric: lining-nums; }
@@ -118,6 +119,7 @@
     .line.total .num { font-size: 26px; line-height: 1; }
     .sheet .stack .pill { min-height: 50px; }
   </style>
+  <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body>
 
@@ -1033,5 +1035,6 @@
   init().catch(e => { console.error(e); retry(); });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
+<i id="page-end" hidden></i>
 </body>
 </html>

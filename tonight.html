@@ -9,8 +9,10 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
 <div id="app"></div>
@@ -31,7 +33,7 @@
     if (!cityId) { const h = await Api.call('guide_home'); if (h.error) return G.fail(app, h.error, load); if (!h.data.city) return location.replace('/guide'); cityId = h.data.city.id; }
     const { data, error } = await Api.call('tonight', { city_id: cityId });
     if (error) return G.fail(app, error, load);
-    list = data; draw();
+    list = data; draw(); Motion.show($('.hero'));
   }
   function draw() {
     if (!list.length) {
@@ -42,9 +44,10 @@
     app.innerHTML = '<main>' + G.hero({ photo: p.photo_url, name: p.name, cls: 'full', top: G.back(home(), 'Back to guide'),
       text: '<div role="status" class="hero-text"><span class="gold">' + escHtml(reason) + '</span><h1 class="' + G.sizeOf(p.name) + '">' + escHtml(p.name) + '</h1><span style="font-size:17px">' + escHtml(G.about(p)) + '</span></div><div class="btns">' + (list.length > 1 ? '<button type="button" class="pill" data-next>' + icon('shuffle', 20) + 'Pick another</button>' : '') + '<a class="pill ' + (p.photo_url ? 'on-photo' : 'plain') + '" href="/place/' + p.id + '">See it</a></div>' }) + '</main>';
   }
-  app.addEventListener('click', e => { if (e.target.closest('[data-next]')) { at = (at + 1) % list.length; draw(); $('[data-next]').focus({ preventScroll: true }); } });
+  app.addEventListener('click', e => { if (e.target.closest('[data-next]')) { at = (at + 1) % list.length; draw(); Motion.show($('.hero')); $('[data-next]').focus({ preventScroll: true }); } });
   load();
 })();
 </script>
+<i id="page-end" hidden></i>
 </body>
 </html>

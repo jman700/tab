@@ -377,7 +377,9 @@ function openDialog(html) {
   const done = new Promise(r => { finish = r; });
   function close(result) {
     document.removeEventListener('keydown', onKey, true);
-    backdrop.remove(); el.remove();
+    if (el.classList.contains('leaving')) return;
+    el.inert = true; backdrop.classList.add('leaving');
+    Motion.leave(el).then(() => { backdrop.remove(); el.remove(); });
     document.body.style.overflow = prevOverflow;
     if (prevFocus && document.contains(prevFocus)) prevFocus.focus();
     finish(result);
@@ -505,7 +507,7 @@ function setText(id, text) {
 const _sheetStack = [];
 
 function _sheetKeyHandler(e) {
-  if (_sheetStack.length === 0 || document.querySelector('.dialog')) return;
+  if (_sheetStack.length === 0 || document.querySelector('.dialog:not(.leaving)')) return;
   const top = _sheetStack[_sheetStack.length - 1];
   if (e.key === 'Escape') closeSheet(top.backdropId, top.sheetId);
   else trapTab(e, $(top.sheetId));

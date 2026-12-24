@@ -90,10 +90,16 @@ function mountNav(active = '') {
   nav.innerHTML = items.map(([k, href, ic, label]) => k === 'log'
     ? `<a class="dock-add" href="${href}" aria-label="${label}">${icon(ic, 26)}</a>`
     : `<a class="dock-link" href="${href}" data-nav="${k}"${k === active ? ' aria-current="page"' : ''}>${icon(ic, 22)}<span>${label}</span></a>`).join('');
+  const mark = document.createElement('i');
+  mark.className = 'dock-mark';
+  nav.appendChild(mark);
   document.body.appendChild(nav);
+  setNavActive(active);
   document.body.classList.add('has-dock');
 }
 function setNavActive(active) {
+  const i = ['guide', 'bills', 'log', 'groups', 'you'].indexOf(active), mark = document.querySelector('.dock-mark');
+  if (mark) { mark.hidden = i < 0; mark.style.setProperty('--i', Math.max(i, 0)); }
   document.querySelectorAll('.dock-link').forEach(a => { if (a.dataset.nav === active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
 }
 
@@ -104,7 +110,7 @@ function mountThemeSwitch(el) {
     el.className = 'segmented'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Theme');
     el.innerHTML = opts.map(([v, ic, l]) => `<button type="button" data-v="${v}" aria-pressed="${Theme.get() === v}">${icon(ic, 18)}${l}</button>`).join('');
   };
-  el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { Theme.set(b.dataset.v); draw(); el.querySelector(`[data-v="${b.dataset.v}"]`).focus(); } });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) Motion.fade(() => { Theme.set(b.dataset.v); draw(); el.querySelector(`[data-v="${b.dataset.v}"]`).focus(); }); });
   draw();
 }
 

@@ -18,7 +18,9 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body>
 
@@ -678,5 +680,6 @@
 <script>
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
+<i id="page-end" hidden></i>
 </body>
 </html>
