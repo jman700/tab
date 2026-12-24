@@ -262,3 +262,7 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 }
 .date-btn { min-height: 44px; padding: 0 4px; font-size: 15px; }
 .date-btn input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Three links side by side never break inside a label. */
+.acts { grid-auto-columns: auto; }
+.acts > * { white-space: nowrap; }
