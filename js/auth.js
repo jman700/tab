@@ -1,47 +1,74 @@
 // ============================================================
-// TAB — Auth
-// Manages user identity via localStorage + device fingerprint.
-// No server-side auth — identity is phone number based.
+// TAB - who is signed in on this device (localStorage).
+//   Account session: tab_user + tab_token, after signing in with a PIN. Works everywhere.
+//   Bill session:    tab_bill_sessions[billId] = { token, user }, after picking a name on a bill link. Works on that bill only.
+// The server decides what a session may do; nothing here is trusted.
 // ============================================================
 
 const Auth = (() => {
 
-  const USER_KEY = 'tab_user';
-  const FP_KEY   = 'tab_fingerprint';
+  const USER_KEY  = 'tab_user';
+  const TOKEN_KEY = 'tab_token';
+  const BILLS_KEY = 'tab_bill_sessions';
+  const FP_KEY    = 'tab_fingerprint';
 
+  const read  = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+  const drop  = k => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
+
+  // The bill this page is about, or null.
+  const pageBillId = () => (/^\/bill\/([0-9a-f-]{36})/i.exec(window.location.pathname)?.[1] || '').toLowerCase() || null;
+
+  // Whoever last used this device, even if they have to sign in again. Only for filling in the sign-in form.
+  const lastUser = () => { const u = read(USER_KEY); return u && typeof u.phone === 'string' ? u : null; };
+  // Tokens from before PINs start with v1 and no longer work.
+  function accountToken() {
+    let t = null;
+    try { t = localStorage.getItem(TOKEN_KEY); } catch { /* ignore */ }
+    const u = lastUser();
+    return t && t.startsWith('v2.') && u && !u.phone.startsWith('@') ? t : null;
+  }
+  const isSignedIn = () => !!accountToken();
+
+  const billSessions   = () => read(BILLS_KEY) || {};
+  const getBillSession = id => (id && billSessions()[String(id).toLowerCase()]) || null;
+  // session = { token, user } from session_guest / session_pick, or null to forget it.
+  function setBillSession(id, session) {
+    const all = billSessions(), key = String(id).toLowerCase();
+    if (session?.token) all[key] = { token: session.token, user: session.user }; else delete all[key];
+    write(BILLS_KEY, all);
+  }
+  // Joined this bill without an account before PINs existed; Api swaps it for a bill session on first use.
+  function legacyGuest() {
+    const u = lastUser();
+    return pageBillId() && !getBillSession(pageBillId()) && u?.phone.startsWith('@guest_') ? u : null;
+  }
+
+  // { name, phone, fingerprint } of the account, or of the bill session when this is a bill page and nobody is signed in.
   function getUser() {
-    try {
-      const raw = localStorage.getItem(USER_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
+    if (isSignedIn()) return lastUser();
+    const s = getBillSession(pageBillId());
+    return s ? { ...s.user, fingerprint: getFingerprint() } : legacyGuest();
   }
 
   function setUser(name, phone) {
-    const user = {
-      name:        name.trim(),
-      // '@guest_…' placeholder identities (zero-login claiming) pass through
-      // untouched; real phones get normalized.
-      phone:       String(phone).startsWith('@') ? String(phone) : normalizePhone(phone),
-      fingerprint: getFingerprint(),
-    };
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
+    const user = { name: name.trim(), phone: String(phone).startsWith('@') ? String(phone) : normalizePhone(phone), fingerprint: getFingerprint() };
+    write(USER_KEY, user);
     return user;
   }
 
   function getFingerprint() {
-    let fp = localStorage.getItem(FP_KEY);
+    let fp = null;
+    try { fp = localStorage.getItem(FP_KEY); } catch { /* ignore */ }
     if (!fp) {
-      fp = typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : Math.random().toString(36).slice(2) + Date.now().toString(36);
-      localStorage.setItem(FP_KEY, fp);
+      fp = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem(FP_KEY, fp); } catch { /* private mode */ }
     }
     return fp;
   }
 
   function logout() {
-    localStorage.removeItem(USER_KEY);
-    try { localStorage.removeItem('tab_token'); localStorage.removeItem('tab_admin_key'); } catch { /* ignore */ }
+    [USER_KEY, TOKEN_KEY, BILLS_KEY, 'tab_admin_key'].forEach(drop);
   }
 
   // Current page as a same-origin relative URL, minus campaign tags and ad click IDs
@@ -55,21 +82,24 @@ const Auth = (() => {
     return window.location.pathname + (q ? '?' + q : '');
   }
 
+  // Sign-in page, then back here. The phone number is kept so it can be filled in.
+  function goSignIn() {
+    if (window.location.pathname === '/') return;
+    try { sessionStorage.setItem('tab_return_url', returnUrl()); } catch { /* ignore */ }
+    window.location.replace('/');
+  }
+  // The server refused the account session (PIN changed, session ended, account removed).
+  function sessionEnded() { drop(TOKEN_KEY); }
+
+  // Pages that need an account. Returns null while the browser is on its way to the sign-in page.
   function requireAuth() {
-    const user = getUser();
-    if (!user) {
-      if (window.location.pathname !== '/') {
-        // Store a same-origin relative URL so the login page's safety check accepts it
-        sessionStorage.setItem('tab_return_url', returnUrl());
-      }
-      window.location.href = '/';
-      return null;
-    }
-    return user;
+    if (isSignedIn()) return lastUser();
+    goSignIn();
+    return null;
   }
 
   function normalizePhone(phone) {
-    const digits = phone.replace(/\D/g, '');
+    const digits = String(phone ?? '').replace(/\D/g, '');
     // Strip US country code (+1) inserted by iOS autocomplete.
     if (digits.length === 11 && digits[0] === '1') return digits.slice(1);
     return digits;
@@ -82,13 +112,15 @@ const Auth = (() => {
   }
 
   function updateLocalUser(fields) {
-    const user = getUser();
-    if (!user) return null;
-    const updated = { ...user, ...fields };
-    localStorage.setItem(USER_KEY, JSON.stringify(updated));
+    if (!isSignedIn()) return null;
+    const updated = { ...lastUser(), ...fields };
+    write(USER_KEY, updated);
     return updated;
   }
 
-  return { getUser, setUser, updateLocalUser, getFingerprint, logout, requireAuth, returnUrl, normalizePhone, formatPhone };
+  return {
+    getUser, setUser, updateLocalUser, getFingerprint, logout, requireAuth, returnUrl, normalizePhone, formatPhone,
+    isSignedIn, accountToken, lastUser, goSignIn, sessionEnded, pageBillId, billSessions, getBillSession, setBillSession, legacyGuest,
+  };
 
 })();

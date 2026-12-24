@@ -13,7 +13,7 @@ const Api = (() => {
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
   const lsDel = k => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
 
-  const getToken   = () => lsGet(TOKEN_KEY);
+  const getToken   = () => Auth.accountToken();
   const setToken   = t => lsSet(TOKEN_KEY, t);
   const clearToken = () => lsDel(TOKEN_KEY);
 
@@ -37,32 +37,35 @@ const Api = (() => {
     return { status: res.status, data: body.data ?? null, error: null };
   }
 
-  // Existing browsers (and expired tokens) re-establish a session from the stored identity.
-  let minting = null;
-  function mint() {
-    const u = Auth.getUser();
-    if (!u) return Promise.resolve(null);
-    if (!minting) {
-      minting = raw('session_resume', { phone: u.phone, name: u.name })
-        .then(r => { if (r.data?.token) { setToken(r.data.token); return r.data.token; } return null; })
-        .finally(() => { minting = null; });
+  // The account session, or on /bill/<id> the session for that bill.
+  async function sessionToken() {
+    if (getToken()) return getToken();
+    const billId = Auth.pageBillId(), had = Auth.getBillSession(billId);
+    if (had) return had.token;
+    const old = Auth.legacyGuest();
+    if (!old) return null;
+    const r = await raw('session_resume', { bill_id: billId, phone: old.phone });
+    if (!r.data?.token) {
+      // They were never on this bill (or were removed): forget the old id and show the name picker.
+      if (r.error?.code !== 'network') { Auth.logout(); location.reload(); }
+      return null;
     }
-    return minting;
+    Auth.setBillSession(billId, r.data);
+    return r.data.token;
   }
 
-  // Authenticated operation.
+  // Authenticated operation. When a session has ended: account pages go to the sign-in page, a bill page
+  // starts over (its name picker). An op refused with needs_account means "sign in for this".
   async function call(op, args = {}) {
-    let token = getToken() || await mint();
+    const token = await sessionToken();
     let r = await raw(op, args, token);
-    if (r.status === 401 && Auth.getUser()) {
-      clearToken();
-      token = await mint();
-      if (token) r = await raw(op, args, token);
-      if (r.status === 401) {
-        // The stored identity cannot be re-established (e.g. a kiosk placeholder from an old picker).
-        Auth.logout();
-        if (!location.pathname.startsWith('/bill/')) location.replace('/');
-        else location.reload();
+    if (r.error?.code === 'unauthenticated') {
+      const now = await sessionToken();
+      if (now && now !== token) r = await raw(op, args, now); // another tab just signed in or changed the PIN
+      else if (token) {
+        const billId = Auth.pageBillId();
+        if (getToken()) Auth.sessionEnded(); else Auth.setBillSession(billId, null);
+        if (billId) location.reload(); else Auth.goSignIn();
       }
     }
     return { data: r.data, error: r.error };
@@ -74,15 +77,16 @@ const Api = (() => {
     return { data: r.data, error: r.error };
   }
 
-  // Headers for the OCR endpoints, which also require a session.
+  // Headers for the scan endpoints. They need an account: a bill session is refused there.
   async function authHeaders() {
-    const token = getToken() || await mint();
+    const token = getToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
   return {
     call, pub, authHeaders,
     getToken, setToken, clearToken,
+    setBillSession: Auth.setBillSession, // (billId, { token, user }) after session_guest / session_pick
     setAdminKey: k => (k ? lsSet(ADMIN_KEY, k) : lsDel(ADMIN_KEY)),
     hasAdminKey: () => !!lsGet(ADMIN_KEY),
     clearAdminKey: () => lsDel(ADMIN_KEY),
