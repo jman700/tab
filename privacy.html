@@ -16,40 +16,52 @@
     .privacy p, .privacy ul { margin-bottom: 10px; }
     .privacy ul { padding-left: 20px; }
     .privacy li { margin-bottom: 4px; }
-    .privacy a { color: var(--accent); }
+    .privacy a { color: var(--accent-text); }
     .privacy .muted { color: var(--text-muted); font-size: 13px; }
   </style>
 </head>
 <body>
 <main class="privacy">
-  <p><a href="/">Back to Tab</a></p>
+  <p><a href="/" style="display:inline-flex;align-items:center;gap:4px;min-height:44px;"><span data-icon="chevron-left"></span>Back to Tab</a></p>
   <h1>Privacy</h1>
-  <p class="muted">Last updated October 26, 2026</p>
+  <p class="muted">Last updated December 23, 2026</p>
 
-  <p>Tab is a small bill-splitting app run privately by Antonio Concha for friends and family. This page explains, in plain words, what it keeps and who else sees it.</p>
+  <p>Tab is a small app for splitting bills and keeping a restaurant guide, run privately by Antonio Concha for friends and family. This page explains, in plain words, what it keeps and who else sees it.</p>
 
   <h2>What Tab keeps</h2>
   <ul>
     <li>The name and phone number you sign in with, and any payment handles (Venmo, Cash App, PayPal) you add to your profile.</li>
+    <li>Your PIN and the answers to your two security questions, only in scrambled form (a salted hash). Nobody can read them back, including the person who runs Tab.</li>
     <li>The bills and groups you create or join: items, amounts, who claimed what, and receipt photos you upload.</li>
+    <li>Your restaurant guide: places you visited or want to try, dates, dishes, prices, ratings, notes, and the photos and receipts you add.</li>
+    <li>A random number for each browser you use on a bill, so Tab can tell that a device has been used with your phone number before.</li>
   </ul>
-  <p>Your name, phone number and payment handles are visible to the other people on the bills and groups you join. Your phone number is only used to find your bills. Tab does not send you texts.</p>
+  <p>Your name, phone number and payment handles are visible to the other people on the bills and groups you join. Your phone number is only used to sign you in and find your bills. Tab does not send you texts.</p>
+
+  <h2>Who sees your guide</h2>
+  <ul>
+    <li><strong>You</strong>, and nobody else, unless you do one of the following.</li>
+    <li><strong>Your partner</strong>, if you link with one. Nothing is shared until one of you asks and the other accepts. While you are linked, you each see the other's visits, ratings, notes (private ones too), photos, receipts and places to try, and either of you can enter a rating for the other. You can unlink at any time on the You page. Visits you made together stay with both of you.</li>
+    <li><strong>People you send a list to.</strong> A shared list shows restaurants, names and ratings, plus dishes, photos, prices or notes only if you choose them. It never shows phone numbers, receipts, bill totals or notes marked private. Anyone with the link can open it until you turn it off. A picture or PDF you send cannot be taken back.</li>
+  </ul>
 
   <h2>Cookies and tracking</h2>
-  <p>Tab uses no cookies, no analytics, no advertising and no tracking of any kind, so there is nothing to opt in or out of and no cookie banner. Your browser keeps a small note (local storage) so you stay signed in on this device. Signing out removes it.</p>
+  <p>Tab uses no cookies, no analytics, no advertising and no tracking of any kind, so there is nothing to opt in or out of and no cookie banner. Your browser keeps a small note (local storage) so you stay signed in on this device. Signing out removes it, except for the random browser number and your light or dark setting.</p>
   <p>Fonts and code libraries are served from Tab's own address, so opening the app does not contact any font or code service.</p>
 
   <h2>Services Tab relies on</h2>
   <ul>
     <li><strong>Vercel</strong> hosts the app.</li>
-    <li><strong>Supabase</strong> stores the data and receipt photos and sends live updates between the people on a bill.</li>
+    <li><strong>Supabase</strong> stores the data, receipts and photos and sends live updates between the people on a bill.</li>
     <li><strong>Anthropic (Claude)</strong> reads a receipt photo, or a description you type, to list the items, only when you ask Tab to do that.</li>
     <li>Exchange rates come from the Frankfurter service, fetched by Tab's own server. Nothing about you is sent.</li>
   </ul>
   <p>Payment buttons open Venmo, Cash App or PayPal only when you tap them. From that point their own privacy terms apply.</p>
 
   <h2>Removing your information</h2>
-  <p>Ask the person who invited you, or Antonio directly, to remove you from a bill or delete your account and its data.</p>
+  <p>Ask the person who invited you, or Antonio directly, to remove you from a bill or delete your account. Deleting an account removes your profile, PIN, visits, ratings and places to try. Bills you were on stay for the other people on them, with your name.</p>
 </main>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
 </body>
 </html>

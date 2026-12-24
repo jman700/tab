@@ -18,460 +18,180 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/account.css" />
 </head>
 <body>
-
-<header class="header">
-  <div class="header-inner">
-    <a href="/dashboard.html" class="btn btn-ghost btn-sm">← Back</a>
-    <a href="/dashboard.html" class="brand">
-      <svg width="16" height="19" viewBox="0 0 30 36" fill="none" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-      tab
-    </a>
-    <div style="width:72px;"></div>
-  </div>
-</header>
-
-<main class="container page" style="padding-top:28px;">
-  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;gap:16px;">
-    <div>
-      <h1 style="margin-bottom:4px;">Admin</h1>
-      <p class="text-muted" style="font-size:14px;">Manage all accounts and bill guests.</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-shrink:0;">
-      <input class="input" id="search-input" type="search" placeholder="Search name or phone…"
-             style="width:200px;padding:8px 12px;font-size:13px;" />
-    </div>
-  </div>
-
-  <div id="user-list">
-    <div class="bill-card-skeleton"><div class="skeleton" style="height:16px;width:60%;margin-bottom:8px;"></div><div class="skeleton" style="height:13px;width:40%;"></div></div>
-    <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:16px;width:50%;margin-bottom:8px;"></div><div class="skeleton" style="height:13px;width:35%;"></div></div>
+<nav class="topbar"><a href="/profile.html"><span data-icon="chevron-left"></span>You</a></nav>
+<main class="acct">
+  <h1>Admin</h1>
+  <div class="stack" id="gate"><div class="skeleton" style="height:60px;"></div><div class="skeleton" style="height:60px;"></div></div>
+  <div class="stack hidden" id="lists">
+    <div class="fld"><label for="search">Find someone</label><input class="in" id="search" type="search" autocomplete="off" placeholder="Name or phone number" /></div>
+    <section class="panel"><h2>Accounts <span class="small" id="users-count"></span></h2><div class="people" id="users"></div></section>
+    <section class="panel"><h2>On bills, no account <span class="small" id="guests-count"></span></h2>
+      <p class="small">Added to a bill by phone number, but never signed up.</p><div class="people" id="guests"></div></section>
   </div>
 </main>
 
-<!-- Profile Sheet -->
-<div class="sheet-backdrop" id="profile-backdrop" style="display:none;"></div>
-<div class="sheet" id="profile-sheet" style="display:none;">
+<!-- One person -->
+<div class="sheet-backdrop" id="person-backdrop" style="display:none;"></div>
+<div class="sheet" id="person-sheet" style="display:none;" aria-labelledby="person-name" tabindex="-1">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;" id="profile-title">User</h2>
-    <button class="btn btn-secondary btn-sm" id="profile-edit-btn">Edit</button>
+  <div class="stack">
+    <div class="row"><div class="grow"><h2 id="person-name" style="margin:0;"></h2><span class="small" id="person-meta"></span></div>
+      <button class="iconbtn" type="button" id="person-close" aria-label="Close"><span data-icon="x"></span></button></div>
+
+    <section class="stack" id="pin-section">
+      <p class="small">Call or text them before you reset, to be sure it is really them asking. Choosing a new PIN signs out their other devices.</p>
+      <div id="code-area" class="stack"></div>
+    </section>
+
+    <form class="stack" id="edit-form" novalidate>
+      <div class="fld"><label for="edit-name">Name</label><input class="in" id="edit-name" type="text" maxlength="100" autocomplete="off" /></div>
+      <div class="fld account-only"><label for="edit-venmo">Venmo username</label><input class="in" id="edit-venmo" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional" /></div>
+      <label class="checkrow account-only"><input type="checkbox" id="edit-admin" />Admin access</label>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit">Save changes</button>
+    </form>
+    <button class="pill line guest-only" type="button" id="make-account">Create an account for them</button>
+    <div class="stack" id="person-bills"></div>
+    <button class="pill danger" type="button" id="remove"></button>
   </div>
-  <div id="profile-meta" style="margin-bottom:16px;"></div>
-  <div id="profile-body"></div>
-  <button class="btn btn-ghost btn-full mt-12" id="profile-close-btn">Close</button>
 </div>
 
-<!-- Edit Sheet (accounts + guests) -->
-<div class="sheet-backdrop" id="edit-backdrop" style="display:none;"></div>
-<div class="sheet" id="edit-sheet" style="display:none;">
-  <div class="sheet-handle"></div>
-  <h2 style="margin-bottom:16px;" id="edit-title">Edit</h2>
-  <input type="hidden" id="edit-phone" />
-
-  <div class="field mb-12">
-    <label for="edit-name">Name</label>
-    <input class="input" id="edit-name" type="text" />
-  </div>
-
-  <div class="field mb-12" id="edit-venmo-wrap">
-    <label for="edit-venmo">Venmo Handle</label>
-    <div style="display:flex;align-items:stretch;">
-      <span style="display:flex;align-items:center;padding:0 12px;background:var(--surface);border:1px solid var(--border);border-right:none;border-radius:var(--radius-sm) 0 0 var(--radius-sm);color:var(--text-muted);flex-shrink:0;">@</span>
-      <input class="input" id="edit-venmo" type="text" placeholder="optional"
-             style="border-radius:0 var(--radius-sm) var(--radius-sm) 0;border-left:none;" />
-    </div>
-  </div>
-
-  <div class="field mb-16" id="edit-admin-wrap" style="display:flex;align-items:center;gap:10px;">
-    <input type="checkbox" id="edit-admin" style="width:16px;height:16px;cursor:pointer;" />
-    <label for="edit-admin" style="font-size:14px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);">Admin access</label>
-  </div>
-
-  <button class="btn btn-primary btn-full" id="edit-save-btn">Save Changes</button>
-  <button class="btn btn-secondary btn-full mt-8 hidden" id="edit-promote-btn">Create Account for This Person</button>
-  <button class="btn btn-danger btn-full mt-8" id="edit-delete-btn">Delete Account</button>
-  <button class="btn btn-ghost btn-full mt-8" id="edit-cancel-btn">Cancel</button>
-</div>
-
-<script src="/js/vendor/supabase-2.58.0.js"></script>
-<script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/account.js"></script>
 <script>
   const user = Auth.requireAuth();
-  if (!user) throw new Error('Not authenticated');
+  if (!user) throw new Error('Not signed in');
 
-  let allUsers   = [];
-  let allGuests  = []; // unique guests not in tab.users
-  let editTarget = null;
-  let editIsGuest = false;
+  let users = [], guests = [], person = null; // person = { ...row, isGuest }
 
-  async function init() {
-    const { data: me } = await Api.call('me');
-    if (!me?.is_admin) {
-      setHTML('user-list', `
-        <div class="error-state">
-          <h3>Admins only</h3>
-          <p>This page is for the app administrator.<br>
-          If that's supposed to be you, ask the current admin to grant your account access from this panel.</p>
-        </div>
-      `);
+  function gate(html) { setHTML('gate', html); show($('gate')); hide($('lists')); }
+
+  async function load() {
+    const { data, error } = await Api.call('admin_overview');
+    if (error) {
+      if (error.code === 'admin_key_required') { const had = Api.hasAdminKey(); Api.clearAdminKey(); return askKey(had ? 'That key was not accepted.' : ''); }
+      if (error.code === 'not_admin') return gate('<p>This page is for the person who runs Tab. If that should include you, ask them to give your account admin access.</p>');
+      if (error.code === 'admin_not_configured') return gate('<p>The server has no admin key yet. Set TAB_ADMIN_KEY in Vercel, then reload.</p>');
+      gate('<p class="err"></p><button class="pill line" type="button">Try again</button>');
+      $('gate').querySelector('.err').textContent = error.message;
+      $('gate').querySelector('button').addEventListener('click', load);
       return;
     }
-    loadAll();
+    users = data.users;
+    const seen = new Set(users.map(u => u.phone));
+    guests = data.guests.filter(g => !seen.has(g.phone) && seen.add(g.phone));
+    hide($('gate')); show($('lists'));
+    draw();
   }
 
-  // The admin panel needs your account to be an admin AND the admin key (set once per device).
-  function showUnlock(note) {
-    setHTML('user-list', `
-      <div class="error-state">
-        <h3>Admin key required</h3>
-        <p>Enter the admin key to open the panel on this device.${note ? '<br><span style="color:var(--red);">' + escHtml(note) + '</span>' : ''}</p>
-        <div style="display:flex;gap:8px;max-width:360px;margin:16px auto 0;">
-          <input class="input" id="admin-key-input" type="password" autocomplete="off" placeholder="Admin key" style="flex:1;" />
-          <button class="btn btn-primary" id="admin-key-btn">Unlock</button>
-        </div>
-      </div>`);
-    const go = () => {
-      const k = $('admin-key-input').value.trim();
-      if (!k) return;
-      Api.setAdminKey(k);
-      loadAll();
-    };
-    $('admin-key-btn').addEventListener('click', go);
-    $('admin-key-input').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-    $('admin-key-input').focus();
+  function askKey(problem) {
+    gate(`<form id="key-form" novalidate><p>Enter the admin key to open this page on this device.</p>
+      <div class="fld"><label for="key">Admin key</label><input class="in" id="key" type="password" autocomplete="off" /></div>
+      <p class="err" role="alert">${escHtml(problem)}</p><button class="pill" type="submit">Open</button></form>`);
+    onSubmit($('key-form'), 'Checking', async () => {
+      if (!$('key').value.trim()) throw fieldError($('key'), 'Enter the admin key.');
+      Api.setAdminKey($('key').value.trim());
+      await load();
+    });
+    $('key').focus();
   }
 
-  async function loadAll() {
-    const { data: overview, error: ovErr } = await Api.call('admin_overview');
-    const usersRes  = { data: overview?.users,  error: ovErr };
-    const guestsRes = { data: overview?.guests };
+  function draw() {
+    const q = $('search').value.trim().toLowerCase(), digits = q.replace(/\D/g, '');
+    const hit = p => !q || p.name.toLowerCase().includes(q) || (digits && p.phone.includes(digits));
+    const row = (p, tag) => `<button class="person" type="button" data-phone="${escHtml(p.phone)}"><span class="grow" style="flex:1;min-width:0;"><strong>${escHtml(p.name)}</strong><small>${escHtml(Auth.formatPhone(p.phone))}</small></span>${tag}${icon('chevron-right', 18)}</button>`;
+    const list = (id, rows, none) => { setHTML(id, rows.join('') || `<p class="small">${none}</p>`); setText(id + '-count', rows.length || ''); };
+    list('users', users.filter(hit).map(u => row(u, (u.is_admin ? '<span class="tagged">Admin</span>' : '')
+      + (u.locked ? '<span class="tagged warn">Locked</span>' : u.has_pin ? '<span class="tagged good">PIN set</span>' : '<span class="tagged">No PIN yet</span>'))), 'Nobody found.');
+    list('guests', guests.filter(hit).map(g => row(g, '')), q ? 'Nobody found.' : 'Nobody right now.');
+  }
+  $('search').addEventListener('input', draw);
+  for (const id of ['users', 'guests']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-phone]'); if (b) openPerson(b.dataset.phone, id === 'guests'); });
 
-    if (usersRes.error) {
-      if (usersRes.error.code === 'admin_key_required') {
-        const hadKey = Api.hasAdminKey();
-        Api.clearAdminKey();
-        return showUnlock(hadKey ? 'That key was not accepted.' : '');
-      }
-      if (usersRes.error.code === 'admin_not_configured') {
-        return setHTML('user-list', '<div class="error-state"><h3>Admin is not configured</h3><p>The server has no admin key set (TAB_ADMIN_KEY).</p></div>');
-      }
-      setHTML('user-list', `<div class="error-state"><h3>Load failed</h3><p>${escHtml(usersRes.error.message)}</p></div>`);
-      return;
-    }
+  // ── One person ──────────────────────────────────────────────
+  function openPerson(phone, isGuest) {
+    person = { ...(isGuest ? guests : users).find(p => p.phone === phone), isGuest };
+    setText('person-name', person.name);
+    setText('person-meta', Auth.formatPhone(phone) + (isGuest || !person.created_at ? '' : ', joined ' + formatDateShort(person.created_at)));
+    $('edit-name').value = person.name; $('edit-venmo').value = person.venmo_handle || ''; $('edit-admin').checked = !!person.is_admin;
+    $('edit-form').querySelector('.err').textContent = '';
+    $$('.account-only').forEach(el => el.classList.toggle('hidden', isGuest));
+    $$('.guest-only').forEach(el => el.classList.toggle('hidden', !isGuest));
+    $('pin-section').classList.toggle('hidden', isGuest);
+    setText('remove', isGuest ? 'Remove from all bills' : 'Delete account');
+    $('remove').classList.toggle('hidden', phone === user.phone);
+    drawReset(); loadBills(phone);
+    openSheet('person-backdrop', 'person-sheet');
+    setTimeout(() => $('person-close').focus(), 60);
+  }
+  const closePerson = () => { closeSheet('person-backdrop', 'person-sheet'); drawReset(); };
+  $('person-close').addEventListener('click', closePerson);
+  $('person-backdrop').addEventListener('click', closePerson);
 
-    allUsers = usersRes.data || [];
-
-    // Deduplicate guests; exclude phones already in users
-    const userPhones = new Set(allUsers.map(u => u.phone));
-    const seen = new Set(userPhones);
-    const uniqueGuests = [];
-    for (const g of (guestsRes.data || [])) {
-      if (!seen.has(g.phone)) {
-        seen.add(g.phone);
-        uniqueGuests.push(g);
-      }
-    }
-    allGuests = uniqueGuests;
-
-    renderAll();
+  function drawReset(problem = '') {
+    setHTML('code-area', `<p class="err" role="alert">${escHtml(problem)}</p><button class="pill soft" type="button" id="reset-pin">${icon('key-round')}${person?.has_pin ? 'Reset PIN' : 'Give a code to set a PIN'}</button>`);
+    $('reset-pin').addEventListener('click', resetPin);
+  }
+  async function resetPin() {
+    const who = person;
+    $('reset-pin').disabled = true;
+    const { data, error } = await Api.call('admin_pin_reset', { phone: who.phone });
+    if (person !== who) return;
+    if (error) return drawReset(error.message);
+    setHTML('code-area', `<div class="codebox" tabindex="-1"><strong>One-time code, works until ${escHtml(new Date(data.expires_at).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' }))}</strong>
+      <output>${escHtml(data.code)}</output>
+      <span>Give this to ${escHtml(who.name)} yourself. They open Tab, tap Forgot PIN, then I have a code. It is shown only now, and making another one cancels it.</span>
+      <button class="pill line small-pill" type="button" style="align-self:flex-start;">${icon('copy', 18)}Copy code</button></div>`);
+    const box = $('code-area').firstElementChild;
+    box.focus();
+    box.querySelector('button').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(data.code); showToast('Code copied', 'success'); } catch { showToast('Could not copy. Press and hold the code instead.', 'error'); }
+    });
   }
 
-  function renderAll() {
-    const q = $('search-input').value.toLowerCase();
-
-    const users = q
-      ? allUsers.filter(u => u.name.toLowerCase().includes(q) || u.phone.includes(q))
-      : allUsers;
-
-    const guests = q
-      ? allGuests.filter(g => g.name.toLowerCase().includes(q) || g.phone.includes(q))
-      : allGuests;
-
-    let html = '';
-
-    // ── Accounts section ──────────────────────────────────────
-    html += `
-      <div class="section-divider" style="margin-bottom:12px;">
-        <h2>Accounts <span style="font-size:14px;font-weight:400;color:var(--text-muted);">(${users.length})</span></h2>
-      </div>`;
-
-    if (users.length === 0) {
-      html += '<div class="empty" style="margin-bottom:24px;"><p>No accounts found.</p></div>';
-    } else {
-      html += users.map(u => `
-        <div class="bill-card" style="cursor:pointer;" onclick="openProfile('${escHtml(u.phone)}', false)">
-          <div class="bill-card-top">
-            <div>
-              <div class="bill-card-name">${escHtml(u.name)}</div>
-              <div class="bill-card-meta" style="margin-bottom:0;">
-                <span>${Auth.formatPhone(u.phone)}</span>
-                ${u.venmo_handle ? `<span>@${escHtml(u.venmo_handle)}</span>` : ''}
-                ${u.is_admin ? '<span style="color:var(--accent);">Admin</span>' : ''}
-              </div>
-            </div>
-            <span class="text-muted" style="font-size:12px;">${formatDateShort(u.created_at)}</span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    // ── Bill Guests section ───────────────────────────────────
-    html += `
-      <div class="section-divider" style="margin-top:28px;margin-bottom:4px;">
-        <h2>Bill Guests <span style="font-size:14px;font-weight:400;color:var(--text-muted);">(${guests.length})</span></h2>
-      </div>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">
-        On bills but haven't created an account yet, or signed in before accounts were tracked.
-      </p>`;
-
-    if (guests.length === 0) {
-      html += '<div class="empty"><p>No guest-only users found.</p></div>';
-    } else {
-      html += guests.map(g => `
-        <div class="bill-card" style="cursor:pointer;" onclick="openProfile('${escHtml(g.phone)}', true)">
-          <div class="bill-card-top">
-            <div>
-              <div class="bill-card-name">${escHtml(g.name)}</div>
-              <div class="bill-card-meta" style="margin-bottom:0;">
-                <span>${Auth.formatPhone(g.phone)}</span>
-              </div>
-            </div>
-            <span class="badge badge-setup" style="font-size:10px;flex-shrink:0;">No account</span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    setHTML('user-list', html);
+  async function loadBills(phone) {
+    setHTML('person-bills', '<div class="skeleton" style="height:44px;"></div>');
+    const { data, error } = await Api.call('admin_user_bills', { phone });
+    if (person?.phone !== phone) return;
+    if (error) return setHTML('person-bills', '<p class="small">Their bills did not load.</p>');
+    const list = (title, rows) => rows.length ? `<h2>${title} <span class="small">${rows.length}</span></h2><div class="people">${rows.map(b => `
+      <a class="person" href="/bill/${escHtml(b.id)}?admin=1" target="_blank" rel="noopener"><span style="flex:1;min-width:0;"><strong>${escHtml(b.name)}</strong><small>${escHtml(formatDateShort(b.created_at))}</small></span><span class="tagged${b.status === 'closed' ? '' : ' good'}">${b.status === 'closed' ? 'Closed' : 'Open'}</span></a>`).join('')}</div>` : '';
+    setHTML('person-bills', list('Bills they made', data.owned) + list('Bills they are on', data.guestBills) || '<p class="small">No bills yet.</p>');
   }
 
-  // ── Profile Sheet ─────────────────────────────────────────────
-  let profilePhone = null, profileIsGuest = false;
-
-  async function openProfile(phone, isGuest) {
-    profilePhone   = phone;
-    profileIsGuest = isGuest;
-
-    const target = isGuest
-      ? allGuests.find(g => g.phone === phone)
-      : allUsers.find(u => u.phone === phone);
-    if (!target) return;
-
-    setText('profile-title', target.name);
-
-    // Meta line
-    const metaParts = [`<span>${Auth.formatPhone(phone)}</span>`];
-    if (!isGuest && target.venmo_handle) metaParts.push(`<span>@${escHtml(target.venmo_handle)}</span>`);
-    if (!isGuest && target.is_admin)     metaParts.push(`<span style="color:var(--accent);">Admin</span>`);
-    if (isGuest) metaParts.push(`<span class="badge badge-setup" style="font-size:10px;">No account</span>`);
-    setHTML('profile-meta', `<div class="bill-card-meta" style="margin:0;">${metaParts.join('')}</div>`);
-
-    setHTML('profile-body', '<div style="text-align:center;padding:24px 0;color:var(--text-muted);font-size:13px;">Loading…</div>');
-    openSheet('profile-backdrop', 'profile-sheet');
-
-    try {
-      const { data: ab, error: abErr } = await Api.call('admin_user_bills', { phone });
-      if (abErr) throw abErr;
-      const ownedBills = ab.owned || [];
-      const guestBills = ab.guestBills || [];
-      const claimsRes  = { data: ab.claims || [] };
-
-      // Claim count per bill for summary
-      const claimsPerBill = {};
-      for (const c of (claimsRes.data || [])) {
-        claimsPerBill[c.bill_id] = (claimsPerBill[c.bill_id] || 0) + 1;
-      }
-
-      const billRow = b => {
-        const statusClass = b.status === 'closed' ? 'badge-closed' : 'badge-active';
-        const statusLabel = b.status === 'closed' ? 'Closed' : 'Open';
-        const claims = claimsPerBill[b.id];
-        return `
-          <a href="/bill/${b.id}?admin=1" target="_blank" style="text-decoration:none;">
-            <div class="bill-card" style="margin-bottom:8px;">
-              <div class="bill-card-top">
-                <div style="min-width:0;">
-                  <div class="bill-card-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(b.name)}</div>
-                  <div class="bill-card-meta" style="margin-bottom:0;">
-                    <span>${formatDateShort(b.created_at)}</span>
-                    ${claims ? `<span>${claims} claim${claims !== 1 ? 's' : ''}</span>` : ''}
-                  </div>
-                </div>
-                <span class="badge ${statusClass}" style="font-size:10px;flex-shrink:0;">${statusLabel}</span>
-              </div>
-            </div>
-          </a>`;
-      };
-
-      let html = '';
-
-      if (ownedBills.length) {
-        html += `<div class="section-divider" style="margin-bottom:10px;"><h3 style="font-size:14px;">Bills Created <span style="font-weight:400;color:var(--text-muted);">(${ownedBills.length})</span></h3></div>`;
-        html += ownedBills.map(billRow).join('');
-      }
-
-      if (guestBills.length) {
-        html += `<div class="section-divider" style="margin-top:16px;margin-bottom:10px;"><h3 style="font-size:14px;">Appears On <span style="font-weight:400;color:var(--text-muted);">(${guestBills.length})</span></h3></div>`;
-        html += guestBills.map(billRow).join('');
-      }
-
-      if (!ownedBills.length && !guestBills.length) {
-        html = '<div class="empty" style="padding:24px 0;"><p>No bills found for this user.</p></div>';
-      }
-
-      setHTML('profile-body', html);
-    } catch (err) {
-      setHTML('profile-body', `<div class="error-state"><p>${escHtml(err?.message || 'Load failed')}</p></div>`);
-    }
-  }
-
-  $('profile-edit-btn').addEventListener('click', () => {
-    closeSheet('profile-backdrop', 'profile-sheet');
-    openEdit(profilePhone, profileIsGuest);
+  onSubmit($('edit-form'), 'Saving', async () => {
+    const name = $('edit-name').value.trim();
+    if (!name) throw fieldError($('edit-name'), 'Enter a name.');
+    must(person.isGuest ? await Api.call('admin_guest_rename', { phone: person.phone, name })
+      : await Api.call('admin_user_save', { phone: person.phone, name, venmo_handle: $('edit-venmo').value.trim() || null, is_admin: $('edit-admin').checked }));
+    closePerson(); showToast('Saved', 'success'); await load();
   });
-  $('profile-close-btn').addEventListener('click',  () => closeSheet('profile-backdrop', 'profile-sheet'));
-  $('profile-backdrop').addEventListener('click',   () => closeSheet('profile-backdrop', 'profile-sheet'));
-
-  // ── Edit Sheet ─────────────────────────────────────────────────
-  function openEdit(phone, isGuest) {
-    editIsGuest = isGuest;
-
-    if (isGuest) {
-      editTarget = allGuests.find(g => g.phone === phone);
-      if (!editTarget) return;
-      setText('edit-title', `Edit Guest — ${editTarget.name}`);
-      $('edit-phone').value   = editTarget.phone;
-      $('edit-name').value    = editTarget.name;
-      $('edit-venmo').value   = '';
-      $('edit-admin').checked = false;
-      $('edit-venmo-wrap').style.display  = 'none';
-      $('edit-admin-wrap').style.display  = 'none';
-      $('edit-delete-btn').textContent    = 'Remove from All Bills';
-      $('edit-delete-btn').className      = 'btn btn-ghost btn-full mt-8';
-      $('edit-delete-btn').style.color    = 'var(--red)';
-      show($('edit-promote-btn'));
-    } else {
-      editTarget = allUsers.find(u => u.phone === phone);
-      if (!editTarget) return;
-      setText('edit-title', `Edit — ${editTarget.name}`);
-      $('edit-phone').value   = editTarget.phone;
-      $('edit-name').value    = editTarget.name;
-      $('edit-venmo').value   = editTarget.venmo_handle || '';
-      $('edit-admin').checked = editTarget.is_admin || false;
-      $('edit-venmo-wrap').style.display  = '';
-      $('edit-admin-wrap').style.display  = 'flex';
-      $('edit-delete-btn').textContent    = 'Delete Account';
-      $('edit-delete-btn').className      = 'btn btn-danger btn-full mt-8';
-      $('edit-delete-btn').style.color    = '';
-      hide($('edit-promote-btn'));
-    }
-
-    openSheet('edit-backdrop', 'edit-sheet');
-  }
-
-  $('edit-save-btn').addEventListener('click', async () => {
-    const phone = $('edit-phone').value;
-    const name  = $('edit-name').value.trim();
-    if (!name) return showToast('Name cannot be empty', 'error');
-
-    const btn = $('edit-save-btn');
-    btn.disabled = true; btn.textContent = 'Saving…';
-
-    try {
-      if (editIsGuest) {
-        // Update name across all their guest rows
-        const { error } = await Api.call('admin_guest_rename', { phone, name });
-        if (error) throw error;
-        // Update local state
-        allGuests = allGuests.map(g => g.phone === phone ? { ...g, name } : g);
-      } else {
-        const venmo = $('edit-venmo').value.trim().replace(/^@/, '');
-        const admin = $('edit-admin').checked;
-        const { error } = await Api.call('admin_user_save', { phone, name, venmo_handle: venmo || null, is_admin: admin });
-        if (error) throw error;
-        allUsers = allUsers.map(u => u.phone === phone
-          ? { ...u, name, venmo_handle: venmo || null, is_admin: admin }
-          : u);
-      }
-      closeSheet('edit-backdrop', 'edit-sheet');
-      showToast('Saved!', 'success');
-      renderAll();
-    } catch (err) {
-      showToast(`Save failed: ${err?.message || JSON.stringify(err)}`, 'error', 6000);
-    } finally {
-      btn.disabled = false; btn.textContent = 'Save Changes';
-    }
+  $('make-account').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const { error } = await Api.call('admin_user_create', { phone: person.phone, name: $('edit-name').value.trim() || person.name });
+    btn.disabled = false;
+    if (error) return showToast(error.message, 'error', 6000);
+    closePerson(); showToast('Account created. Open it to give them a code for their PIN.', 'success', 6000); await load();
+  });
+  $('remove').addEventListener('click', async () => {
+    const p = person;
+    const sure = await confirmDialog(p.isGuest
+      ? { title: `Remove ${p.name} from all bills?`, message: 'Their claims are removed too. This cannot be undone.', confirmLabel: 'Remove', danger: true }
+      : { title: `Delete ${p.name}'s account?`, message: 'Their profile, PIN, guide visits, ratings and photos are deleted, and their partner link ends. Bills stay as they are. This cannot be undone.', confirmLabel: 'Delete', danger: true });
+    if (!sure) return;
+    const { error } = await Api.call(p.isGuest ? 'admin_guest_delete' : 'admin_user_delete', { phone: p.phone });
+    if (error) return showToast(error.message, 'error', 6000);
+    closePerson(); showToast(p.isGuest ? 'Removed' : 'Account deleted', 'success'); await load();
   });
 
-  $('edit-promote-btn').addEventListener('click', async () => {
-    if (!editTarget) return;
-    const name = $('edit-name').value.trim() || editTarget.name;
-    const btn  = $('edit-promote-btn');
-    btn.disabled = true; btn.textContent = 'Creating…';
-
-    try {
-      const { error } = await Api.call('admin_user_create', { phone: editTarget.phone, name });
-      if (error) throw error;
-
-      // Move from guests list to users list
-      const newUser = { phone: editTarget.phone, name, venmo_handle: null, is_admin: false, created_at: new Date().toISOString() };
-      allUsers  = [newUser, ...allUsers];
-      allGuests = allGuests.filter(g => g.phone !== editTarget.phone);
-
-      closeSheet('edit-backdrop', 'edit-sheet');
-      showToast(`Account created for ${name}`, 'success');
-      renderAll();
-    } catch (err) {
-      showToast(`Failed: ${err?.message || JSON.stringify(err)}`, 'error', 6000);
-      btn.disabled = false; btn.textContent = 'Create Account for This Person';
-    }
-  });
-
-  $('edit-delete-btn').addEventListener('click', async () => {
-    if (!editTarget) return;
-
-    if (editIsGuest) {
-      if (!(await confirmDialog({ title: `Remove ${editTarget.name} from all bills?`, message: 'Their claims will also be removed.', confirmLabel: 'Remove Everywhere', danger: true }))) return;
-      try {
-        const { error } = await Api.call('admin_guest_delete', { phone: editTarget.phone });
-        if (error) throw error;
-        allGuests = allGuests.filter(g => g.phone !== editTarget.phone);
-        closeSheet('edit-backdrop', 'edit-sheet');
-        showToast('Guest removed', 'success');
-        renderAll();
-      } catch (err) {
-        showToast(`Failed: ${err?.message || JSON.stringify(err)}`, 'error', 6000);
-      }
-    } else {
-      if (!(await confirmDialog({ title: `Delete ${editTarget.name}'s account?`, message: 'Their bills and claims will remain, but their profile will be removed.', confirmLabel: 'Delete Account', danger: true }))) return;
-      try {
-        const { error } = await Api.call('admin_user_delete', { phone: editTarget.phone });
-        if (error) throw error;
-        allUsers = allUsers.filter(u => u.phone !== editTarget.phone);
-        closeSheet('edit-backdrop', 'edit-sheet');
-        showToast('Account deleted', 'success');
-        renderAll();
-      } catch (err) {
-        showToast(`Failed: ${err?.message || JSON.stringify(err)}`, 'error', 6000);
-      }
-    }
-  });
-
-  $('edit-cancel-btn').addEventListener('click', () => closeSheet('edit-backdrop', 'edit-sheet'));
-  $('edit-backdrop').addEventListener('click',   () => closeSheet('edit-backdrop', 'edit-sheet'));
-
-  $('search-input').addEventListener('input', renderAll);
-
-  init();
+  load();
 </script>
 <script>
   if ('serviceWorker' in navigator) {

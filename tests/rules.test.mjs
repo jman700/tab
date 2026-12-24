@@ -257,7 +257,12 @@ test('admin panel needs an admin account and the admin key', async () => {
     assert.equal(r.status, 200); assert.equal(r.data.users.length, 3);
     assert.ok(r.data.users.every(u => u.has_pin === false && !('pin_hash' in u)));
     assert.equal((await t.api(alex, 'admin_user_delete', { phone: '5550100001' }, key)).status, 400);
+    const slot = (await t.api(sam, 'guide_upload', { kind: 'photo' })).data;
+    await t.upload(slot);
+    await t.sql(`insert into tab.guide_photos (restaurant_id, path, created_by) select id, $1, '5550100002' from tab.restaurants limit 1`, [slot.path]);
+    assert.ok(t.backend.files.has(slot.path));
     assert.equal((await t.api(alex, 'admin_user_delete', { phone: '5550100002' }, key)).status, 200);
+    assert.ok(!t.backend.files.has(slot.path), 'their photos are deleted too');
     assert.equal((await t.api(sam, 'bills_mine')).status, 401, 'a deleted account is signed out');
   } finally { await t.stop(); }
 });

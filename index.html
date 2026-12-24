@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Tab — Split bills beautifully</title>
-  <meta name="description" content="Split restaurant bills with friends. Upload a receipt, share a link, everyone claims what they had." />
+  <meta name="description" content="Split restaurant bills with friends. Upload a receipt, share a link, everyone claims what they had. Keep a guide to where you ate." />
   <meta name="theme-color"        content="#B8872A" />
   <meta property="og:title" content="Tab — Split the bill, not the friendship" />
   <meta property="og:description" content="Snap a receipt, claim your items, settle in one tap." />
@@ -19,138 +19,233 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/account.css" />
 </head>
 <body>
 
-<div class="auth-page">
-  <div class="auth-card fade-up">
-
-    <div class="auth-brand">
-      <div class="auth-logo">
-        <svg width="44" height="53" viewBox="0 0 30 36" fill="none" aria-hidden="true">
-          <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        tab
-      </div>
-      <p class="auth-tagline">Split bills beautifully</p>
-      <div class="hidden" id="invite-banner" style="margin-top:12px;padding:10px 14px;background:var(--accent-light);border:1px solid rgba(184,135,42,0.3);border-radius:var(--radius-sm);font-size:13px;color:var(--text-2);text-align:center;">
-        You've been invited to split <strong id="invite-bill-name" style="color:var(--accent);"></strong> — sign in to claim your items.
-      </div>
-    </div>
-
-    <div class="auth-form" id="login-form">
-      <div class="field">
-        <label for="name-input">Your Name</label>
-        <input
-          class="input"
-          id="name-input"
-          type="text"
-          placeholder="First name or full name"
-          autocomplete="name"
-          autofocus
-        />
-      </div>
-      <div class="field">
-        <label for="phone-input">Phone Number</label>
-        <input
-          class="input"
-          id="phone-input"
-          type="tel"
-          placeholder="(555) 555-5555"
-          autocomplete="tel"
-        />
-        <span class="text-muted" style="font-size:12px;margin-top:2px;">
-          Used to find your bills — no texts will be sent.
-        </span>
-      </div>
-      <button class="btn btn-primary btn-full btn-lg mt-4" id="login-btn">
-        Get Started
-      </button>
-    </div>
-
-    <p class="auth-footer">
-      By continuing, you agree to share your name and phone number
-      with other users of bills you join.
-      <a href="/privacy" style="color:var(--accent);">Privacy</a>
-    </p>
-  </div>
+<!-- Sign in -->
+<div id="v-signin" class="view">
+  <div class="hero"><div class="hero-in">
+    <div class="logo"><svg width="22" height="26" viewBox="0 0 30 36" fill="none" aria-hidden="true"><rect x="1.5" y="1.5" width="27" height="30" rx="3" stroke="currentColor" stroke-width="2"/><path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>tab</div>
+    <h1 id="hero-title">Good to see you</h1>
+  </div></div>
+  <main class="acct">
+    <div class="note hidden" id="signin-note" role="status"><span data-icon="info" data-size="20"></span><span id="signin-note-text"></span></div>
+    <form id="signin-form" novalidate>
+      <div class="fld"><label for="signin-phone">Phone number</label>
+        <input class="in phone" id="signin-phone" type="tel" autocomplete="tel" placeholder="(555) 555-5555" /></div>
+      <div class="fld" id="signin-pin-wrap"><label for="signin-pin">PIN</label>
+        <input class="in pin" id="signin-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></div>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit" id="signin-btn">Sign in</button>
+    </form>
+    <div class="links"><a class="link" href="#forgot">Forgot PIN</a><a class="link" href="#create">Create account</a></div>
+    <p class="small">Joining a friend's bill from a link? You don't need a PIN for that.</p>
+  </main>
 </div>
 
-<script src="/js/vendor/supabase-2.58.0.js"></script>
-<script src="/js/config.js"></script>
+<!-- Create an account, choose a first PIN, or use a one-time code -->
+<div id="v-setup" class="view hidden">
+  <nav class="topbar"><a href="#"><span data-icon="chevron-left"></span>Sign in</a></nav>
+  <main class="acct">
+    <h1 id="setup-title" tabindex="-1"></h1>
+    <p id="setup-text"></p>
+    <form id="setup-form" novalidate>
+      <div class="fld"><label for="setup-phone">Phone number</label>
+        <input class="in phone" id="setup-phone" type="tel" autocomplete="tel" placeholder="(555) 555-5555" />
+        <span class="small" id="setup-phone-hint">Used to find your bills. Tab never sends texts.</span></div>
+      <div class="fld" id="setup-name-wrap"><label for="setup-name">Your name</label>
+        <input class="in" id="setup-name" type="text" autocomplete="name" maxlength="100" /></div>
+      <div class="fld" id="setup-code-wrap"><label for="setup-code">One-time code</label>
+        <input class="in code" id="setup-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From the admin" /></div>
+      <div class="pair">
+        <div class="fld"><label for="setup-pin">PIN, 4 to 6 digits</label>
+          <input class="in pin" id="setup-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
+        <div class="fld"><label for="setup-pin2">Same PIN again</label>
+          <input class="in pin" id="setup-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
+      </div>
+      <section class="panel">
+        <h2>If you forget it</h2>
+        <p>Answer both of these to choose a new PIN. Pick answers that friends would not guess.</p>
+        <div class="stack" id="setup-questions"></div>
+      </section>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit" id="setup-btn"></button>
+      <p class="small">People on the bills you join can see your name and phone number. <a class="link" style="min-height:0;font-size:14px;" href="/privacy">Privacy</a></p>
+    </form>
+  </main>
+</div>
+
+<!-- Forgot PIN -->
+<div id="v-forgot" class="view hidden">
+  <nav class="topbar"><a href="#"><span data-icon="chevron-left"></span>Sign in</a></nav>
+  <main class="acct">
+    <h1 tabindex="-1">Choose a new PIN</h1>
+    <form id="find-form" novalidate>
+      <div class="fld"><label for="forgot-phone">Phone number</label>
+        <input class="in phone" id="forgot-phone" type="tel" autocomplete="tel" placeholder="(555) 555-5555" /></div>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit" id="find-btn">Show my questions</button>
+    </form>
+    <form id="reset-form" class="hidden" novalidate>
+      <div class="fld"><label for="answer-0" id="question-0"></label><input class="in" id="answer-0" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
+      <div class="fld"><label for="answer-1" id="question-1"></label><input class="in" id="answer-1" type="text" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" /></div>
+      <div class="pair">
+        <div class="fld"><label for="reset-pin">New PIN</label><input class="in pin" id="reset-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
+        <div class="fld"><label for="reset-pin2">Same PIN again</label><input class="in pin" id="reset-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
+      </div>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit">Save new PIN</button>
+      <p class="small">A new PIN signs out your other devices. After 5 wrong tries this locks for a while.</p>
+    </form>
+    <section class="panel">
+      <h2>Can't remember the answers?</h2>
+      <p>Ask the person who runs Tab for a reset. They give you a one-time code that works for 24 hours.</p>
+      <a class="pill line" href="#code"><span data-icon="key-round"></span>I have a code</a>
+    </section>
+  </main>
+</div>
+
 <script src="/js/auth.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/account.js"></script>
 <script>
-  if (Auth.getUser()) {
-    window.location.replace('/dashboard.html');
+  // Where to go once signed in: the page that asked, if it is one of ours.
+  function goOn() {
+    let to = null;
+    try { to = sessionStorage.getItem('tab_return_url'); sessionStorage.removeItem('tab_return_url'); } catch { /* ignore */ }
+    let ok = false;
+    try { ok = !!to && new URL(to, location.origin).origin === location.origin && to.startsWith('/'); } catch { /* not a URL */ }
+    location.replace(ok ? to : '/guide');
   }
 
-  const nameInput  = $('name-input');
-  const phoneInput = $('phone-input');
-  const loginBtn   = $('login-btn');
+  async function signedIn(session) {
+    Auth.setUser(session.user.name, session.user.phone);
+    Api.setToken(session.token);
+    // Bills joined from a link on this device, before signing in, become part of the account.
+    for (const [bill_id, s] of Object.entries(Auth.billSessions())) {
+      const { error } = await Api.call('guest_merge', { bill_id, bill_token: s.token });
+      if (error?.code !== 'network') Api.setBillSession(bill_id, null);
+    }
+    goOn();
+  }
 
-  // Show invite context when arriving from a shared bill link
-  (async () => {
-    const ret = sessionStorage.getItem('tab_return_url') || '';
-    const m = ret.match(/^\/bill\/([0-9a-f-]{36})/i);
-    if (!m) return;
-    try {
-      const { data } = await Api.pub('bill_peek', { id: m[1] });
-      if (data?.bill?.name) {
-        setText('invite-bill-name', data.bill.name);
-        show($('invite-banner'));
-      }
-    } catch { /* non-critical */ }
-  })();
+  const phones = $$('.phone');
+  phones.forEach(p => { phoneField(p); p.addEventListener('input', () => showPin(true)); });
+  digitsOnly($('signin-pin'));
+  let phone = '';
+  function readPhone(input) {
+    phone = Auth.normalizePhone(input.value);
+    if (phone.length < 10 || phone.length > 15) throw fieldError(input, 'Enter your full phone number, with area code.');
+    return phone;
+  }
+  const check = p => Api.pub('session_check', { phone: p, fingerprint: Auth.getFingerprint() }).then(must);
 
-  phoneInput.addEventListener('input', () => {
-    let digits = phoneInput.value.replace(/\D/g, '');
-    if (digits.length === 11 && digits[0] === '1') digits = digits.slice(1);
-    if (digits.length <= 3)       phoneInput.value = digits;
-    else if (digits.length <= 6)  phoneInput.value = `(${digits.slice(0,3)}) ${digits.slice(3)}`;
-    else if (digits.length <= 10) phoneInput.value = `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
-    else                          phoneInput.value = `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6,10)}`;
+  // ── Views: #create, #choose, #code, #forgot, or sign in ─────
+  const SETUP = {
+    create: { title: 'Create your account', text: 'Pick a PIN of 4 to 6 digits. You need it whenever you sign in on a new phone.', button: 'Create account', name: true },
+    choose: { title: 'Choose your PIN', text: 'Tab knows this phone, so you can choose your PIN right away. Your bills and groups stay as they are.', button: 'Save PIN' },
+    code:   { title: 'Use your one-time code', text: 'Enter the code the admin gave you, then choose your PIN. If you are the admin, use the admin key.', button: 'Save PIN', code: true },
+  };
+  let mode = 'create', readQuestions = null;
+  function route() {
+    const h = location.hash.slice(1), view = SETUP[h] ? 'setup' : h === 'forgot' ? 'forgot' : 'signin';
+    const typed = phones.find(p => p.offsetParent)?.value || $('signin-phone').value;
+    phones.forEach(p => { p.value = typed; });
+    ['signin', 'setup', 'forgot'].forEach(v => $('v-' + v).classList.toggle('hidden', v !== view));
+    $$('.err').forEach(e => { e.textContent = ''; });
+    if (view === 'setup') {
+      const s = SETUP[mode = h];
+      setText('setup-title', s.title); setText('setup-text', s.text); setText('setup-btn', s.button);
+      $('setup-name-wrap').classList.toggle('hidden', !s.name);
+      $('setup-code-wrap').classList.toggle('hidden', !s.code);
+      $('setup-phone-hint').classList.toggle('hidden', !s.name);
+      if (!readQuestions) { readQuestions = () => { throw new Error('The security questions are still loading. Try again in a moment.'); }; mountQuestions($('setup-questions')).then(r => { readQuestions = r; }); }
+    }
+    if (view === 'forgot') { $('find-form').classList.remove('hidden'); $('reset-form').classList.add('hidden'); }
+    window.scrollTo(0, 0);
+    if (h) $('v-' + view).querySelector('h1').focus({ preventScroll: true });
+  }
+  window.addEventListener('hashchange', route);
+  const openView = (h, text) => { if (text) SETUP[h] = { ...SETUP[h], text }; if (location.hash === '#' + h) route(); else location.hash = h; };
+
+  // ── Sign in ─────────────────────────────────────────────────
+  function showPin(yes, label = 'Sign in') {
+    $('signin-pin-wrap').classList.toggle('hidden', !yes);
+    setText('signin-btn', yes ? 'Sign in' : label);
+  }
+  const OLD_ACCOUNT = 'This number has an account from before Tab used PINs, and this phone is not one we recognize. Ask the admin for a one-time code, then choose your PIN here. If you are the admin, use the admin key.';
+  onSubmit($('signin-form'), 'One moment', async () => {
+    const p = readPhone($('signin-phone')), { state } = await check(p);
+    if (state === 'new') return openView('create', 'There is no account for this number yet. Check the number, or create one here with a PIN of 4 to 6 digits.');
+    if (state === 'choose') return openView('choose');
+    if (state === 'code') return openView('code', OLD_ACCOUNT);
+    const pin = $('signin-pin');
+    showPin(true);
+    if (!/^\d{4,6}$/.test(pin.value)) throw fieldError(pin, 'Enter your PIN, 4 to 6 digits.');
+    const { data, error } = await Api.pub('session_login', { phone: p, pin: pin.value });
+    if (error) { pin.value = ''; throw fieldError(pin, error.message); }
+    await signedIn(data);
   });
 
-  loginBtn.addEventListener('click', handleLogin);
-  [nameInput, phoneInput].forEach(el =>
-    el.addEventListener('keydown', e => e.key === 'Enter' && handleLogin())
-  );
+  // ── Create / first PIN / code ───────────────────────────────
+  const readPin = pinPair($('setup-pin'), $('setup-pin2'));
+  onSubmit($('setup-form'), 'Saving', async () => {
+    const args = { phone: readPhone($('setup-phone')), fingerprint: Auth.getFingerprint() }, s = SETUP[mode];
+    if (s.name && !(args.name = $('setup-name').value.trim())) throw fieldError($('setup-name'), 'Enter your name, so friends know who you are.');
+    if (s.code && !(args.code = $('setup-code').value.trim())) throw fieldError($('setup-code'), 'Enter the one-time code.');
+    args.pin = readPin();
+    args.questions = readQuestions();
+    const { data, error } = await Api.pub(s.code ? 'pin_reset' : 'session_signup', args);
+    if (error?.code === 'needs_code') return openView('code', OLD_ACCOUNT);
+    if (error) throw fieldError({ weak_pin: $('setup-pin'), wrong_code: $('setup-code'), has_pin: $('setup-phone') }[error.code], error.message);
+    await signedIn(data);
+  });
 
-  async function handleLogin() {
-    const name  = nameInput.value.trim();
-    const phone = Auth.normalizePhone(phoneInput.value);
+  // ── Forgot PIN ──────────────────────────────────────────────
+  onSubmit($('find-form'), 'One moment', async () => {
+    const { questions } = must(await Api.pub('pin_questions', { phone: readPhone($('forgot-phone')) }));
+    questions.forEach((q, i) => { setText('question-' + i, q); $('answer-' + i).value = ''; });
+    $('find-form').classList.add('hidden'); $('reset-form').classList.remove('hidden');
+    $('answer-0').focus();
+  });
+  const readNewPin = pinPair($('reset-pin'), $('reset-pin2'));
+  onSubmit($('reset-form'), 'Saving', async () => {
+    const answers = [0, 1].map(i => { const el = $('answer-' + i); if (!el.value.trim()) throw fieldError(el, 'Answer both questions.'); return el.value; });
+    const { data, error } = await Api.pub('pin_reset', { phone, pin: readNewPin(), answers });
+    if (error) throw fieldError(error.code === 'weak_pin' ? $('reset-pin') : $('answer-0'), error.message);
+    await signedIn(data);
+  });
 
-    if (!name)            return showToast('Please enter your name', 'error');
-    if (phone.length < 10) return showToast('Please enter a valid phone number', 'error');
-
-    loginBtn.disabled    = true;
-    loginBtn.textContent = 'Loading…';
-
-    const fp = Auth.getFingerprint();
-
-    // The server creates/updates the account row, refreshes this device on your bills
-    // (renaming only on OPEN bills — closed bills are historical records) and returns a session token.
-    const { data: session, error } = await Api.pub('session_login', { name, phone, fingerprint: fp });
-    if (error || !session?.token) {
-      loginBtn.disabled    = false;
-      loginBtn.textContent = 'Get Started';
-      return showToast(error?.code === 'network' ? 'No connection — try again' : 'Could not sign in — try again', 'error');
+  // ── Start ───────────────────────────────────────────────────
+  function note(text) { setText('signin-note-text', text); $('signin-note').classList.remove('hidden'); }
+  (async () => {
+    if (Auth.isSignedIn()) return goOn();
+    route();
+    const last = Auth.lastUser(), oldToken = (() => { try { return (localStorage.getItem('tab_token') || '').startsWith('v1.'); } catch { return false; } })();
+    if (last && !last.phone.startsWith('@')) {
+      phones.forEach(p => { p.value = Auth.formatPhone(last.phone); });
+      setText('hero-title', 'Good to see you again');
+      if (!oldToken) note('You were signed out. Enter your PIN to carry on.');
+      try {
+        const { state } = await check(last.phone);
+        if (state === 'choose' || state === 'code') {
+          note('Tab now uses a PIN, so only you can open your bills. Set yours up once and you are back in.');
+          if (Auth.normalizePhone($('signin-phone').value) === last.phone) showPin(false, state === 'choose' ? 'Choose your PIN' : 'Set up your PIN');
+        } else if (oldToken) note('Tab now uses a PIN. Enter yours to carry on.');
+      } catch { /* offline: the form still explains itself when used */ }
+      return;
     }
-    Auth.setUser(name, phone);
-    Api.setToken(session.token);
-
-    const returnUrl = sessionStorage.getItem('tab_return_url');
-    sessionStorage.removeItem('tab_return_url');
-    if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
-      window.location.replace(returnUrl);
-    } else {
-      window.location.replace('/dashboard.html');
-    }
-  }
+    // Sent here from a bill link: say which bill.
+    let from = '';
+    try { from = sessionStorage.getItem('tab_return_url') || ''; } catch { /* ignore */ }
+    const m = /^\/bill\/([0-9a-f-]{36})/i.exec(from);
+    if (!m) return;
+    const { data } = await Api.pub('bill_peek', { id: m[1] });
+    if (data?.bill?.name) note(`Sign in to open "${data.bill.name}".`);
+  })();
 </script>
 <script>
   if ('serviceWorker' in navigator) {

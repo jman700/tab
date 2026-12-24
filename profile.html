@@ -18,165 +18,215 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/account.css" />
 </head>
 <body>
+<main class="acct">
+  <h1 id="my-name">You</h1>
 
-<header class="header">
-  <div class="header-inner">
-    <a href="/dashboard.html" class="btn btn-ghost btn-sm">← Back</a>
-    <a href="/dashboard.html" class="brand">
-      <svg width="16" height="19" viewBox="0 0 30 36" fill="none" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-      tab
-    </a>
-    <div style="width:72px;"></div>
-  </div>
-</header>
+  <section class="panel" aria-labelledby="partner-title">
+    <div class="row"><h2 class="grow" id="partner-title">Your partner</h2><span id="partner-tag"></span></div>
+    <div class="stack" id="partner-body"><div class="skeleton" style="height:48px;"></div></div>
+    <p class="err" id="partner-err" role="alert"></p>
+  </section>
 
-<main class="container page" style="padding-top:28px;max-width:460px;">
-  <h1 style="margin-bottom:6px;">Profile</h1>
-  <p class="text-muted mb-16" style="font-size:14px;">Your identity across all bills.</p>
+  <section class="panel">
+    <h2>Your details</h2>
+    <form id="details-form" novalidate>
+      <div class="fld"><label for="name-input">Name</label>
+        <input class="in" id="name-input" type="text" autocomplete="name" maxlength="100" /></div>
+      <div class="row"><span class="grow">Phone number<br><span class="small" id="phone-display"></span></span></div>
+      <fieldset class="fld" style="gap:10px;"><legend>Ways to pay you</legend>
+        <span class="small">People who owe you see a button for each one, with the amount filled in where the app allows it.</span>
+        <div class="stack" id="methods" style="gap:10px;"></div>
+        <button class="link" type="button" id="add-method" style="align-self:flex-start;"><span data-icon="plus" data-size="18"></span>Add a way to pay</button>
+      </fieldset>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit" id="save-btn">Save details</button>
+    </form>
+  </section>
 
-  <div class="card">
-    <div class="field mb-16">
-      <label for="name-input">Display Name</label>
-      <input class="input" id="name-input" type="text" placeholder="Your name" autocomplete="name" />
+  <section class="panel">
+    <h2>PIN</h2>
+    <div class="row" id="pin-buttons">
+      <button class="pill line" type="button" id="change-pin" aria-expanded="false" aria-controls="pin-form"><span data-icon="lock"></span>Change PIN</button>
+      <button class="pill line" type="button" id="change-questions" aria-expanded="false" aria-controls="questions-form"><span data-icon="key-round"></span>Questions</button>
     </div>
+    <form id="pin-form" class="hidden" novalidate>
+      <div class="fld"><label for="old-pin">Current PIN</label><input class="in pin" id="old-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></div>
+      <div class="pair">
+        <div class="fld"><label for="new-pin">New PIN</label><input class="in pin" id="new-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
+        <div class="fld"><label for="new-pin2">Same PIN again</label><input class="in pin" id="new-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
+      </div>
+      <p class="small">Your other devices are signed out and ask for the new PIN.</p>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit">Save new PIN</button>
+    </form>
+    <form id="questions-form" class="hidden" novalidate>
+      <p>These get you back in if you forget your PIN. Saving replaces the ones you have now.</p>
+      <div class="stack" id="my-questions"></div>
+      <div class="fld"><label for="questions-pin">Your PIN</label><input class="in pin" id="questions-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></div>
+      <p class="err" role="alert"></p>
+      <button class="pill" type="submit">Save questions</button>
+    </form>
+  </section>
 
-    <div class="field mb-24">
-      <label>Phone Number</label>
-      <input class="input" id="phone-display" type="tel" disabled style="background:var(--surface-2);color:var(--text-muted);" />
-      <span style="font-size:12px;color:var(--text-muted);margin-top:4px;display:block;">
-        Phone is your identity — it cannot be changed here.
-      </span>
-    </div>
+  <section class="panel">
+    <h2>Appearance</h2>
+    <div id="theme"></div>
+  </section>
 
-    <div class="field mb-8">
-      <label>Payment Methods <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;color:var(--text-muted);">— optional</span></label>
-      <div id="payment-methods-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;"></div>
-      <button class="btn btn-ghost btn-sm" id="add-method-btn" style="width:100%;border:1px dashed var(--border);">+ Add payment method</button>
-      <span style="font-size:12px;color:var(--text-muted);margin-top:6px;display:block;">
-        Guests will see pay buttons for each method you add. Deep links open Venmo, Cash App, and PayPal with your amount pre-filled.
-      </span>
-    </div>
-
-    <button class="btn btn-primary btn-full mt-4" id="save-btn">Save Changes</button>
-  </div>
+  <a class="pill line hidden" id="admin-link" href="/admin.html"><span data-icon="shield"></span>Admin</a>
+  <button class="pill line" type="button" id="sign-out"><span data-icon="log-out"></span>Sign out</button>
+  <a class="link" href="/privacy" style="align-self:center;">Privacy</a>
 </main>
 
-<script src="/js/vendor/supabase-2.58.0.js"></script>
-<script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/account.js"></script>
 <script>
   const user = Auth.requireAuth();
-  if (!user) throw new Error('Not authenticated');
+  if (!user) throw new Error('Not signed in');
+  mountNav('you');
+  mountThemeSwitch($('theme'));
+  setText('my-name', user.name);
+  setText('phone-display', Auth.formatPhone(user.phone) + ', the number you sign in with');
+  $('name-input').value = user.name;
 
-  $('phone-display').value = Auth.formatPhone(user.phone);
-  $('name-input').value    = user.name;
+  // ── Partner ─────────────────────────────────────────────────
+  async function loadPartner(focus) {
+    const { data, error } = await Api.call('partner_get'), body = $('partner-body');
+    if (error) {
+      setHTML('partner-tag', '');
+      body.innerHTML = '<p>Could not load this. Check your connection.</p><button class="link" type="button" data-act="retry">Try again</button>';
+      return;
+    }
+    const { partner, incoming, outgoing } = data;
+    setHTML('partner-tag', partner ? '<span class="tagged good">Linked</span>' : '');
+    if (partner) {
+      const since = partner.since ? 'Linked since ' + new Date(partner.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
+      body.innerHTML = `
+        <div class="row"><span class="who" aria-hidden="true">${escHtml(partner.name.trim().charAt(0).toUpperCase())}</span>
+          <span class="grow"><strong>${escHtml(partner.name)}</strong><br><span class="small">${escHtml(since)}</span></span></div>
+        <p>You see each other's visits, ratings, notes and places to try. Either of you can enter a rating for the other, and your own always wins.</p>
+        <button class="link red" type="button" data-act="unlink" style="align-self:flex-start;">Unlink</button>`;
+    } else {
+      body.innerHTML = incoming.map(r => `
+        <div class="note" style="flex-direction:column;"><span><strong>${escHtml(r.name)}</strong> asked to link with you in the guide. You would see each other's visits, ratings and notes.</span>
+          <span class="row"><button class="pill small-pill" type="button" data-act="accept" data-id="${escHtml(r.id)}">Accept</button><button class="pill line small-pill" type="button" data-act="decline" data-id="${escHtml(r.id)}">Decline</button></span></div>`).join('')
+        + outgoing.map(r => `
+        <div class="row"><span class="grow"><strong>${escHtml(r.name)}</strong><br><span class="small">Waiting for them to accept</span></span>
+          <button class="link" type="button" data-act="cancel" data-id="${escHtml(r.id)}">Cancel</button></div>`).join('')
+        + `<form id="partner-form" novalidate>
+          <p>Link with your partner to share one guide. Nothing is shared until they accept.</p>
+          <div class="fld"><label for="partner-phone">Partner's phone number</label><input class="in" id="partner-phone" type="tel" autocomplete="off" placeholder="(555) 555-5555" /></div>
+          <p class="err" role="alert"></p>
+          <button class="pill line" type="submit"><span data-icon="users"></span>Send request</button></form>`;
+      fillIcons(body);
+      phoneField($('partner-phone'));
+      onSubmit($('partner-form'), 'Sending', async () => {
+        const input = $('partner-phone'), phone = Auth.normalizePhone(input.value);
+        if (phone.length < 10) throw fieldError(input, 'Enter their full phone number, with area code.');
+        const { error } = await Api.call('partner_request', { phone });
+        if (error) throw fieldError(input, error.message);
+        await loadPartner();
+        showToast($('partner-form') ? 'Sent. If they have a Tab account and no partner yet, they will see it on their You page.' : 'You are linked', 'success', 6000);
+      });
+    }
+    if (focus) { $('partner-title').tabIndex = -1; $('partner-title').focus(); }
+  }
+  $('partner-body').addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'retry') return loadPartner();
+    if (act === 'unlink' && !(await confirmDialog({ title: 'Unlink your partner?', message: 'You each keep your own ratings and the visits you made together. You stop seeing each other\'s other visits and notes.', confirmLabel: 'Unlink', danger: true }))) return;
+    b.disabled = true;
+    const { error } = act === 'unlink' ? await Api.call('partner_unlink') : await Api.call('partner_answer', { id: b.dataset.id, accept: act === 'accept' });
+    setText('partner-err', error ? error.message : '');
+    await loadPartner(true);
+  });
 
-  const METHOD_TYPES = [
-    { value: 'venmo',    label: 'Venmo'       },
-    { value: 'cashapp',  label: 'Cash App'    },
-    { value: 'paypal',   label: 'PayPal'      },
-    { value: 'zelle',    label: 'Zelle'       },
-    { value: 'applepay', label: 'Apple Cash'  },
-  ];
-
-  let paymentMethods = []; // [{type, handle}]
-
-  function renderPaymentMethods() {
-    const list = $('payment-methods-list');
-    if (!paymentMethods.length) { list.innerHTML = ''; return; }
-    list.innerHTML = paymentMethods.map((m, idx) => {
-      const cfg    = PAYMENT_METHODS_CONFIG[m.type] || {};
-      const prefix = cfg.prefix || '';
-      return `
-        <div style="display:flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;">
-          <select class="input" style="flex:0 0 106px;padding:5px 6px;font-size:13px;" onchange="updateMethod(${idx},'type',this.value)">
-            ${METHOD_TYPES.map(t => `<option value="${t.value}"${m.type===t.value?' selected':''}>${escHtml(t.label)}</option>`).join('')}
-          </select>
-          ${prefix ? `<span style="font-size:13px;color:var(--text-muted);flex-shrink:0;">${escHtml(prefix)}</span>` : ''}
-          <input class="input" style="flex:1;padding:5px 8px;font-size:13px;" placeholder="${escHtml(cfg.placeholder||'handle')}" value="${escHtml(m.handle||'')}" oninput="updateMethod(${idx},'handle',this.value)" />
-          <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:20px;line-height:1;padding:0 2px;flex-shrink:0;" onclick="removeMethod(${idx})" title="Remove">×</button>
-        </div>`;
+  // ── Details and payment methods ─────────────────────────────
+  let methods = [], loaded = false;
+  function drawMethods() {
+    $('methods').innerHTML = methods.map((m, i) => {
+      const c = PAYMENT_METHODS_CONFIG[m.type];
+      return `<div class="row" data-i="${i}" style="gap:6px;">
+        <select class="in" style="flex:0 0 122px;" aria-label="Payment app ${i + 1}">${Object.entries(PAYMENT_METHODS_CONFIG).map(([t, x]) => `<option value="${t}"${t === m.type ? ' selected' : ''}>${escHtml(x.label)}</option>`).join('')}</select>
+        <input class="in" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${escHtml(c.label)} ${escHtml(c.placeholder)}" placeholder="${escHtml(c.prefix + c.placeholder)}" value="${escHtml(m.handle || '')}">
+        <button class="iconbtn" type="button" aria-label="Remove ${escHtml(c.label)}">${icon('x', 20)}</button></div>`;
     }).join('');
   }
-
-  function updateMethod(idx, field, val) {
-    paymentMethods[idx] = { ...paymentMethods[idx], [field]: val };
-    if (field === 'type') renderPaymentMethods();
-  }
-
-  function removeMethod(idx) {
-    paymentMethods.splice(idx, 1);
-    renderPaymentMethods();
-  }
-
-  $('add-method-btn').addEventListener('click', () => {
-    const usedTypes = new Set(paymentMethods.map(m => m.type));
-    const nextType  = METHOD_TYPES.find(t => !usedTypes.has(t.value))?.value || 'venmo';
-    paymentMethods.push({ type: nextType, handle: '' });
-    renderPaymentMethods();
+  const rowOf = e => Number(e.target.closest('[data-i]')?.dataset.i);
+  $('methods').addEventListener('input', e => { if (e.target.matches('input')) methods[rowOf(e)].handle = e.target.value; });
+  $('methods').addEventListener('change', e => { if (e.target.matches('select')) { const i = rowOf(e); methods[i].type = e.target.value; drawMethods(); $('methods').querySelector(`[data-i="${i}"] input`).focus(); } });
+  $('methods').addEventListener('click', e => { if (e.target.closest('.iconbtn')) { methods.splice(rowOf(e), 1); drawMethods(); $('add-method').focus(); } });
+  $('add-method').addEventListener('click', () => {
+    methods.push({ type: Object.keys(PAYMENT_METHODS_CONFIG).find(t => !methods.some(m => m.type === t)) || 'venmo', handle: '' });
+    drawMethods();
+    $('methods').lastElementChild.querySelector('input').focus();
   });
-
-  async function loadProfile() {
-    const { data: me } = await Api.call('me');
-    const data = me?.profile;
-    if (!data) return;
-    $('name-input').value = data.name || user.name;
-
-    let methods = Array.isArray(data.payment_methods) && data.payment_methods.length
-      ? data.payment_methods
-      : [];
-    // Migrate legacy venmo_handle if no methods stored yet
-    if (!methods.length && data.venmo_handle) {
-      methods = [{ type: 'venmo', handle: data.venmo_handle }];
-    }
-    paymentMethods = methods;
-    renderPaymentMethods();
-  }
-
-  $('save-btn').addEventListener('click', async () => {
+  onSubmit($('details-form'), 'Saving', async () => {
     const name = $('name-input').value.trim();
-    if (!name) return showToast('Name cannot be empty', 'error');
-
-    const btn = $('save-btn');
-    btn.disabled    = true;
-    btn.textContent = 'Saving…';
-
-    // Normalize handles before saving
-    const cleanMethods = paymentMethods
-      .map(m => ({ type: m.type, handle: paymentNormalizeHandle(m.type, m.handle) }))
-      .filter(m => m.handle);
-
-    // Keep venmo_handle in sync for backward compat
-    const venmoMethod = cleanMethods.find(m => m.type === 'venmo');
-    const venmoHandle = venmoMethod?.handle || null;
-
-    try {
-      // Server updates your profile (venmo_handle is kept in sync from the Venmo method)
-      // and the name on your bills.
-      const { error: saveErr } = await Api.call('profile_save', { name, payment_methods: cleanMethods });
-      if (saveErr) throw saveErr;
-
-      Auth.updateLocalUser({ name });
-      showToast('Profile saved!', 'success');
-      btn.textContent = 'Saved ✓';
-      setTimeout(() => { btn.disabled = false; btn.textContent = 'Save Changes'; }, 2000);
-    } catch (err) {
-      const msg = err?.message || JSON.stringify(err);
-      showToast(`Save failed: ${msg}`, 'error', 6000);
-      btn.disabled    = false;
-      btn.textContent = 'Save Changes';
-    }
+    if (!name) throw fieldError($('name-input'), 'Enter your name.');
+    if (!loaded) throw new Error('Your details have not loaded yet, so nothing was saved. Check your connection and reload the page.');
+    const clean = methods.map(m => ({ type: m.type, handle: paymentNormalizeHandle(m.type, m.handle) })).filter(m => m.handle);
+    must(await Api.call('profile_save', { name, payment_methods: clean }));
+    methods = clean; drawMethods();
+    Auth.updateLocalUser({ name }); setText('my-name', name);
+    showToast('Saved', 'success');
   });
 
-  loadProfile();
+  // ── PIN and questions ───────────────────────────────────────
+  let readQuestions = null;
+  const forms = { 'change-pin': 'pin-form', 'change-questions': 'questions-form' };
+  function openForm(id) {
+    for (const [b, f] of Object.entries(forms)) { const on = f === id; $(f).classList.toggle('hidden', !on); $(b).setAttribute('aria-expanded', on); $(f).reset(); $(f).querySelector('.err').textContent = ''; }
+  }
+  for (const [b, f] of Object.entries(forms)) $(b).addEventListener('click', async () => {
+    const opening = $(f).classList.contains('hidden');
+    openForm(opening ? f : null);
+    if (opening && f === 'questions-form' && !readQuestions) readQuestions = await mountQuestions($('my-questions'));
+    if (opening) $(f).querySelector('input, select').focus();
+  });
+  digitsOnly($('old-pin')); digitsOnly($('questions-pin'));
+  const readNew = pinPair($('new-pin'), $('new-pin2'));
+  const currentPin = el => { if (!/^\d{4,6}$/.test(el.value)) throw fieldError(el, 'Enter your current PIN.'); return el.value; };
+  onSubmit($('pin-form'), 'Saving', async () => {
+    const pin = currentPin($('old-pin')), new_pin = readNew();
+    const { data, error } = await Api.call('pin_change', { pin, new_pin });
+    if (error) throw fieldError(error.code === 'weak_pin' ? $('new-pin') : $('old-pin'), error.message);
+    Api.setToken(data.token);
+    openForm(null); $('change-pin').focus();
+    showToast('PIN changed. Your other devices are signed out.', 'success', 5000);
+  });
+  onSubmit($('questions-form'), 'Saving', async () => {
+    if (!readQuestions) throw new Error('The questions are still loading. Try again in a moment.');
+    const questions = readQuestions(), pin = currentPin($('questions-pin'));
+    const { error } = await Api.call('questions_save', { pin, questions });
+    if (error) throw fieldError(error.code === 'bad_request' ? undefined : $('questions-pin'), error.message);
+    openForm(null); $('change-questions').focus();
+    showToast('Questions saved', 'success');
+  });
+
+  $('sign-out').addEventListener('click', () => { Auth.logout(); location.replace('/'); });
+
+  // ── Load ────────────────────────────────────────────────────
+  (async () => {
+    loadPartner();
+    const { data: me, error } = await Api.call('me');
+    if (error) return showToast('Your details did not load. Check your connection and reload.', 'error', 6000);
+    $('admin-link').classList.toggle('hidden', !me.is_admin);
+    if (!me.profile) return;
+    loaded = true;
+    $('name-input').value = me.profile.name; setText('my-name', me.profile.name);
+    methods = (me.profile.payment_methods || []).filter(m => PAYMENT_METHODS_CONFIG[m.type]).map(m => ({ ...m }));
+    if (!methods.length && me.profile.venmo_handle) methods = [{ type: 'venmo', handle: me.profile.venmo_handle }];
+    drawMethods();
+  })();
 </script>
 <script>
   if ('serviceWorker' in navigator) {
