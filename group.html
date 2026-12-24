@@ -181,7 +181,7 @@
   <div class="sheet-handle"></div>
   <div class="sheet-top">
     <h2 id="expense-sheet-title">Add expense</h2>
-    <button class="bar-btn" data-close="expense" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
+    <button class="bar-btn" data-sheet="expense" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
 
   <div class="field">
@@ -219,7 +219,7 @@
       <button type="button" data-v="claim">By item</button>
     </div>
     <div id="split-inputs" style="margin-top:12px;"></div>
-    <p class="hint" id="split-note" role="status"></p>
+    <p class="hint" id="split-note" style="margin-top:8px" role="status"></p>
   </fieldset>
   <fieldset>
     <legend class="legend">Category <span class="opt">(optional)</span></legend>
@@ -235,7 +235,7 @@
   <div class="sheet-handle"></div>
   <div class="sheet-top">
     <h2 id="settle-title">Settle up</h2>
-    <button class="bar-btn" data-close="settle" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
+    <button class="bar-btn" data-sheet="settle" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
   <p id="settle-description" style="margin-bottom:16px;color:var(--text-2);"></p>
   <div class="amount-row">
@@ -262,7 +262,7 @@
   <div class="sheet-handle"></div>
   <div class="sheet-top">
     <h2 id="member-title">Add member</h2>
-    <button class="bar-btn" data-close="member" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
+    <button class="bar-btn" data-sheet="member" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
   <div class="field"><label for="member-name">Name</label><input class="input" id="member-name" type="text" maxlength="120" autocomplete="off" /></div>
   <div class="field"><label for="member-phone">Phone</label><input class="input" id="member-phone" type="tel" placeholder="(555) 555-5555" autocomplete="off" /></div>
@@ -275,7 +275,7 @@
   <div class="sheet-handle"></div>
   <div class="sheet-top">
     <h2 id="settings-title">Group settings</h2>
-    <button class="bar-btn" data-close="settings" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
+    <button class="bar-btn" data-sheet="settings" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
   <div class="stack">
     <a class="pill soft" id="recap-link"><span data-icon="star"></span>View trip recap</a>
@@ -444,7 +444,7 @@
     setHTML('members-list', members.map(m => `
       <div class="row">${avatar(m.phone)}
         <div class="grow"><span class="name">${escHtml(m.display_name)}</span>${you(m.phone)}<small>Joined ${formatDateShort(m.joined_at)}</small></div>
-        ${isOwner() && !closed && m.phone !== user.phone ? `<button class="text-btn danger" data-act="remove-member" data-id="${escHtml(m.phone)}" aria-label="Remove ${escHtml(m.display_name)}">Remove</button>` : ''}
+        ${isOwner() && !closed && m.phone !== user.phone ? `<button class="text-btn danger" data-do="remove-member" data-id="${escHtml(m.phone)}" aria-label="Remove ${escHtml(m.display_name)}">Remove</button>` : ''}
       </div>`).join(''));
   }
 
@@ -504,7 +504,7 @@
       <div class="card-top"><h3><a class="card-link" href="/bill/${encodeURIComponent(b.id)}">${escHtml(b.name)}</a></h3><span class="num">${money(b.grand_total, cur)}</span></div>
       <div class="meta"><b>Bill</b><span>${escHtml(payer)} paid</span>${b.shares.length ? `<span>${people(b.shares.length)}</span>` : ''}<span>${formatDateShort(b.created_at)}</span></div>
       ${notes.map(n => `<p class="open-note">${icon('circle-alert', 16)}<span>${n}</span></p>`).join('')}
-      ${mine || canUnlink ? `<div class="card-foot"><span>${mine ? `Your share: ${money(mine.amount, cur)}` : ''}</span><span>${canUnlink ? `<button class="text-btn" data-act="unlink-bill" data-id="${escHtml(b.id)}" aria-label="Take ${escHtml(b.name)} out of the group">Unlink</button>` : ''}</span></div>` : ''}
+      ${mine || canUnlink ? `<div class="card-foot"><span>${mine ? `Your share: ${money(mine.amount, cur)}` : ''}</span><span>${canUnlink ? `<button class="text-btn" data-do="unlink-bill" data-id="${escHtml(b.id)}" aria-label="Take ${escHtml(b.name)} out of the group">Unlink</button>` : ''}</span></div>` : ''}
     </article>`;
   }
 
@@ -518,8 +518,8 @@
       <div class="meta">${e.category ? `<b>${escHtml(CATEGORIES[e.category] || e.category)}</b>` : ''}<span>${escHtml(nameOf(e.paid_by))} paid</span><span>${escHtml(SPLITS[e.split_method] || e.split_method)}</span><span>${formatDateShort(e.expense_date || e.created_at)}</span></div>
       ${e.note ? `<p class="hint" style="margin-top:8px">${escHtml(e.note)}</p>` : ''}
       ${mine || canEdit ? `<div class="card-foot"><span>${mine ? `Your share: ${money(mine.amount, e.currency)}` : ''}</span><span>${canEdit ? `
-        <button class="text-btn" data-act="edit-expense" data-id="${escHtml(e.id)}" aria-label="Edit ${escHtml(e.description)}">Edit</button>
-        <button class="text-btn danger" data-act="delete-expense" data-id="${escHtml(e.id)}" aria-label="Delete ${escHtml(e.description)}">Delete</button>` : ''}</span></div>` : ''}
+        <button class="text-btn" data-do="edit-expense" data-id="${escHtml(e.id)}" aria-label="Edit ${escHtml(e.description)}">Edit</button>
+        <button class="text-btn danger" data-do="delete-expense" data-id="${escHtml(e.id)}" aria-label="Delete ${escHtml(e.description)}">Delete</button>` : ''}</span></div>` : ''}
     </article>`;
   }
 
@@ -567,7 +567,7 @@
       <div class="card-top"><h3>${paying ? 'You pay' : `${escHtml(t.fromName)} pays`} ${receiving ? 'you' : escHtml(t.toName)}</h3><span class="num">${money(t.amount, t.currency)}</span></div>
       ${paying || receiving || isOwner() ? `<div class="pair" style="margin-top:14px">
         ${receiving ? `<a class="pill soft" href="${escHtml(smsReminderLink(ask))}">${icon('message-circle')}Remind</a>` : ''}
-        <button class="pill${paying || receiving ? '' : ' soft'}" data-act="settle" data-id="${i}">${paying ? 'Pay or record' : receiving ? 'They paid me' : 'Record payment'}</button></div>` : ''}
+        <button class="pill${paying || receiving ? '' : ' soft'}" data-do="settle" data-id="${i}">${paying ? 'Pay or record' : receiving ? 'They paid me' : 'Record payment'}</button></div>` : ''}
     </article>`;
   }
   $('plan-btn').addEventListener('click', () => { showPlan = !showPlan; renderBalances(); });
@@ -578,7 +578,7 @@
         <div class="grow"><span class="name">${escHtml(nameOf(s.paid_by))} paid ${escHtml(nameOf(s.paid_to))}</span>
           <small>${formatDateShort(s.settled_at)}, ${{ venmo: 'Venmo', cash: 'cash' }[s.method] || 'other'}${s.note ? `. ${escHtml(s.note)}` : ''}</small></div>
         <div class="num" style="--c:var(--text)">${money(s.amount, s.currency)}</div>
-        ${[s.paid_by, s.paid_to, group.created_by].includes(user.phone) ? `<button class="bar-btn" data-act="delete-payment" data-id="${escHtml(s.id)}" aria-label="Delete this payment of ${money(s.amount, s.currency)}">${icon('trash-2')}</button>` : ''}
+        ${[s.paid_by, s.paid_to, group.created_by].includes(user.phone) ? `<button class="bar-btn" data-do="delete-payment" data-id="${escHtml(s.id)}" aria-label="Delete this payment of ${money(s.amount, s.currency)}">${icon('trash-2')}</button>` : ''}
       </div>`).join('')}</div>`);
   }
 
@@ -625,9 +625,9 @@
     },
   };
   document.addEventListener('click', e => {
-    const act = e.target.closest('[data-act]'), close = e.target.closest('[data-close]');
-    if (act) actions[act.dataset.act](act.dataset.id);
-    if (close) closeIt(close.dataset.close);
+    const act = e.target.closest('[data-do]'), close = e.target.closest('[data-sheet]');
+    if (act) actions[act.dataset.do](act.dataset.id);
+    if (close) closeIt(close.dataset.sheet);
   });
   for (const s of ['expense', 'settle', 'member', 'settings']) $(`${s}-backdrop`).addEventListener('click', () => closeIt(s));
 
@@ -990,11 +990,12 @@
     // A leading = + - @ would run as a formula when the file is opened in a spreadsheet.
     const cell = v => typeof v === 'number' ? v : `"${String(v ?? '').replace(/^[=+\-@\t]/, "'$&").replace(/"/g, '""')}"`;
     const names = rows => rows.map(r => `${nameOf(r.phone)}: ${r.amount.toFixed(2)}`).join('; ');
+    const day = at => new Date(at).toLocaleDateString('en-CA');   // YYYY-MM-DD, local time
     const lines = [
       ['Type', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Split with', 'Note'],
-      ...data.expenses.map(e => ['Expense', e.expense_date || e.created_at.slice(0, 10), e.description, CATEGORIES[e.category] || '', e.amount, e.currency, nameOf(e.paid_by), names(e.splits), e.note]),
-      ...data.bills.map(b => ['Bill', b.created_at.slice(0, 10), b.name, '', b.grand_total, b.currency || 'USD', names(b.billPayers), names(b.shares), b.unclaimed ? `Not claimed yet: ${b.unclaimed.toFixed(2)}` : '']),
-      ...data.settlements.map(s => ['Payment', s.settled_at.slice(0, 10), `${nameOf(s.paid_by)} paid ${nameOf(s.paid_to)}`, '', s.amount, s.currency, nameOf(s.paid_by), nameOf(s.paid_to), s.note]),
+      ...data.expenses.map(e => ['Expense', e.expense_date || day(e.created_at), e.description, CATEGORIES[e.category] || '', e.amount, e.currency, nameOf(e.paid_by), names(e.splits), e.note]),
+      ...data.bills.map(b => ['Bill', day(b.created_at), b.name, '', b.grand_total, b.currency || 'USD', names(b.billPayers), names(b.shares), b.unclaimed ? `Not claimed yet: ${b.unclaimed.toFixed(2)}` : '']),
+      ...data.settlements.map(s => ['Payment', day(s.settled_at), `${nameOf(s.paid_by)} paid ${nameOf(s.paid_to)}`, '', s.amount, s.currency, nameOf(s.paid_by), nameOf(s.paid_to), s.note]),
     ];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));

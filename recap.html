@@ -105,7 +105,7 @@
       <div class="share-track"><div style="width:${Math.max(2, v / rows[0][1] * 100)}%;${tint ? `--p:${tint(k)}` : ''}"></div></div></div>`).join('');
 
     // One block per currency that can be added up: everything with a rate together, the rest on its own.
-    const block = (cur, rows, notes) => {
+    const block = (cur, rows, notes, first) => {
       const value = c => cur === base ? convert(1, c.currency) : 1;
       let total = 0; const cats = {}, had = {}, paid = {};
       const add = (to, k, v) => { to[k] = (to[k] || 0) + v; };
@@ -116,7 +116,7 @@
         c.payers.forEach(p => add(paid, p.phone, p.amount * x));
       }
       const [front] = top(paid), big = [...rows].sort((a, b) => b.amount * value(b) - a.amount * value(a))[0];
-      return `<section class="total"><div class="num">${money(total, cur)}</div><p>${cur === base ? 'spent together' : `more, spent in ${escHtml(cur)}`}</p>
+      return `<section class="total"><div class="num">${money(total, cur)}</div><p>${first ? 'spent together' : `more, spent in ${escHtml(cur)}`}</p>
           ${notes.map(n => `<p class="note">${icon('info', 16)}<span>${n}</span></p>`).join('')}</section>
         ${rows.length ? `<div class="two">
           ${front ? `<div class="soft-card"><small>Paid the most up front</small><h3>${escHtml(nameOf(front[0]))}</h3><b>${money(front[1], cur)}</b></div>` : ''}
@@ -139,7 +139,7 @@
     const own = spent.filter(c => convert(1, c.currency) !== null);
     // Nothing convertible: the first currency without a rate leads instead of a zero.
     const blocks = [...(own.length || !missing.length ? [[base, own]] : []), ...missing.map(c => [c, spent.filter(x => x.currency === c)])];
-    setHTML('recap-body', blocks.map(([cur, rows], i) => block(cur, rows, i ? [] : notes)).join('<div class="gold-line"></div>')
+    setHTML('recap-body', blocks.map(([cur, rows], i) => block(cur, rows, i ? [] : notes, !i)).join('<div class="gold-line"></div>')
       + (r.settlements.length ? `<div class="soft-card"><h2>Settled up</h2>${r.settlements.map(s => `<div class="pay"><span>${escHtml(nameOf(s.paid_by))} paid ${escHtml(nameOf(s.paid_to))}</span><span class="num">${money(s.amount, s.currency)}</span></div>`).join('')}</div>` : '')
       + '<p class="hint" style="text-align:center;font-size:13px;color:var(--text-muted);margin-top:26px;">Made with Tab</p>');
   }
