@@ -172,94 +172,141 @@ function getPersonColorByPhone(phone, guestList) {
   return idx >= 0 ? getPersonColor(idx) : PERSON_COLORS[0];
 }
 
-// ── Tax helpers ───────────────────────────────────────────────
-// Returns array of {label, amount} tax lines from a bill.
-// Uses tax_items JSONB if present, falls back to single tax_amount.
-// Returns [] when tax is included in item prices.
+// ── Tax and fee lines ─────────────────────────────────────────
+// A bill can say "tax is already in the prices". Its tax lines are then not charged again,
+// but fees (delivery, service, ...) always are.
+const TAX_WORDS = /(^|[^\p{L}])(tax|taxes|iva|i\.v\.a|vat|gst|hst|pst|qst|igv|itbis|mwst|tva|icms|ieps|impuestos?)(?![\p{L}])/iu;
+const FEE_WORDS = /(^|[^\p{L}])(fees?|deliver(y|ies)|service|servicio|surcharge|gratuity|propina|charges?|cover|cubierto|envio|envío|bags?|corkage|booking|reservation)(?![\p{L}])/iu;
+const isTaxLabel = label => TAX_WORDS.test(label || '');
+// Lines saved by this version carry kind 'tax' | 'fee'. Older ones are judged by name, and only a
+// clear fee is ever added to a tax-included bill.
+const isFeeLine  = t => t.kind ? t.kind === 'fee' : !isTaxLabel(t.label) && FEE_WORDS.test(t.label || '');
+
+// [{ label, amount }] charged on top of the items.
 function getBillTaxLines(bill) {
-  if (bill.tax_included) return [];
-  if (Array.isArray(bill.tax_items) && bill.tax_items.length > 0) {
-    return bill.tax_items.filter(t => t.amount > 0);
-  }
-  if (bill.tax_amount > 0) {
-    return [{ label: 'Tax', amount: bill.tax_amount }];
-  }
-  return [];
+  const lines = (Array.isArray(bill.tax_items) ? bill.tax_items : []).filter(t => t.amount > 0);
+  if (bill.tax_included) return lines.filter(isFeeLine);
+  if (lines.length) return lines;
+  return bill.tax_amount > 0 ? [{ label: 'Tax', amount: bill.tax_amount }] : [];
 }
 
 function getBillTotalTax(bill) {
   return getBillTaxLines(bill).reduce((s, t) => s + t.amount, 0);
 }
 
-// ── Per-person share calculation ─────────────────────────────
-// Internal: raw share for `phone` ignoring any coverage relationships.
-function _rawShare(phone, claims, items, guests, bill) {
-  const itemMap  = Object.fromEntries(items.map(i => [i.id, i]));
-  const myClaims = claims.filter(c => c.guest_phone === phone);
-  const seen     = new Set();
-  let mySubtotal = 0;
-
-  for (const c of myClaims) {
-    const key = `${c.item_id}-${c.unit_index}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const item = itemMap[c.item_id];
-    if (!item) continue;
-    const effectivePrice  = item.price - (item.discount || 0);
-    const unitClaims      = claims.filter(x => x.item_id === c.item_id && x.unit_index === c.unit_index);
-    const totalUnitHeads  = unitClaims.reduce((sum, x) => {
-      const g = guests.find(gg => gg.phone === x.guest_phone);
-      return sum + (g?.headcount || 1);
-    }, 0);
-    const myHeadcount     = guests.find(g => g.phone === phone)?.headcount || 1;
-    mySubtotal += effectivePrice * myHeadcount / Math.max(1, totalUnitHeads);
-  }
-
-  if (mySubtotal === 0) return 0;
-
-  const billSubtotal = items.reduce((s, i) => s + (i.price - (i.discount || 0)) * i.quantity, 0);
-  const shareRatio   = billSubtotal > 0 ? mySubtotal / billSubtotal : 0;
-  let total = mySubtotal;
-
-  if (bill.discount_amount > 0) total -= bill.discount_amount * shareRatio;
-
-  const totalTax = getBillTotalTax(bill);
-  if (totalTax > 0) total += totalTax * shareRatio;
-
-  if (bill.tip_percentage > 0) {
-    const preTipBase = items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const tipTotal   = preTipBase * (bill.tip_percentage / 100);
-    if (bill.tip_split_type === 'proportional') {
-      total += tipTotal * shareRatio;
-    } else {
-      const activePhones  = new Set(claims.map(c => c.guest_phone));
-      const totalHeads    = guests
-        .filter(g => activePhones.has(g.phone))
-        .reduce((sum, g) => sum + (g.headcount || 1), 0);
-      const myHeadcount   = (guests.find(g => g.phone === phone)?.headcount) || 1;
-      total += (tipTotal / Math.max(1, totalHeads)) * myHeadcount;
-    }
-  }
-
-  return total;
+// ── Money: the one place shares are worked out ────────────────
+// Smallest unit of a currency: 100 per dollar, 1 per yen.
+function currencyScale(code) {
+  try { return 10 ** new Intl.NumberFormat('en-US', { style: 'currency', currency: code || 'USD' }).resolvedOptions().maximumFractionDigits; }
+  catch { return 100; }
 }
 
-// Public: returns total owed by `phone`.
-// Covered guests owe 0; covering guests absorb the covered guest's raw share.
-function getPersonShare(phone, claims, items, guests, bill) {
-  const me = guests.find(g => g.phone === phone);
-  if (me?.covered_by_phone) return 0;
+// Round amounts to whole units so they add up to exactly round(sum): largest remainder.
+function splitExact(amounts, scale = 100) {
+  const exact = amounts.map(a => Math.round(a * scale * 1e6) / 1e6);
+  const units = exact.map(Math.floor);
+  let left = Math.round(exact.reduce((s, n) => s + n, 0) + 1e-6) - units.reduce((s, n) => s + n, 0);
+  const order = exact.map((n, i) => [n - units[i], i]).filter(([f]) => f > 0).sort((x, y) => y[0] - x[0] || x[1] - y[1]);
+  for (const [, i] of order) { if (left <= 0) break; units[i]++; left--; }
+  return units.map(u => u / scale);
+}
 
-  let total = _rawShare(phone, claims, items, guests, bill);
+// Everything the bill adds up to, before anyone claims. A fixed tip wins over the percentage.
+function getBillTotals(items, bill) {
+  const subtotal     = items.reduce((s, i) => s + i.price * i.quantity, 0);
+  const itemDiscount = items.reduce((s, i) => s + (i.discount || 0) * i.quantity, 0);
+  const discount     = bill.discount_amount || 0;
+  const taxLines     = getBillTaxLines(bill);
+  const tax          = taxLines.reduce((s, t) => s + t.amount, 0);
+  const tipIsFixed   = bill.tip_fixed_amount > 0;
+  const tip          = tipIsFixed ? bill.tip_fixed_amount : subtotal * (bill.tip_percentage || 0) / 100;
+  return { subtotal, itemDiscount, discount, taxLines, tax, tip, tipIsFixed, total: subtotal - itemDiscount - discount + tax + tip };
+}
 
-  // Add shares for any guests this person is covering
-  for (const g of guests) {
-    if (g.covered_by_phone === phone) {
-      total += _rawShare(g.phone, claims, items, guests, bill);
+function tipLabel(totals, bill) {
+  return totals.tipIsFixed ? 'Tip' : `Tip (${Math.round((bill.tip_percentage || 0) * 100) / 100}%)`;
+}
+
+// Who owes what. Returns:
+//   total, unclaimed      the bill total and the part nobody has claimed yet
+//   owes[phone]           what that person pays (someone covered pays 0, whoever covers them pays both)
+//   own[phone]            their own share, before covering
+//   lines[phone]          [{ item, units, split, amount }] what they claimed (split = most people on one unit)
+//   units, unclaimedUnits, allClaimed
+// sum(owes) + unclaimed === total, to the cent. With `rate` every amount is converted to USD first.
+function getBillShares(claims, items, guests, bill, rate = 0) {
+  const t = getBillTotals(items, bill), k = rate || 1;
+  const scale = currencyScale(rate ? 'USD' : bill.currency);
+  const guestOf = Object.fromEntries(guests.map(g => [g.phone, g]));
+  const heads = phone => guestOf[phone]?.headcount || 1;
+
+  // What each item weighs when tax, tip and discount are shared out. Free or fully discounted
+  // bills have no prices to go by, so fall back to list prices, then to one per item.
+  const net = i => i.price - (i.discount || 0);
+  const weigh = [net, i => i.price, () => 1].find(f => items.reduce((s, i) => s + f(i) * i.quantity, 0) > 0) || net;
+  const allWeight = items.reduce((s, i) => s + weigh(i) * i.quantity, 0);
+
+  const byUnit = {};
+  for (const c of claims) (byUnit[`${c.item_id}-${c.unit_index}`] ||= new Set()).add(c.guest_phone);
+
+  const food = {}, weight = {}, lines = {};
+  let units = 0, unclaimedUnits = 0, unclaimedFood = 0, unclaimedWeight = 0;
+  for (const item of items) {
+    const mine = {};
+    for (let u = 0; u < item.quantity; u++) {
+      units++;
+      const people = [...(byUnit[`${item.id}-${u}`] || [])];
+      if (!people.length) { unclaimedUnits++; unclaimedFood += net(item); unclaimedWeight += weigh(item); continue; }
+      const all = people.reduce((s, p) => s + heads(p), 0);
+      for (const p of people) {
+        const part = heads(p) / all;
+        food[p]   = (food[p] || 0) + net(item) * part;
+        weight[p] = (weight[p] || 0) + weigh(item) * part;
+        const l = mine[p] ||= { item, units: 0, split: 1, amount: 0 };
+        l.units++; l.split = Math.max(l.split, people.length); l.amount += net(item) * part * k;
+      }
     }
+    for (const [p, l] of Object.entries(mine)) (lines[p] ||= []).push(l);
   }
 
-  return total;
+  // An equal tip goes by head among the people who claimed something.
+  const active = [...guests.map(g => g.phone).filter(p => p in food), ...Object.keys(food).filter(p => !guestOf[p])];
+  const equalTip = bill.tip_split_type === 'equal' && active.length > 0;
+  const allHeads = active.reduce((s, p) => s + heads(p), 0);
+  const extra = t.tax - t.discount + (equalTip ? 0 : t.tip);
+  const share = w => allWeight > 0 ? w / allWeight : 0;
+  const exact = active.map(p => food[p] + extra * share(weight[p]) + (equalTip ? t.tip * heads(p) / allHeads : 0));
+  const claimedSum = exact.reduce((s, n) => s + n, 0);
+  if (unclaimedUnits || !active.length) exact.push(t.total - claimedSum);
+
+  const rounded = splitExact(exact.map(n => n * k), scale);
+  const own = {}, owes = {};
+  for (const g of guests) own[g.phone] = owes[g.phone] = 0;
+  active.forEach((p, i) => { own[p] = rounded[i]; owes[p] ||= 0; });
+
+  // Follow "covered by" to the person who really pays; ignore links that lead nowhere or in a circle.
+  const payerOf = phone => {
+    const seen = new Set();
+    let p = phone;
+    while (guestOf[p]?.covered_by_phone && guestOf[guestOf[p].covered_by_phone]) {
+      if (seen.has(p)) return phone;
+      seen.add(p); p = guestOf[p].covered_by_phone;
+    }
+    return p;
+  };
+  const add = (x, y) => Math.round((x + y) * scale) / scale;
+  for (const p of active) owes[payerOf(p)] = add(owes[payerOf(p)] || 0, own[p]);
+
+  return {
+    total: rounded.reduce(add, 0),
+    unclaimed: rounded.length > active.length ? rounded.at(-1) : 0,
+    owes, own, lines, units, unclaimedUnits, allClaimed: units > 0 && unclaimedUnits === 0,
+  };
+}
+
+// What one person pays on a bill.
+function getPersonShare(phone, claims, items, guests, bill) {
+  return getBillShares(claims, items, guests, bill).owes[phone] || 0;
 }
 
 // ── Toast ───────────────────────────────────────────────────

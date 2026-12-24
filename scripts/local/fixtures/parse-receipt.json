@@ -1,0 +1,16 @@
+{
+  "restaurant": "Kaya",
+  "source": "paper",
+  "currency": "USD",
+  "taxes": [{ "label": "Tax", "amount": 4.1 }, { "label": "Service fee", "amount": 3 }],
+  "tax": 7.1,
+  "tax_included": false,
+  "tip": 0,
+  "discount": 5,
+  "date": "2026-12-12",
+  "items": [
+    { "name": "Chicken inasal", "quantity": 1, "price": 28, "note": "Extra rice" },
+    { "name": "Kinilaw", "quantity": 1, "price": 19, "note": null },
+    { "name": "San Miguel", "quantity": 3, "price": 7, "note": null }
+  ]
+}
