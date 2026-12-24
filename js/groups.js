@@ -86,9 +86,12 @@ const Groups = (() => {
     (allItems  || []).forEach(i => { if (!itemsByBill[i.bill_id])  itemsByBill[i.bill_id]  = []; itemsByBill[i.bill_id].push(i); });
     (allGuests || []).forEach(g => { if (!guestsByBill[g.bill_id]) guestsByBill[g.bill_id] = []; guestsByBill[g.bill_id].push(g); });
 
-    return bills.map(bill => {
-        const claims     = claimsByBill[bill.id] || [];
-        const items      = itemsByBill[bill.id]  || [];
+    return bills.map(row => {
+        const claims     = claimsByBill[row.id] || [];
+        const items      = itemsByBill[row.id]  || [];
+        const scale      = currencyScale(row.currency);
+        // Worked out from the items, so an edited price never shows up as an unclaimed amount.
+        const bill       = { ...row, grand_total: items.length ? splitExact([getBillTotals(items, row).total], scale)[0] : row.grand_total };
         const guests     = guestsByBill[bill.id] || [];
         const participants = Array.isArray(bill.group_participants) && bill.group_participants.length > 0
           ? bill.group_participants
@@ -104,7 +107,7 @@ const Groups = (() => {
             amount: getPersonShare(g.phone, claims, items, guests, bill),
           }));
         } else if (participants) {
-          memberShares = Balance.splitCents(bill.grand_total, participants.map(() => 1)).map((amount, i) => ({ phone: participants[i], amount }));
+          memberShares = Balance.splitCents(bill.grand_total, participants.map(() => 1), scale).map((amount, i) => ({ phone: participants[i], amount }));
         } else {
           memberShares = [];
         }

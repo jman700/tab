@@ -1,23 +1,25 @@
 // ============================================================
 // TAB - Balance
 // Who owes whom in a group, from expenses, bills and payments.
-// Pure functions (except fetchRates). Works in whole cents so what is owed always equals what is credited,
+// Depends on: js/utils.js (currencyScale, splitExact, getExchangeRate). Pure functions, except fetchRates. Works in whole cents so what is owed always equals what is credited,
 // and never adds two currencies together without an exchange rate.
 // ============================================================
 
 const Balance = (() => {
   const cents = v => Math.round((Number(v) || 0) * 100);
 
-  // Share `total` out by weight, to the cent, adding up exactly (largest remainder).
-  function splitCents(total, weights) {
-    const all = cents(total), sum = weights.reduce((s, w) => s + w, 0);
+  // Share `total` out by weight in whole cents (or whole yen), adding up exactly (largest remainder).
+  // scale = smallest units per 1: 100 for dollars, 1 for yen.
+  function splitCents(total, weights, scale = 100) {
+    if (scale !== 100 && cents(total) % (100 / scale)) scale = 100; // someone typed a half yen
+    const all = Math.round(cents(total) * scale / 100), sum = weights.reduce((s, w) => s + w, 0);
     if (!(sum > 0)) return weights.map(() => 0);
     const exact = weights.map(w => all * w / sum);
     const out = exact.map(Math.floor);
     const left = all - out.reduce((s, x) => s + x, 0);
     exact.map((x, i) => [x - out[i], i]).filter(([, i]) => weights[i] > 0)
       .sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, left).forEach(([, i]) => { out[i]++; });
-    return out.map(x => x / 100);
+    return out.map(x => x / scale);
   }
 
   // What a linked bill means for this group. Payers are credited only for what members owe on claimed items,
@@ -35,7 +37,7 @@ const Balance = (() => {
     const paid    = payers.reduce((s, p) => s + p.amount, 0);
     const mine    = payers.filter(p => inGroup.has(p.phone));
     const counted = paid > 0 ? Math.round(total * mine.reduce((s, p) => s + p.amount, 0) / paid) : 0;
-    const spread  = rows => splitCents(counted / 100, rows.map(r => r.amount)).map((amount, i) => ({ phone: rows[i].phone, amount }));
+    const spread  = rows => splitCents(counted / 100, rows.map(r => r.amount), currencyScale(bill.currency)).map((amount, i) => ({ phone: rows[i].phone, amount }));
     return {
       ...bill, shares, total: total / 100,
       unclaimed: open > 2 ? open / 100 : 0,
@@ -87,12 +89,11 @@ const Balance = (() => {
     const { base, convert, converted, missing } = basis(members.flatMap(m => Object.keys(rawNet[m.phone] || {})), rates);
     const rows = members.map(m => {
       const parts = Object.entries(rawNet[m.phone] || {}).map(([currency, amount]) => ({ currency, amount, value: convert(amount, currency) }));
-      return {
-        phone: m.phone, display_name: m.display_name, parts,
-        net: cents(parts.reduce((s, p) => s + (p.value ?? 0), 0)) / 100,
-        separate: parts.filter(p => p.value === null),
-      };
+      return { phone: m.phone, display_name: m.display_name, parts, separate: parts.filter(p => p.value === null) };
     });
+    // Converted amounts are rounded together, so what is owed still equals what is due.
+    const nets = splitExact(rows.map(r => r.parts.reduce((s, p) => s + (p.value ?? 0), 0)));
+    rows.forEach((r, i) => { r.net = nets[i]; });
     const transfers = simplify(rows.map(r => ({ ...r, amount: r.net })), base);
     for (const c of missing) transfers.push(...simplify(rows.map(r => ({ ...r, amount: rawNet[r.phone]?.[c] || 0 })), c));
     return { base, rows, transfers, converted, missing };
@@ -119,7 +120,9 @@ const Balance = (() => {
     const [currency, net] = debts[0] || [];
     const whole = Math.abs(cents(net * rates[currency])) / 100;
     if (debts.length !== 1 || currency === transfer.currency || !(whole > 0) || net >= 0) return { amount: transfer.amount, currency: transfer.currency };
-    return { amount: cents(-net * Math.min(1, transfer.amount / whole)) / 100, currency };
+    // Within a cent of the whole debt means all of it, so no stray cent is left behind.
+    const part = transfer.amount > whole - 0.015 ? 1 : transfer.amount / whole;
+    return { amount: cents(-net * part) / 100, currency };
   }
 
   // null when there is no rate between the two.

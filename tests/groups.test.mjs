@@ -20,6 +20,7 @@ test('money is shared out to the cent', () => {
   assert.deepEqual(plain(Balance.splitCents(100, [1, 2, 0])), [33.33, 66.67, 0]);
   assert.deepEqual(plain(Balance.splitCents(-0.01, [1, 1])).reduce((a, b) => a + b), -0.01);
   assert.deepEqual(plain(Balance.splitCents(5, [0, 0])), [0, 0]);
+  assert.deepEqual(plain(Balance.splitCents(1000, [1, 1, 1], 1)), [334, 333, 333]);
 });
 
 test('one foreign currency is settled in that currency, no rate needed', () => {

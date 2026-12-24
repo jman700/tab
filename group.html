@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tab — Group</title>
+  <title>Group | Tab</title>
   <meta name="theme-color" content="#B8872A" />
   <meta property="og:title" content="You're invited to a group on Tab" />
   <meta property="og:description" content="Track shared expenses and settle up with your group." />
@@ -18,228 +18,271 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <script src="/js/theme.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    body { font-variant-numeric: lining-nums; }
+    h1, h2, h3, .num { font-family: var(--font-display); font-weight: 600; }
+    .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--accent-text); }
+    .bar-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--accent-text); cursor: pointer; }
+    .bar-btn:hover { background: var(--accent-soft); }
+
+    .hero { max-width: var(--max-w); margin: 0 auto; padding: 26px 20px 22px; }
+    .hero h1 { font-size: 41px; line-height: 1.02; overflow-wrap: anywhere; }
+    .hero p { color: var(--text-2); margin-top: 6px; }
+    .mine { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 16px; }
+    .mine .num { font-size: 58px; line-height: 1; color: var(--c, var(--text)); }
+    .mine span:last-child { font-weight: 600; font-size: 14px; color: var(--c, var(--text-2)); }
+    .mine.two .num { font-size: 42px; } .mine.two { margin-top: 10px; }
+    .pos { --c: var(--green); } .neg { --c: var(--red); }
+
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+    .tabs button { min-height: 48px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .tabs button[aria-selected="true"] { color: var(--accent-text); border-color: var(--accent); }
+
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .soft-card { position: relative; background: var(--surface); border-radius: 20px; padding: 18px 20px; box-shadow: var(--shadow-card); }
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .card-top h3 { font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; min-width: 0; }
+    .card-top .num { font-size: 27px; line-height: 1; white-space: nowrap; }
+    .card-link::after { content: ''; position: absolute; inset: 0; border-radius: 20px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 13px; color: var(--text-muted); }
+    .meta b { font-weight: 600; color: var(--accent-text); }
+    .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--border); min-height: 50px; margin-bottom: -10px; font-size: 14px; color: var(--text-2); }
+    .card-foot > span:last-child { position: relative; z-index: 1; display: flex; }
+    .open-note { display: flex; gap: 6px; align-items: flex-start; margin-top: 10px; font-size: 13px; color: var(--accent-text); }
+    .thumb { position: relative; z-index: 1; flex: none; width: 48px; height: 48px; border-radius: 12px; overflow: hidden; }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    .text-btn { min-height: 44px; min-width: 44px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; color: var(--accent-text); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .text-btn.danger { color: var(--red); }
+    .pill { width: 100%; }
+    .pill.danger { background: var(--red-light); color: var(--red); }
+    .pair { display: flex; gap: 10px; }
+    .pair .pill { min-height: 48px; font-size: 15px; padding: 0 12px; }
+    .actions { margin-top: 20px; }
+
+    .row { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+    .row:last-child { border-bottom: 0; }
+    .row > .grow { flex: 1; min-width: 0; }
+    .row .name { font-weight: 600; overflow-wrap: anywhere; }
+    .row small, .you { display: block; font-size: 13px; color: var(--text-muted); font-weight: 400; }
+    .you { display: inline; }
+    .row small.tone { color: var(--c, var(--text-muted)); font-weight: 600; }
+    .row .num { font-size: 27px; line-height: 1.05; color: var(--c, var(--text-muted)); text-align: right; }
+    .av { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 13px; font-weight: 600; background: color-mix(in srgb, var(--p) 20%, var(--surface)); color: color-mix(in srgb, var(--p) 45%, var(--text)); }
+    .av.sm { width: 30px; height: 30px; font-size: 11px; }
+    .section { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+    .section h2 { font-size: 30px; line-height: 1.1; }
+    .section + .stack, .section + div { margin-top: 6px; }
+    .gold-line { height: 1px; background: var(--accent); opacity: .45; margin: 24px 0 18px; }
+    .note { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--text-2); margin-bottom: 12px; }
+    .note .icon { margin-top: 1px; color: var(--accent-text); }
+    .finalized { background: var(--accent-soft); color: var(--accent-text); border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 14px; display: flex; gap: 10px; }
+    .finalized strong { display: block; }
+
+    .sheet h2 { font-size: 30px; margin: 0; }
+    .sheet-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+    .sheet .field { margin-bottom: 16px; }
+    .sheet .field label, .legend { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); }
+    .opt { font-weight: 400; color: var(--text-muted); }
+    fieldset { border: 0; min-width: 0; margin-bottom: 16px; }
+    .legend { display: block; margin-bottom: 6px; padding: 0; }
+    .sheet .input { font-size: 16px; min-height: 48px; border-color: var(--border-strong); border-radius: 12px; }
+    .amount-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; }
+    .amount-row .input { height: 60px; }
+    .input.big { font: 600 30px/1 var(--font-display); font-variant-numeric: lining-nums; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chips button { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .chips button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+    .thirds { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .thirds button { justify-content: center; padding: 0 6px; }
+    .quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .quick .pill { width: auto; min-height: 48px; font-size: 15px; }
+    .check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 500; cursor: pointer; }
+    .check input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+    .split-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 92px auto; align-items: center; gap: 10px; min-height: 56px; }
+    .split-row .input { text-align: right; padding: 0 10px; }
+    .split-row output { min-width: 66px; text-align: right; font-size: 14px; color: var(--text-2); }
+    .split-row .name { font-weight: 500; overflow-wrap: anywhere; }
+    .hint { font-size: 14px; color: var(--text-muted); }
+    .hint.good { color: var(--green); } .hint.bad { color: var(--red); }
+    .claim { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .claim .units { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .unit { min-width: 44px; min-height: 44px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border: 1.5px dashed var(--border-strong); border-radius: 12px; background: none; color: var(--text-muted); cursor: pointer; }
+    .unit[aria-pressed="true"] { border-color: var(--accent); }
+    .unit.taken { border-style: solid; }
+    .unit .av + .av { margin-left: -10px; }
+    .receipt { background: var(--surface-2); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; font-size: 14px; }
+    .line { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; color: var(--text-2); }
+    .line span:first-child { overflow-wrap: anywhere; }
+    .line.total { border-top: 1px solid var(--accent); margin-top: 8px; padding-top: 8px; font-weight: 600; color: var(--text); align-items: baseline; }
+    .line.total .num { font-size: 26px; line-height: 1; }
+    .sheet .stack .pill { min-height: 50px; }
+  </style>
 </head>
 <body>
 
 <header class="header">
   <div class="header-inner">
-    <button class="btn btn-ghost btn-sm" id="back-btn">← Dashboard</button>
-    <a href="/dashboard.html#groups" class="brand">
-      <svg width="16" height="19" viewBox="0 0 30 36" fill="none" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
-        <path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-      tab
-    </a>
-    <div style="display:flex;gap:6px;align-items:center;">
-      <button class="btn btn-secondary btn-sm" id="invite-btn">Invite</button>
-      <button class="btn btn-ghost btn-sm hidden" id="settings-btn" style="padding:6px 10px;display:inline-flex;align-items:center;" title="Group settings" aria-label="Group settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <a class="back" href="/dashboard.html?tab=groups"><span data-icon="chevron-left"></span>Groups</a>
+    <div style="display:flex;">
+      <button class="bar-btn hidden" id="invite-btn" aria-label="Share the invite link"><span data-icon="user-plus" data-size="22"></span></button>
+      <button class="bar-btn hidden" id="settings-btn" aria-label="Group settings"><span data-icon="settings" data-size="22"></span></button>
     </div>
   </div>
 </header>
 
-<div class="bill-hero" id="group-hero">
-  <h1 id="group-name">Loading…</h1>
-  <p id="group-meta" style="font-size:14px;color:var(--text-muted);margin-top:4px;"></p>
-</div>
-<div id="closed-banner" class="hidden" style="background:color-mix(in srgb,var(--accent,#B8872A) 12%,transparent);border-bottom:1px solid color-mix(in srgb,var(--accent,#B8872A) 30%,transparent);padding:10px 16px;text-align:center;">
-  <div style="font-size:13px;font-weight:600;color:var(--accent,#B8872A);">Group Finalized</div>
-  <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Expenses are locked — see who you owe below and settle up.</div>
+<div class="hero">
+  <h1 id="group-name">Loading</h1>
+  <p id="group-meta"></p>
+  <div id="my-balance"></div>
 </div>
 
-<main class="container page" id="main" style="padding-top:0;">
+<main class="container page">
+  <div class="finalized hidden" id="closed-banner"><span data-icon="lock"></span><span><strong>This group is finalized</strong>Expenses are locked. See who owes what and settle up.</span></div>
+  <div id="problem"></div>
 
-  <!-- Tab bar -->
-  <div class="toggle-group" id="tab-bar" style="margin-bottom:20px;">
-    <button class="toggle-btn active" id="tab-expenses">Expenses</button>
-    <button class="toggle-btn" id="tab-balances">Balances</button>
-    <button class="toggle-btn" id="tab-members">Members</button>
-    <button class="toggle-btn" id="tab-activity">Activity</button>
-  </div>
+  <div id="content">
+    <div class="tabs" role="tablist" aria-label="Group">
+      <button role="tab" id="tab-expenses" aria-controls="expenses-tab" aria-selected="true">Expenses</button>
+      <button role="tab" id="tab-balances" aria-controls="balances-tab" aria-selected="false" tabindex="-1">Balances</button>
+      <button role="tab" id="tab-members" aria-controls="members-tab" aria-selected="false" tabindex="-1">Members</button>
+      <button role="tab" id="tab-activity" aria-controls="activity-tab" aria-selected="false" tabindex="-1">Activity</button>
+    </div>
 
-  <!-- Expenses tab -->
-  <div id="expenses-tab">
-    <div id="expenses-list">
-      <div class="bill-card-skeleton">
-        <div class="skeleton" style="height:18px;width:55%;margin-bottom:10px;"></div>
-        <div class="skeleton" style="height:13px;width:35%;"></div>
+    <section role="tabpanel" id="expenses-tab" aria-labelledby="tab-expenses">
+      <div class="stack" id="expenses-list">
+        <div class="soft-card"><div class="skeleton" style="height:22px;width:55%;margin-bottom:10px;"></div><div class="skeleton" style="height:13px;width:35%;"></div></div>
       </div>
-    </div>
-    <button class="btn btn-primary btn-full mt-16" id="add-expense-btn">+ Add Expense</button>
-  </div>
+      <button class="pill actions" id="add-expense-btn" disabled><span data-icon="plus"></span>Add expense</button>
+    </section>
 
-  <!-- Balances tab -->
-  <div id="balances-tab" style="display:none;">
-    <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
-      <button class="btn btn-secondary btn-sm" id="simplify-btn">Settle Up</button>
-    </div>
-    <div id="balances-list">
-      <div class="bill-card-skeleton">
-        <div class="skeleton" style="height:18px;width:50%;margin-bottom:10px;"></div>
-        <div class="skeleton" style="height:13px;width:30%;"></div>
+    <section role="tabpanel" id="balances-tab" aria-labelledby="tab-balances" hidden>
+      <div class="section"><h2 id="balances-title">Balances</h2><button class="text-btn" id="plan-btn">Settle up</button></div>
+      <div id="balances-notes"></div>
+      <div id="balances-list"></div>
+      <div id="payments"></div>
+    </section>
+
+    <section role="tabpanel" id="members-tab" aria-labelledby="tab-members" hidden>
+      <div id="members-list"></div>
+      <div class="pair actions" id="member-actions">
+        <button class="pill soft" id="add-member-btn"><span data-icon="user-plus"></span>Add member</button>
+        <button class="pill soft" id="invite-members-btn"><span data-icon="link"></span>Invite link</button>
       </div>
-    </div>
-    <div id="simplified-list" style="display:none;"></div>
-  </div>
+    </section>
 
-  <!-- Activity tab -->
-  <div id="activity-tab" style="display:none;">
-    <div id="group-activity-list"></div>
+    <section role="tabpanel" id="activity-tab" aria-labelledby="tab-activity" hidden></section>
   </div>
-
-  <!-- Members tab -->
-  <div id="members-tab" style="display:none;">
-    <div id="members-list"></div>
-    <div style="display:flex;gap:8px;margin-top:16px;">
-      <button class="btn btn-secondary" style="flex:1;" id="add-member-btn">+ Add Member</button>
-      <button class="btn btn-secondary" style="flex:1;" id="invite-members-btn">Invite Link</button>
-    </div>
-  </div>
-
 </main>
 
-<!-- Add Expense Sheet -->
+<!-- Add or edit an expense -->
 <div class="sheet-backdrop" id="expense-backdrop" style="display:none;"></div>
-<div class="sheet" id="expense-sheet" style="display:none;">
+<div class="sheet" id="expense-sheet" aria-labelledby="expense-sheet-title" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;" id="expense-sheet-title">Add Expense</h2>
-    <div style="display:flex;gap:8px;align-items:center;">
-      <button class="btn btn-secondary btn-sm" id="scan-receipt-btn" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Scan</button>
-      <button class="btn btn-ghost btn-sm" id="close-expense-btn">✕</button>
+  <div class="sheet-top">
+    <h2 id="expense-sheet-title">Add expense</h2>
+    <button class="bar-btn" data-close="expense" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
+  </div>
+
+  <div class="field">
+    <label for="exp-ai-input">Describe it <span class="opt">and Tab fills in the form</span></label>
+    <div class="quick">
+      <input class="input" id="exp-ai-input" type="text" maxlength="500" placeholder="I paid $60 for gas, split with everyone" autocomplete="off" />
+      <button class="pill soft" id="exp-ai-btn">Fill in</button>
     </div>
   </div>
-  <input type="file" id="exp-scan-input" accept="image/*" style="display:none;" />
-  <div id="exp-scanning-state" style="display:none;text-align:center;padding:16px 0;font-size:14px;color:var(--text-muted);">Scanning receipt with AI…</div>
-
-  <!-- Natural-language quick entry -->
-  <div style="display:flex;gap:8px;margin-bottom:14px;">
-    <input class="input" id="exp-ai-input" type="text" placeholder="Try: &quot;Maria paid $60 for gas, split with everyone&quot;" style="flex:1;font-size:13.5px;" autocomplete="off" />
-    <button class="btn btn-secondary btn-sm" id="exp-ai-btn" style="flex-shrink:0;">Fill</button>
-  </div>
-  <div id="exp-items-preview" style="display:none;background:var(--surface-2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:12px;font-size:13px;"></div>
+  <input type="file" id="exp-scan-input" accept="image/*" multiple hidden />
+  <button class="pill soft" id="scan-receipt-btn" style="margin-bottom:16px;"><span data-icon="camera"></span>Scan a receipt</button>
+  <p class="hint" id="scan-status" role="status"></p>
+  <div class="receipt" id="scan-preview" hidden></div>
 
   <div class="field">
     <label for="exp-description">Description</label>
-    <input class="input" id="exp-description" type="text" placeholder="Groceries, dinner, gas…" autocomplete="off" />
+    <input class="input" id="exp-description" type="text" maxlength="200" placeholder="Groceries, dinner, gas" autocomplete="off" />
   </div>
+  <div class="amount-row">
+    <div class="field"><label for="exp-amount">Amount</label><input class="input big" id="exp-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" /></div>
+    <div class="field"><label for="exp-currency">Currency</label><select class="input" id="exp-currency"></select></div>
+  </div>
+  <div class="field"><label for="exp-date">Date</label><input class="input" id="exp-date" type="date" required /></div>
+  <div class="field"><label for="exp-paid-by">Paid by</label><select class="input" id="exp-paid-by"></select></div>
 
-  <div style="display:flex;gap:8px;">
-    <div class="field" style="flex:1;">
-      <label for="exp-amount">Amount</label>
-      <input class="input" id="exp-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" />
+  <fieldset><legend class="legend">Who is splitting this?</legend><div id="participant-list"></div></fieldset>
+  <fieldset>
+    <legend class="legend">How to split it</legend>
+    <div class="chips thirds" id="split-methods">
+      <button type="button" data-v="equal">Equal</button>
+      <button type="button" data-v="exact">Exact</button>
+      <button type="button" data-v="percentage">Percent</button>
+      <button type="button" data-v="shares">Shares</button>
+      <button type="button" data-v="adjustment">Adjust</button>
+      <button type="button" data-v="claim">By item</button>
     </div>
-    <div class="field" style="width:100px;flex-shrink:0;">
-      <label for="exp-currency">Currency</label>
-      <select class="input" id="exp-currency" style="cursor:pointer;"></select>
-    </div>
-  </div>
-
-  <div class="field">
-    <label for="exp-date">Date <span style="font-size:11px;font-weight:400;color:var(--text-muted);">(required)</span></label>
-    <input class="input" id="exp-date" type="date" required />
-  </div>
-
-  <div class="field">
-    <label for="exp-paid-by">Paid by</label>
-    <select class="input" id="exp-paid-by" style="cursor:pointer;"></select>
-  </div>
-
-  <div class="field" id="participant-group">
-    <label>Who's splitting this?</label>
-    <div id="participant-list" class="participant-list"></div>
-  </div>
-
-  <div class="field">
-    <label>Split</label>
-    <div class="toggle-group split-method-toggle" style="margin-top:6px;">
-      <button type="button" class="toggle-btn active" data-method="equal">Equal</button>
-      <button type="button" class="toggle-btn"        data-method="exact">Exact</button>
-      <button type="button" class="toggle-btn"        data-method="percentage">%</button>
-      <button type="button" class="toggle-btn"        data-method="shares">Shares</button>
-      <button type="button" class="toggle-btn"        data-method="adjustment">Adjust</button>
-      <button type="button" class="toggle-btn"        data-method="claim">Claim</button>
-    </div>
-  </div>
-
-  <div id="split-inputs" style="margin-top:8px;margin-bottom:4px;"></div>
-
-  <div class="field">
-    <label>Category <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;">(optional)</span></label>
-    <div class="toggle-group" id="exp-category-group" style="margin-top:6px;flex-wrap:wrap;">
-      <button type="button" class="toggle-btn" data-category="food">Food &amp; Drink</button>
-      <button type="button" class="toggle-btn" data-category="groceries">Groceries</button>
-      <button type="button" class="toggle-btn" data-category="transport">Transport</button>
-      <button type="button" class="toggle-btn" data-category="lodging">Lodging</button>
-      <button type="button" class="toggle-btn" data-category="entertainment">Fun</button>
-      <button type="button" class="toggle-btn" data-category="other">Other</button>
-    </div>
-  </div>
-
-  <div class="field">
-    <label for="exp-note">Note <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;">(optional)</span></label>
-    <input class="input" id="exp-note" type="text" placeholder="Optional note…" autocomplete="off" />
-  </div>
-
-  <button class="btn btn-primary btn-full mt-16" id="save-expense-btn">Add Expense</button>
+    <div id="split-inputs" style="margin-top:12px;"></div>
+    <p class="hint" id="split-note" role="status"></p>
+  </fieldset>
+  <fieldset>
+    <legend class="legend">Category <span class="opt">(optional)</span></legend>
+    <div class="chips" id="exp-category"></div>
+  </fieldset>
+  <div class="field"><label for="exp-note">Note <span class="opt">(optional)</span></label><input class="input" id="exp-note" type="text" maxlength="1000" autocomplete="off" /></div>
+  <button class="pill" id="save-expense-btn">Add expense</button>
 </div>
 
-<!-- Settle-Up Sheet -->
+<!-- Record a payment -->
 <div class="sheet-backdrop" id="settle-backdrop" style="display:none;"></div>
-<div class="sheet" id="settle-sheet" style="display:none;">
+<div class="sheet" id="settle-sheet" aria-labelledby="settle-title" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;">Settle Up</h2>
-    <button class="btn btn-ghost btn-sm" id="close-settle-btn">✕</button>
+  <div class="sheet-top">
+    <h2 id="settle-title">Settle up</h2>
+    <button class="bar-btn" data-close="settle" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
-  <p id="settle-description" style="font-size:15px;margin-bottom:16px;"></p>
-  <div class="field">
-    <label>How did you pay?</label>
-    <div class="toggle-group" style="margin-top:6px;">
-      <button class="toggle-btn active" data-settle-method="venmo">Venmo</button>
-      <button class="toggle-btn" data-settle-method="cash">Cash</button>
-      <button class="toggle-btn" data-settle-method="other">Other</button>
+  <p id="settle-description" style="margin-bottom:16px;color:var(--text-2);"></p>
+  <div class="amount-row">
+    <div class="field"><label for="settle-amount">Amount paid</label><input class="input big" id="settle-amount" type="number" inputmode="decimal" min="0" step="0.01" aria-describedby="settle-hint" /></div>
+    <div class="field"><label for="settle-currency">Currency</label><select class="input" id="settle-currency"></select></div>
+  </div>
+  <p class="hint" id="settle-hint" role="status" style="margin:-6px 0 16px;"></p>
+  <fieldset>
+    <legend class="legend">How was it paid?</legend>
+    <div class="chips thirds" id="settle-methods">
+      <button type="button" data-v="venmo">Venmo</button>
+      <button type="button" data-v="cash">Cash</button>
+      <button type="button" data-v="other">Other</button>
     </div>
-  </div>
-  <div id="venmo-settle-wrap" style="margin-top:12px;"></div>
-  <div class="field" style="margin-top:12px;">
-    <label for="settle-note">Note <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;">(optional)</span></label>
-    <input class="input" id="settle-note" type="text" placeholder="Optional note…" autocomplete="off" />
-  </div>
-  <button class="btn btn-primary btn-full mt-16" id="record-settle-btn">Mark as Settled</button>
+  </fieldset>
+  <div id="venmo-wrap"></div>
+  <div class="field"><label for="settle-note">Note <span class="opt">(optional)</span></label><input class="input" id="settle-note" type="text" maxlength="500" autocomplete="off" /></div>
+  <button class="pill" id="record-settle-btn">Record payment</button>
 </div>
 
-<!-- Add Member Sheet -->
-<div class="sheet-backdrop" id="add-member-backdrop" style="display:none;"></div>
-<div class="sheet" id="add-member-sheet" style="display:none;">
+<!-- Add a member -->
+<div class="sheet-backdrop" id="member-backdrop" style="display:none;"></div>
+<div class="sheet" id="member-sheet" aria-labelledby="member-title" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;">Add Member</h2>
-    <button class="btn btn-ghost btn-sm" id="close-add-member-btn">✕</button>
+  <div class="sheet-top">
+    <h2 id="member-title">Add member</h2>
+    <button class="bar-btn" data-close="member" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
-  <div class="field">
-    <label for="member-name-input">Name</label>
-    <input class="input" id="member-name-input" type="text" placeholder="Full name" autocomplete="off" />
-  </div>
-  <div class="field">
-    <label for="member-phone-input">Phone</label>
-    <input class="input" id="member-phone-input" type="tel" placeholder="(555) 555-5555" autocomplete="tel" />
-  </div>
-  <button class="btn btn-primary btn-full mt-16" id="save-member-btn">Add to Group</button>
+  <div class="field"><label for="member-name">Name</label><input class="input" id="member-name" type="text" maxlength="120" autocomplete="off" /></div>
+  <div class="field"><label for="member-phone">Phone</label><input class="input" id="member-phone" type="tel" placeholder="(555) 555-5555" autocomplete="off" /></div>
+  <button class="pill" id="save-member-btn">Add to group</button>
 </div>
 
-<!-- Settings Sheet -->
+<!-- Settings (group owner) -->
 <div class="sheet-backdrop" id="settings-backdrop" style="display:none;"></div>
-<div class="sheet" id="settings-sheet" style="display:none;">
+<div class="sheet" id="settings-sheet" aria-labelledby="settings-title" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-    <h2 style="margin:0;">Group Settings</h2>
-    <button class="btn btn-ghost btn-sm" id="close-settings-btn">✕</button>
+  <div class="sheet-top">
+    <h2 id="settings-title">Group settings</h2>
+    <button class="bar-btn" data-close="settings" aria-label="Close"><span data-icon="x" data-size="22"></span></button>
   </div>
-  <button class="btn btn-secondary btn-full" id="export-csv-btn" style="margin-bottom:12px;">Export CSV</button>
-  <button class="btn btn-secondary btn-full" id="view-recap-btn" style="margin-bottom:12px;">View Trip Recap</button>
-  <button class="btn btn-secondary btn-full" id="toggle-close-btn" style="margin-bottom:12px;"></button>
-  <button class="btn btn-full" id="delete-group-btn" style="background:var(--danger,#c0392b);color:#fff;border:none;border-radius:var(--radius-sm);padding:12px;font-size:15px;font-weight:500;cursor:pointer;"></button>
+  <div class="stack">
+    <a class="pill soft" id="recap-link"><span data-icon="star"></span>View trip recap</a>
+    <button class="pill soft" id="export-csv-btn"><span data-icon="download"></span>Download as CSV</button>
+    <button class="pill soft" id="toggle-close-btn"></button>
+    <button class="pill danger" id="delete-group-btn"><span data-icon="trash-2"></span>Delete group</button>
+  </div>
 </div>
 
 <script src="/js/vendor/supabase-2.58.0.js"></script>
@@ -249,1775 +292,745 @@
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/user-search.js"></script>
-<script src="/js/groups.js"></script>
+<script src="/js/receipt-scan.js"></script>
 <script src="/js/balance.js"></script>
+<script src="/js/groups.js"></script>
 <script>
   const user = Auth.requireAuth();
   if (!user) throw new Error('Not authenticated');
 
-  let groupId = null;
-  let group   = null;
-  let members = [];
-  let memberProfiles = {};  // phone → { name, venmo_handle, payment_methods }
-  let activeSplitMethod = 'equal';
-  let balancesLoaded = false;
-  let scannedItems    = [];   // items from OCR, used by Claim split method
-  let claimsByUnit    = {};   // key: `${itemIdx}-${unitIdx}` → Set<phone>
-  let claimActivePhone = null;
+  const params  = new URLSearchParams(location.search);
+  const groupId = params.get('id');
+  const CATEGORIES = { food: 'Food & drink', groceries: 'Groceries', transport: 'Transport', lodging: 'Lodging', entertainment: 'Fun', other: 'Other' };
+  const SPLITS = { equal: 'Equal split', percentage: 'By percent', exact: 'Exact amounts', shares: 'By shares', adjustment: 'Adjusted', claim: 'By item' };
 
-  // ── Init ──────────────────────────────────────────────────
+  let group = null, members = [], profiles = {};
+  let data  = { expenses: [], bills: [], settlements: [] };   // bills are already reduced to this group (Balance.billInGroup)
+  let rates = {}, rawNet = {}, sums = null;                   // sums = Balance.settle(...)
+  let showPlan = false, activeTab = 'expenses';
+
+  const money    = (n, cur) => escHtml(fmtCurrency(n, cur));
+  const isOwner  = () => group?.created_by === user.phone;
+  const nameOf   = phone => members.find(m => m.phone === phone)?.display_name || 'Someone who left';
+  const you      = phone => phone === user.phone ? ' <span class="you">(you)</span>' : '';
+  const plural   = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const people   = n => n === 1 ? '1 person' : `${n} people`;
+  const readNum  = el => Math.round(toNum(el.value) * 100) / 100;
+  const avatar   = (phone, cls = '') => `<span class="av ${cls}" style="--p:${getPersonColor(Math.max(0, members.findIndex(m => m.phone === phone)))}" aria-hidden="true">${escHtml(getInitials(nameOf(phone)))}</span>`;
+  const empty    = (ic, title, text) => `<div class="empty"><div class="empty-icon">${icon(ic, 38)}</div><h3>${escHtml(title)}</h3><p>${escHtml(text)}</p></div>`;
+  const openIt   = (name, focus) => { openSheet(`${name}-backdrop`, `${name}-sheet`); if (focus) setTimeout(() => $(focus).focus(), 320); };
+  const closeIt  = name => closeSheet(`${name}-backdrop`, `${name}-sheet`);
+  const setPressed = (id, value) => $$(`#${id} [data-v]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === value));
+  const fillCurrencies = (id, value) => {
+    const codes = [...new Set([...CURRENCIES.map(c => c.code), value])];
+    setHTML(id, codes.map(c => `<option${c === value ? ' selected' : ''}>${escHtml(c)}</option>`).join(''));
+  };
+  // Disable a button while its work runs, so nothing is saved twice.
+  async function busy(btn, text, work) {
+    const html = btn.innerHTML;
+    btn.disabled = true; btn.textContent = text;
+    try { return await work(); } finally { btn.disabled = false; btn.innerHTML = html; }
+  }
+
+  // ── Load ──────────────────────────────────────────────────
+  function showProblem(title, text, label, action) {
+    hide($('content')); setText('group-name', title); setText('group-meta', text); setHTML('my-balance', '');
+    setHTML('problem', label ? `<button class="pill">${escHtml(label)}</button>` : '');
+    if (label) $('problem').firstChild.addEventListener('click', action);
+  }
+  const retry = () => showProblem('Could not load this group', 'Check your connection and try again.', 'Try again', () => location.reload());
+  function askSignIn() {
+    showProblem('Sign in to open this group', 'You are using a name picked from a bill link. Groups need your own account, with your phone number.', 'Sign in', () => {
+      sessionStorage.setItem('tab_return_url', Auth.returnUrl());
+      Auth.logout();
+      navigateTo('/');
+    });
+  }
+
   async function init() {
-    const params = new URLSearchParams(window.location.search);
-    groupId = params.get('id');
-    const inviteToken = params.get('token');
+    if (!groupId) return location.replace('/dashboard.html?tab=groups');
+    if (user.phone.startsWith('@')) return askSignIn();
 
-    if (!groupId) { navigateTo('/dashboard.html'); return; }
-
-    if (inviteToken) {
-      const { error, alreadyMember } = await Groups.joinGroup(groupId, inviteToken, user.phone, user.name);
-      if (error && !alreadyMember) {
-        showToast('Invalid invite link', 'error');
-        navigateTo('/dashboard.html');
-        return;
-      }
-      window.history.replaceState({}, '', `/group.html?id=${groupId}`);
+    const token = params.get('token');
+    let joinError = null;
+    if (token) {
+      joinError = (await Groups.joinGroup(groupId, token, user.phone, user.name)).error;
+      if (!joinError) history.replaceState({}, '', `/group.html?id=${encodeURIComponent(groupId)}`);
+      else if (joinError.code === 'needs_account') return askSignIn();
     }
 
-    await loadGroup();
-    subscribeRealtime();
-  }
-
-  // ── Realtime — keep the group live across members ──────────
-  let realtimeTimer = null;
-  function onGroupDataChange() {
-    // Debounce bursts (e.g. expense + splits inserted together)
-    clearTimeout(realtimeTimer);
-    realtimeTimer = setTimeout(async () => {
-      await loadExpenses();
-      const balancesVisible = $('balances-tab').style.display !== 'none';
-      if (balancesVisible) {
-        await loadBalances();
-        // Keep the settle-up (simplified) view in sync too — stale transfer
-        // cards are how double-settlements happen.
-        if (showingSimplified) {
-          renderSimplified(Balance.simplify(window._lastBalances || []));
-        }
-      } else {
-        balancesLoaded = false; // force fresh load next time the tab opens
-      }
-    }, 400);
-  }
-
-  async function onMembersChange() {
-    const { data } = await Groups.getMembers(groupId);
-    members = data || [];
-    setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
-    renderMembers();
-    onGroupDataChange();
-  }
-
-  async function onGroupMetaChange() {
-    const { data: fresh } = await Groups.getGroup(groupId);
-    if (!fresh || !group) return;
-    const wasClosed = !!group.closed_at;
-    group = { ...group, ...fresh };
-    setText('group-name', group.name);
-    document.title = `Tab — ${group.name}`;
-    if (!!group.closed_at !== wasClosed) {
-      // Finalize/reopen happened on another device — sync the locked UI
-      if (group.closed_at) {
-        show($('closed-banner'));
-        $('add-expense-btn').disabled = true;
-        $('add-expense-btn').textContent = 'Group Finalized';
-        showToast('Group was finalized');
-      } else {
-        hide($('closed-banner'));
-        $('add-expense-btn').disabled = false;
-        $('add-expense-btn').textContent = '+ Add Expense';
-        showToast('Group was reopened');
-      }
-      if (group.created_by === user.phone) {
-        $('toggle-close-btn').textContent = group.closed_at ? 'Reopen Group' : 'Finalize Group';
-      }
-      await loadExpenses();
+    const [g, m] = await Promise.all([Groups.getGroup(groupId), Api.call('group_members', { id: groupId, profiles: true })]);
+    if (g.error || m.error) {
+      const code = (g.error || m.error).code;
+      if (code === 'needs_account') return askSignIn();
+      if (['group_not_found', 'bad_request'].includes(code)) return showProblem('Group not found', 'It may have been deleted, or the link is incomplete.', 'Back to your groups', () => navigateTo('/dashboard.html?tab=groups'));
+      return retry();
     }
-  }
+    if (!m.data.members.some(x => x.phone === user.phone)) {
+      const text = joinError?.code === 'group_closed' ? 'This group is finalized, so nobody new can join.'
+        : joinError?.code === 'bad_invite' ? 'This invite link does not work. Ask someone in the group for a new one.'
+        : joinError ? 'You could not be added just now. Check your connection and open the invite link again.'
+        : 'You are not in this group. Ask someone in it to add you, or open the invite link they sent.';
+      return showProblem('Private group', text, 'Back to your groups', () => navigateTo('/dashboard.html?tab=groups'));
+    }
+    group = g.data; members = m.data.members; profiles = m.data.profiles || {};
+    showPlan = !!group.closed_at;
+    renderGroup();
+    if (group.closed_at) switchTab('balances');
+    $('recap-link').href = `/recap.html?id=${encodeURIComponent(groupId)}`;
+    if (isOwner()) show($('settings-btn'));
+    await refresh();
 
-  function subscribeRealtime() {
-    // Server broadcasts a data-free ping { t: [changed tables] }; we refetch through the API.
+    // The server broadcasts { t: [changed tables] } without any data; we fetch again.
+    let timer = null, wantMembers = false;
     subscribeTopic(`group-${groupId}`, tables => {
-      if (tables.includes('members')) onMembersChange();
-      if (tables.includes('group'))   onGroupMetaChange();
-      if (tables.some(t => t === 'expenses' || t === 'settlements' || t === 'bills')) onGroupDataChange();
+      wantMembers ||= tables.includes('members') || tables.includes('group');
+      clearTimeout(timer);
+      timer = setTimeout(() => { const all = wantMembers; wantMembers = false; reload(all); }, 400);
     });
+    const wake = () => { if (document.visibilityState === 'visible') reload(true); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
+    window.addEventListener('pageshow', e => { if (e.persisted) wake(); });
   }
 
-  async function loadGroup() {
-    try {
-      const [{ data: g, error: e1 }, { data: m, error: e2 }] = await Promise.all([
-        Groups.getGroup(groupId),
-        Groups.getMembers(groupId),
-      ]);
-
-      if (e1 || !g) {
-        const msg = e1?.message || e1?.code || 'no data returned';
-        console.error('loadGroup: getGroup failed —', msg, e1);
-        setHTML('group-name', 'Could not load group');
-        setText('group-meta', msg);
-        return;
+  async function reload(withMembers) {
+    if (withMembers) {
+      const [g, m] = await Promise.all([Groups.getGroup(groupId), Groups.getMembers(groupId)]);
+      if (g.error?.code === 'group_not_found') return showProblem('This group was deleted', 'Bills that were in it are back with their owners.', 'Back to your groups', () => navigateTo('/dashboard.html?tab=groups'));
+      if (g.data?.invite_token && m.data?.length) {
+        const was = !!group.closed_at;
+        group = g.data; members = m.data;
+        if (!!group.closed_at !== was) { showPlan = !was; showToast(was ? 'The group was reopened' : 'The group was finalized'); }
+        renderGroup();
       }
-
-      group   = g;
-      members = m || [];
-
-      // Membership gate — direct URLs without an invite shouldn't expose the
-      // group's roster, expenses, and invite token to strangers.
-      if (!members.some(mm => mm.phone === user.phone)) {
-        document.title = 'Tab — Group';
-        setText('group-name', 'Private group');
-        setText('group-meta', '');
-        setHTML('expenses-list', `
-          <div class="empty">
-            <h3>You're not a member of this group</h3>
-            <p>Ask the group owner to add you, or use the invite link they shared.</p>
-          </div>`);
-        $('add-expense-btn').style.display = 'none';
-        $('invite-btn').style.display = 'none';
-        $('tab-bar').style.display = 'none';
-        return;
-      }
-
-      document.title = `Tab — ${g.name}`;
-      setText('group-name', g.name);
-      setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
-
-      // Load payment profiles so settle-up Venmo links can carry recipients
-      try {
-        const { data: profiles } = await Groups.getMemberProfiles(groupId);
-        memberProfiles = profiles || {};
-      } catch { /* non-critical */ }
-
-      if (g.created_by === user.phone) {
-        show($('settings-btn'));
-        $('toggle-close-btn').textContent = g.closed_at ? 'Reopen Group' : 'Finalize Group';
-        $('delete-group-btn').textContent = 'Delete Group';
-      }
-
-      renderMembers();
-      await loadExpenses();
-
-      if (g.closed_at) {
-        show($('closed-banner'));
-        $('add-expense-btn').disabled = true;
-        $('add-expense-btn').textContent = 'Group Finalized';
-        switchTab('balances');
-        await loadBalances();
-        showingSimplified = true;
-        $('simplify-btn').textContent = 'All Balances';
-        $('balances-list').style.display = 'none';
-        $('simplified-list').style.display = '';
-        renderSimplified(Balance.simplify(window._lastBalances || []));
-      }
-    } catch (err) {
-      console.error('loadGroup threw:', err);
-      setHTML('group-name', 'Error loading group');
-      setText('group-meta', err.message || String(err));
     }
+    await refresh();
   }
 
-  // ── Tab navigation ────────────────────────────────────────
-  $('tab-expenses').addEventListener('click', () => switchTab('expenses'));
-  $('tab-balances').addEventListener('click', () => switchTab('balances'));
-  $('tab-members').addEventListener('click',  () => switchTab('members'));
-  $('tab-activity').addEventListener('click', () => switchTab('activity'));
-
-  function switchTab(tab) {
-    $('expenses-tab').style.display  = tab === 'expenses' ? '' : 'none';
-    $('balances-tab').style.display  = tab === 'balances' ? '' : 'none';
-    $('members-tab').style.display   = tab === 'members'  ? '' : 'none';
-    $('activity-tab').style.display  = tab === 'activity' ? '' : 'none';
-    $('tab-expenses').classList.toggle('active', tab === 'expenses');
-    $('tab-balances').classList.toggle('active', tab === 'balances');
-    $('tab-members').classList.toggle('active', tab === 'members');
-    $('tab-activity').classList.toggle('active', tab === 'activity');
-    if (tab === 'balances' && !balancesLoaded) loadBalances();
-    if (tab === 'activity') loadGroupActivity();
-  }
-
-  async function loadGroupActivity() {
-    setHTML('group-activity-list', '<div class="bill-card-skeleton"><div class="skeleton" style="height:14px;width:60%;margin-bottom:8px;"></div><div class="skeleton" style="height:14px;width:45%;"></div></div>');
-    const { data } = await Api.call('activity_list', { group_id: groupId });
-    const rows = data || [];
-    setHTML('group-activity-list', rows.length === 0
-      ? '<div class="empty"><h3>No activity yet</h3><p>Expenses, settlements, and member changes will show up here.</p></div>'
-      : rows.map(a => `
-          <div style="display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--border);">
-            <span style="font-size:13.5px;color:var(--text-2);">${escHtml(describeActivity(a))}</span>
-            <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;white-space:nowrap;">${timeAgo(a.created_at)}</span>
-          </div>`).join(''));
-  }
-
-  // ── Members tab ───────────────────────────────────────────
-  function renderMembers() {
-    if (members.length === 0) {
-      setHTML('members-list', '<p style="font-size:14px;color:var(--text-muted);">No members yet.</p>');
-      return;
+  // Everything the page shows about money comes from one load, so the tabs never disagree.
+  let latest = 0;
+  async function refresh() {
+    const mine = ++latest;
+    const [e, b, s] = await Promise.all([Groups.getExpenses(groupId), Groups.getBillsForGroup(groupId), Groups.getSettlements(groupId)]);
+    const used = [...(e.data || []), ...(b.data || []), ...(s.data || [])].map(x => x.currency || 'USD');
+    const r = await Balance.fetchRates(used);
+    if (mine !== latest) return true;                    // a newer load is on its way
+    if (e.error || b.error || s.error) {
+      if (!sums) { retry(); return false; }
+      showToast('Could not refresh. Check your connection.', 'error');
+      return false;
     }
-    const canManage = group?.created_by === user.phone && !group?.closed_at;
-    setHTML('members-list', members.map((m, i) => `
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
-        <div style="
-          width:36px;height:36px;border-radius:50%;flex-shrink:0;
-          display:flex;align-items:center;justify-content:center;
-          font-size:13px;font-weight:600;
-          background:${getPersonColor(i)}22;color:${getPersonColor(i)};
-          border:1.5px solid ${getPersonColor(i)}44;">
-          ${escHtml(getInitials(m.display_name))}
-        </div>
-        <div style="flex:1;">
-          <div style="font-size:14px;font-weight:500;">${escHtml(m.display_name)}${m.phone === user.phone ? ' <span style="font-size:11px;color:var(--text-muted);">(you)</span>' : ''}</div>
-          <div style="font-size:12px;color:var(--text-muted);">Joined ${formatDateShort(m.joined_at)}</div>
-        </div>
-        ${canManage && m.phone !== user.phone ? `
-        <button class="btn btn-ghost btn-sm member-remove-btn" data-phone="${escHtml(m.phone)}" data-name="${escHtml(m.display_name)}" style="font-size:11px;padding:4px 10px;color:var(--red);">Remove</button>` : ''}
-      </div>
-    `).join(''));
+    data   = { expenses: e.data, bills: b.data.map(x => Balance.billInGroup(x, members)), settlements: s.data };
+    rates  = r;
+    rawNet = Balance.computeRaw(data.expenses, data.bills, members, data.settlements);
+    sums   = Balance.settle(rawNet, members, rates);
+    renderMine(); renderExpenses(); renderBalances(); renderPayments();
+    if (activeTab === 'activity') loadActivity();
+    return true;
+  }
 
-    $$('.member-remove-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const phone = btn.dataset.phone, name = btn.dataset.name;
-        if (!(await confirmDialog({ title: `Remove ${name}?`, message: 'They will no longer appear in this group.', confirmLabel: 'Remove', danger: true }))) return;
-        const { error } = await Groups.removeMember(groupId, phone);
-        if (error) {
-          showToast(error.message === 'has-activity'
-            ? `${name} has expenses or settlements in this group — their balances would break. Settle up first.`
-            : 'Could not remove member', 'error', 5000);
-          return;
-        }
-        members = members.filter(mm => mm.phone !== phone);
-        setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
-        renderMembers();
-        showToast(`${name} removed`, 'success');
-        logActivity({ groupId, verb: 'member_removed', detail: { name } });
-      });
+  // ── Group header, tabs, members ───────────────────────────
+  function renderGroup() {
+    const closed = !!group.closed_at;
+    document.title = `${group.name} | Tab`;
+    setText('group-name', group.name);
+    setText('group-meta', plural(members.length, 'member'));
+    $('closed-banner').classList.toggle('hidden', !closed);
+    for (const id of ['invite-btn', 'member-actions', 'add-expense-btn']) $(id).classList.toggle('hidden', closed);
+    $('add-expense-btn').disabled = false;
+    $('toggle-close-btn').innerHTML = closed ? `${icon('rotate-ccw')}Reopen group` : `${icon('lock')}Finalize group`;
+
+    setHTML('members-list', members.map(m => `
+      <div class="row">${avatar(m.phone)}
+        <div class="grow"><span class="name">${escHtml(m.display_name)}</span>${you(m.phone)}<small>Joined ${formatDateShort(m.joined_at)}</small></div>
+        ${isOwner() && !closed && m.phone !== user.phone ? `<button class="text-btn danger" data-act="remove-member" data-id="${escHtml(m.phone)}" aria-label="Remove ${escHtml(m.display_name)}">Remove</button>` : ''}
+      </div>`).join(''));
+  }
+
+  const TABS = ['expenses', 'balances', 'members', 'activity'];
+  function switchTab(name) {
+    activeTab = name;
+    for (const t of TABS) {
+      const on = t === name;
+      $(`${t}-tab`).hidden = !on;
+      $(`tab-${t}`).setAttribute('aria-selected', on); $(`tab-${t}`).tabIndex = on ? 0 : -1;
+    }
+    if (name === 'activity') loadActivity();
+  }
+  TABS.forEach((t, i) => {
+    $(`tab-${t}`).addEventListener('click', () => switchTab(t));
+    $(`tab-${t}`).addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (step) { const next = TABS[(i + step + TABS.length) % TABS.length]; switchTab(next); $(`tab-${next}`).focus(); }
     });
+  });
+
+  async function loadActivity() {
+    const { data: rows, error } = await Api.call('activity_list', { group_id: groupId });
+    setHTML('activity-tab', error ? empty('circle-alert', 'Could not load the activity', 'Check your connection and try again.')
+      : !rows?.length ? empty('history', 'No activity yet', 'Expenses, payments and member changes will show up here.')
+      : rows.map(a => `<div class="row"><span class="grow">${escHtml(describeActivity(a))}</span><small>${escHtml(timeAgo(a.created_at))}</small></div>`).join(''));
   }
 
-  // ── Invite ────────────────────────────────────────────────
   async function shareInvite() {
-    if (!group) return;
-    const url  = `${window.location.origin}/group.html?id=${encodeURIComponent(groupId)}&token=${encodeURIComponent(group.invite_token)}`;
-    const text = `Join "${group.name}" on TAB: ${url}`;
-    if (navigator.share) {
-      try { await navigator.share({ title: `Join ${group.name}`, text, url }); }
-      catch (e) { if (e.name !== 'AbortError') copyToClipboard(url); }
-    } else {
-      copyToClipboard(url);
-    }
+    const url = `${location.origin}/group.html?id=${encodeURIComponent(groupId)}&token=${encodeURIComponent(group.invite_token)}`;
+    if (!navigator.share) return copyToClipboard(url);
+    try { await navigator.share({ title: `Join ${group.name}`, text: `Join "${group.name}" on Tab`, url }); }
+    catch (e) { if (e.name !== 'AbortError') copyToClipboard(url); }
   }
-
   $('invite-btn').addEventListener('click', shareInvite);
   $('invite-members-btn').addEventListener('click', shareInvite);
-  $('back-btn').addEventListener('click', () => navigateTo('/dashboard.html#groups'));
 
-  // ── Balances tab ──────────────────────────────────────────
-  async function loadBalances() {
-    setHTML('balances-list', '<p style="font-size:14px;color:var(--text-muted);">Computing balances…</p>');
-    try {
-      const [
-        { data: expenses,    error: e1 },
-        { data: bills,       error: e2 },
-        { data: settlements, error: e3 },
-      ] = await Promise.all([
-        Groups.getExpenses(groupId),
-        Groups.getBillsForGroup(groupId),
-        Groups.getSettlements(groupId),
-      ]);
-
-      if (e1 || e2 || e3) {
-        console.error('loadBalances errors — expenses:', e1, '| bills:', e2, '| settlements:', e3);
-        const msg = (e1 || e2 || e3)?.message || (e1 || e2 || e3)?.code || 'unknown';
-        setHTML('balances-list', `<p style="font-size:14px;color:var(--text-muted);">Could not load balances: ${escHtml(msg)}</p>`);
-        return;
-      }
-
-      const allExpenses    = expenses    || [];
-      const allBills       = bills       || [];
-      const allSettlements = settlements || [];
-
-      const currencies = [
-        ...allExpenses.map(e => e.currency),
-        ...allBills.map(b => b.currency),
-        ...allSettlements.map(s => s.currency),
-      ];
-
-      const memberPhones = new Set(members.map(m => m.phone));
-      const adjustedBills = allBills.map(bill => {
-        const filteredShares = (bill.memberShares || []).filter(s => memberPhones.has(s.phone));
-        const groupTotal     = filteredShares.reduce((s, x) => s + x.amount, 0);
-        // Scale payer credits by the same member-only ratio so the bill stays
-        // zero-sum inside the group (non-member payers are dropped by toUSD
-        // anyway; non-member SHARES are excluded here).
-        const fullTotal = (bill.memberShares || []).reduce((s, x) => s + x.amount, 0);
-        const ratio     = fullTotal > 0 ? groupTotal / fullTotal : 0;
-        const scaledPayers = (bill.billPayers || []).map(p => ({ phone: p.phone, amount: (p.amount || 0) * ratio }));
-        return { ...bill, grand_total: groupTotal, memberShares: filteredShares, billPayers: scaledPayers };
-      });
-
-      const rates    = await Balance.fetchRates(currencies);
-      const rawNet   = Balance.computeRaw(allExpenses, adjustedBills, members, allSettlements);
-      const byMember = Balance.toUSD(rawNet, members, rates);
-
-      window._lastBalances = byMember;
-      window._lastRawNet   = rawNet;
-
-      renderBalances(byMember);
-      balancesLoaded = true;
-    } catch (err) {
-      console.error('loadBalances failed:', err);
-      setHTML('balances-list', '<p style="font-size:14px;color:var(--text-muted);">Could not load balances.</p>');
-    }
+  // ── Expenses ──────────────────────────────────────────────
+  function renderExpenses() {
+    const rows = [
+      ...data.expenses.map(e => ({ at: e.expense_date || e.created_at, html: expenseCard(e) })),
+      ...data.bills.map(b => ({ at: b.created_at, html: billCard(b) })),
+    ].sort((a, b) => new Date(b.at) - new Date(a.at));
+    setHTML('expenses-list', rows.length ? rows.map(r => r.html).join('') : empty('wallet', 'No expenses yet', 'Add one to start tracking who owes what.'));
   }
 
-  function renderBalances(byMember) {
-    if (!byMember.some(m => m.partial) && byMember.every(m => Math.abs(m.usdNet) < 0.01)) {
-      setHTML('balances-list', `
-        <div class="empty">
-          <div class="empty-icon">✓</div>
-          <h3>All settled up</h3>
-          <p>No one owes anyone in this group.</p>
-        </div>
-      `);
-      return;
-    }
-
-    setHTML('balances-list', byMember.map((m, i) => {
-      const isYou   = m.phone === user.phone;
-      const net     = m.usdNet;
-      const absNet  = Math.abs(net);
-      const color   = net > 0.01 ? 'var(--green)' : net < -0.01 ? 'var(--red)' : 'var(--text-muted)';
-      const label   = net > 0.01
-        ? (isYou ? 'You are owed' : 'Is owed')
-        : net < -0.01
-        ? (isYou ? 'You owe' : 'Owes')
-        : 'Settled up';
-
-      const breakdown = m.breakdown.length > 1
-        ? `<details style="margin-top:6px;">
-            <summary style="font-size:12px;color:var(--text-muted);cursor:pointer;">Per currency</summary>
-            <div style="padding:6px 0 0 0;">
-              ${m.breakdown.map(b => `
-                <div style="font-size:12px;color:var(--text-muted);display:flex;justify-content:space-between;padding:2px 0;">
-                  <span>${b.currency}</span>
-                  <span>${b.amount >= 0 ? '+' : ''}${fmtCurrency(b.amount, b.currency)}
-                    ${b.rateAvailable ? `<span style="color:var(--text-muted);"> ≈ ${fmtCurrency(b.usdAmount, 'USD')}</span>` : '<span style="color:var(--red);"> (rate unavailable)</span>'}
-                  </span>
-                </div>
-              `).join('')}
-            </div>
-          </details>`
-        : '';
-
-      return `
-        <div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);">
-          <div style="width:36px;height:36px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:${getPersonColor(i)}22;color:${getPersonColor(i)};border:1.5px solid ${getPersonColor(i)}44;">
-            ${escHtml(getInitials(m.display_name))}
-          </div>
-          <div style="flex:1;">
-            <div style="font-size:14px;font-weight:500;">${escHtml(m.display_name)}${isYou ? ' <span style="font-size:11px;color:var(--text-muted);">(you)</span>' : ''}</div>
-            <div style="font-size:12px;color:${color};margin-top:2px;">${label}</div>
-            ${breakdown}
-          </div>
-          <div style="font-size:16px;font-weight:600;color:${color};">${absNet < 0.01 ? '—' : fmtCurrency(absNet, 'USD')}${m.partial ? '<span style="font-size:10px;color:var(--text-muted);margin-left:2px;">~</span>' : ''}</div>
-        </div>
-      `;
-    }).join(''));
+  function billCard(b) {
+    const cur = b.currency || 'USD', payers = b.billPayers.length ? b.billPayers : [{ phone: b.paid_by_phone }];
+    const mine = b.shares.find(s => s.phone === user.phone);
+    const canUnlink = !group.closed_at && (b.created_by_phone === user.phone || isOwner());
+    const payer = payers.length > 1 ? `${nameOf(payers[0].phone)} and ${payers.length - 1} more` : b.outside && !b.billPayers.length ? 'Someone outside the group' : nameOf(payers[0].phone);
+    const notes = [
+      b.unclaimed && `${money(b.unclaimed, cur)} is not claimed yet, so it is not in the balances.`,
+      b.outside && `${money(b.outside, cur)} was paid by someone outside the group, so it is not in the balances.`,
+    ].filter(Boolean);
+    return `<article class="soft-card">
+      <div class="card-top"><h3><a class="card-link" href="/bill/${encodeURIComponent(b.id)}">${escHtml(b.name)}</a></h3><span class="num">${money(b.grand_total, cur)}</span></div>
+      <div class="meta"><b>Bill</b><span>${escHtml(payer)} paid</span>${b.shares.length ? `<span>${people(b.shares.length)}</span>` : ''}<span>${formatDateShort(b.created_at)}</span></div>
+      ${notes.map(n => `<p class="open-note">${icon('circle-alert', 16)}<span>${n}</span></p>`).join('')}
+      ${mine || canUnlink ? `<div class="card-foot"><span>${mine ? `Your share: ${money(mine.amount, cur)}` : ''}</span><span>${canUnlink ? `<button class="text-btn" data-act="unlink-bill" data-id="${escHtml(b.id)}" aria-label="Take ${escHtml(b.name)} out of the group">Unlink</button>` : ''}</span></div>` : ''}
+    </article>`;
   }
 
-  // ── Expenses tab ──────────────────────────────────────────
-  async function loadExpenses() {
-    try {
-      const [expResult, billResult] = await Promise.all([
-        Groups.getExpenses(groupId),
-        Groups.getBillsForGroup(groupId),
-      ]);
-      if (expResult.error) {
-        console.error('loadExpenses failed:', expResult.error);
-        const msg = expResult.error?.message || expResult.error?.code || 'unknown';
-        setHTML('expenses-list', `<p style="font-size:14px;color:var(--text-muted);">Could not load expenses: ${escHtml(msg)}</p>`);
-        return;
-      }
-      renderExpenses(expResult.data || [], billResult.data || []);
-    } catch (err) {
-      console.error('loadExpenses threw:', err);
-      setHTML('expenses-list', '<p style="font-size:14px;color:var(--text-muted);">Could not load expenses.</p>');
-    }
+  function expenseCard(e) {
+    const mine = e.splits.find(s => s.phone === user.phone);
+    const canEdit = !group.closed_at && (e.paid_by === user.phone || isOwner());
+    return `<article class="soft-card">
+      <div class="card-top">
+        ${e.receipt_url ? `<a class="thumb" href="${escHtml(e.receipt_url)}" target="_blank" rel="noopener"><img src="${escHtml(e.receipt_url)}" alt="Receipt for ${escHtml(e.description)}"></a>` : ''}
+        <h3 style="flex:1">${escHtml(e.description)}</h3><span class="num">${money(e.amount, e.currency)}</span></div>
+      <div class="meta">${e.category ? `<b>${escHtml(CATEGORIES[e.category] || e.category)}</b>` : ''}<span>${escHtml(nameOf(e.paid_by))} paid</span><span>${escHtml(SPLITS[e.split_method] || e.split_method)}</span><span>${formatDateShort(e.expense_date || e.created_at)}</span></div>
+      ${e.note ? `<p class="hint" style="margin-top:8px">${escHtml(e.note)}</p>` : ''}
+      ${mine || canEdit ? `<div class="card-foot"><span>${mine ? `Your share: ${money(mine.amount, e.currency)}` : ''}</span><span>${canEdit ? `
+        <button class="text-btn" data-act="edit-expense" data-id="${escHtml(e.id)}" aria-label="Edit ${escHtml(e.description)}">Edit</button>
+        <button class="text-btn danger" data-act="delete-expense" data-id="${escHtml(e.id)}" aria-label="Delete ${escHtml(e.description)}">Delete</button>` : ''}</span></div>` : ''}
+    </article>`;
   }
 
-  let expensesCache = [];
-
-  function renderExpenses(expenses, bills = []) {
-    expensesCache = expenses;
-    // Merge expenses and bills, sorted newest first
-    const expItems  = expenses.map(e => ({ ...e, _type: 'expense', _date: e.expense_date || e.created_at }));
-    const billItems = bills.map(b => ({ ...b, _type: 'bill', _date: b.created_at }));
-    const combined  = [...expItems, ...billItems].sort((a, b) => new Date(b._date) - new Date(a._date));
-
-    if (combined.length === 0) {
-      setHTML('expenses-list', `
-        <div class="empty">
-          <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg></div>
-          <h3>No expenses yet</h3>
-          <p>Add an expense to start tracking who owes what.</p>
-        </div>
-      `);
-      return;
-    }
-    setHTML('expenses-list', combined.map(item =>
-      item._type === 'bill' ? renderBillCard(item) : renderExpenseCard(item)
-    ).join(''));
-
-    // Wire edit/delete buttons on expense cards
-    $$('.expense-edit-btn').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const exp = expensesCache.find(x => x.id === btn.dataset.expenseId);
-        if (exp) openEditExpense(exp);
-      });
-    });
-    $$('.expense-delete-btn').forEach(btn => {
-      btn.addEventListener('click', async e => {
-        e.stopPropagation();
-        const exp = expensesCache.find(x => x.id === btn.dataset.expenseId);
-        if (!exp) return;
-        if (!(await confirmDialog({ title: `Delete "${exp.description}"?`, message: `${fmtCurrency(exp.amount, exp.currency)} will be removed from everyone's balances.`, confirmLabel: 'Delete', danger: true }))) return;
-        const { error } = await Groups.deleteExpense(exp.id);
-        if (error) return showToast('Could not delete expense', 'error');
-        balancesLoaded = false;
-        await loadExpenses();
-        showToast('Expense deleted', 'success');
-        logActivity({ groupId, verb: 'expense_deleted', detail: { description: exp.description, amount: fmtCurrency(exp.amount, exp.currency) } });
-      });
-    });
-
-    // Wire unlink buttons
-    $$('.unlink-bill-btn').forEach(btn => {
-      btn.addEventListener('click', async e => {
-        e.stopPropagation();
-        if (!(await confirmDialog({ title: 'Remove bill from group?', message: 'It will move back to your Bills tab and stop counting toward group balances.', confirmLabel: 'Remove' }))) return;
-        const bId = btn.dataset.billId;
-        const { error } = await Groups.assignBillToGroup(bId, null);
-        if (error) return showToast('Could not unlink bill', 'error');
-        balancesLoaded = false;
-        await loadExpenses();
-        showToast('Bill moved back to Bills tab', 'success');
-        logActivity({ groupId, verb: 'bill_unlinked', detail: {} });
-      });
-    });
+  // ── Balances ──────────────────────────────────────────────
+  const tone = n => n > 0 ? 'pos' : n < 0 ? 'neg' : '';
+  function renderMine() {
+    const me = sums.rows.find(r => r.phone === user.phone);
+    const parts = [...(me.net || !me.separate.length ? [{ amount: me.net, currency: sums.base }] : []), ...me.separate];
+    setHTML('my-balance', parts.map(p => `<div class="mine ${tone(p.amount)}${parts.length > 1 ? ' two' : ''}">${p.amount
+      ? `<span class="num">${money(Math.abs(p.amount), p.currency)}</span><span>${p.amount > 0 ? 'you are owed' : 'you owe'}</span>`
+      : `<span>${icon('circle-check', 18)} You are settled up</span>`}</div>`).join(''));
   }
 
-  function renderBillCard(bill) {
-    const payerPhones = Array.isArray(bill.billPayers) && bill.billPayers.length > 0
-      ? bill.billPayers.map(p => p.phone)
-      : [bill.paid_by_phone || bill.created_by_phone];
-    const payerNames = payerPhones.map(ph => members.find(m => m.phone === ph)?.display_name || 'Unknown');
-    const payerName  = payerNames.length > 1
-      ? `${payerNames[0]} +${payerNames.length - 1}`
-      : payerNames[0];
-    const myShare   = (bill.memberShares || []).find(s => s.phone === user.phone);
-    const myAmt     = myShare ? fmtCurrency(myShare.amount, bill.currency || 'USD') : null;
-    const iAmPayer  = payerPhones.includes(user.phone);
-    const canUnlink = bill.created_by_phone === user.phone && !group?.closed_at;
-    const participants = (bill.memberShares || []).length;
-
-    return `
-      <div class="bill-card fade-up" style="cursor:pointer;" onclick="navigateTo('/bill/${escHtml(bill.id)}')">
-        <div class="bill-card-top">
-          <div class="bill-card-name" style="display:flex;align-items:center;gap:8px;">
-            ${escHtml(bill.name)}
-            <span class="badge badge-setup" style="font-size:10px;flex-shrink:0;">Bill</span>
-          </div>
-          <span style="font-size:14px;font-weight:600;color:var(--accent);">${fmtCurrency(bill.grand_total || 0, bill.currency || 'USD')}</span>
-        </div>
-        <div class="bill-card-meta">
-          <span>${escHtml(payerName)} paid</span>
-          <span>${participants} participant${participants !== 1 ? 's' : ''}</span>
-          <span>${formatDateShort(bill.created_at)}</span>
-        </div>
-        ${myAmt ? `
-        <div class="bill-card-footer">
-          <span class="bill-card-yours">
-            ${iAmPayer ? "You paid · you're owed back" : `Your share: ${myAmt}`}
-          </span>
-          ${canUnlink ? `<button class="btn btn-ghost btn-sm unlink-bill-btn" data-bill-id="${escHtml(bill.id)}" style="font-size:11px;padding:2px 8px;">Unlink</button>` : ''}
-        </div>` : canUnlink ? `
-        <div class="bill-card-footer" style="justify-content:flex-end;">
-          <button class="btn btn-ghost btn-sm unlink-bill-btn" data-bill-id="${escHtml(bill.id)}" style="font-size:11px;padding:2px 8px;">Unlink</button>
-        </div>` : ''}
-      </div>
-    `;
+  function renderBalances() {
+    const settled = !sums.transfers.length, plan = showPlan && !settled;
+    setText('balances-title', plan ? 'Settle up' : 'Balances');
+    setText('plan-btn', plan ? 'All balances' : 'Settle up');
+    $('plan-btn').classList.toggle('hidden', settled);
+    const list = c => new Intl.ListFormat('en').format(c);
+    setHTML('balances-notes', settled ? '' : [
+      sums.converted.length && `Amounts in ${list(sums.converted)} are changed to US dollars at today's exchange rate.`,
+      sums.missing.length && `There is no exchange rate for ${list(sums.missing)} right now, so ${sums.missing.length > 1 ? 'those amounts are' : 'that amount is'} kept separate and not added in.`,
+    ].filter(Boolean).map(t => `<p class="note">${icon('info', 16)}<span>${escHtml(t)}</span></p>`).join(''));
+    setHTML('balances-list', settled ? empty('circle-check', 'All settled up', 'Nobody owes anything in this group.')
+      : plan ? `<div class="stack">${sums.transfers.map(transferCard).join('')}</div>`
+      : sums.rows.map(balanceRow).join(''));
   }
 
-  function renderExpenseCard(exp) {
-    const payer     = members.find(m => m.phone === exp.paid_by);
-    const payerName = payer ? payer.display_name : exp.paid_by;
-    const mySplit   = (exp.splits || []).find(s => s.phone === user.phone);
-    const myAmt     = mySplit ? fmtCurrency(mySplit.amount, exp.currency) : null;
-    const iAmPayer  = exp.paid_by === user.phone;
-    const canManage = (iAmPayer || group?.created_by === user.phone) && !group?.closed_at;
-
-    const splitLabel = exp.split_method === 'equal'      ? 'Equal split'
-                     : exp.split_method === 'percentage'  ? 'By percentage'
-                     : exp.split_method === 'exact'       ? 'Exact amounts'
-                     : exp.split_method === 'shares'      ? 'By shares'
-                     : exp.split_method === 'adjustment'  ? 'By adjustment'
-                     : exp.split_method;
-
-    const manageBtns = canManage ? `
-      <span style="display:flex;gap:4px;flex-shrink:0;">
-        <button class="btn btn-ghost btn-sm expense-edit-btn" data-expense-id="${escHtml(exp.id)}" style="font-size:11px;padding:2px 8px;">Edit</button>
-        <button class="btn btn-ghost btn-sm expense-delete-btn" data-expense-id="${escHtml(exp.id)}" style="font-size:11px;padding:2px 8px;color:var(--red,#c0392b);">Delete</button>
-      </span>` : '';
-
-    return `
-      <div class="bill-card fade-up" style="cursor:default;">
-        <div class="bill-card-top">
-          <div class="bill-card-name" style="display:flex;align-items:center;gap:8px;">
-            ${exp.receipt_url ? `<a href="${escHtml(exp.receipt_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="View receipt photo"><img src="${escHtml(exp.receipt_url)}" alt="Receipt" style="width:28px;height:28px;object-fit:cover;border-radius:6px;border:1px solid var(--border);display:inline-block;" /></a>` : ''}
-            ${escHtml(exp.description)}
-          </div>
-          <span style="font-size:14px;font-weight:600;color:var(--accent);">${fmtCurrency(exp.amount, exp.currency)}</span>
-        </div>
-        <div class="bill-card-meta">
-          <span>${escHtml(payerName)} paid</span>
-          <span>${splitLabel}</span>
-          <span>${formatDateShort(exp.expense_date || exp.created_at)}</span>
-          ${exp.category ? `<span style="color:var(--accent);font-weight:500;">${escHtml(CATEGORY_LABELS[exp.category] || exp.category)}</span>` : ''}
-        </div>
-        ${(myAmt || manageBtns) ? `
-        <div class="bill-card-footer" style="align-items:center;">
-          <span class="bill-card-yours" style="flex:1;">
-            ${myAmt ? (iAmPayer ? "You paid · you're owed back" : `Your share: ${myAmt}`) : ''}
-          </span>
-          ${manageBtns}
-        </div>` : ''}
-      </div>
-    `;
+  function balanceRow(r) {
+    const isYou = r.phone === user.phone;
+    const words = n => n > 0 ? (isYou ? 'You are owed' : 'Is owed') : n < 0 ? (isYou ? 'You owe' : 'Owes') : 'Settled up';
+    const lines = [...(r.net || !r.separate.length ? [{ amount: r.net, currency: sums.base }] : []), ...r.separate];
+    const mixed = r.parts.length > 1 ? r.parts.filter(p => p.value !== null) : [];
+    return `<div class="row">${avatar(r.phone)}
+      <div class="grow"><span class="name">${escHtml(r.display_name)}</span>${you(r.phone)}<small class="tone ${tone(lines[0].amount)}">${words(lines[0].amount)}</small>
+        ${mixed.length > 1 ? `<small>From ${mixed.map(p => `${p.amount < 0 ? '-' : '+'}${money(Math.abs(p.amount), p.currency)}`).join(', ')}</small>` : ''}</div>
+      <div>${lines.filter(l => l.amount).map(l => `<div class="num ${tone(l.amount)}">${lines.length > 1 ? (l.amount > 0 ? '+' : '-') : ''}${money(Math.abs(l.amount), l.currency)}</div>`).join('')}</div>
+    </div>`;
   }
 
-  // ── Add Expense Sheet ─────────────────────────────────────
-  function getIncludedMembers() {
-    const checked = [...$$('#participant-list .participant-cb')]
-      .filter(cb => cb.checked)
-      .map(cb => cb.dataset.phone);
-    // Return full member objects in original members order (for color/index consistency)
-    return members.filter(m => checked.includes(m.phone));
+  function transferCard(t, i) {
+    const paying = t.from === user.phone, receiving = t.to === user.phone;
+    const ask = `Hey ${t.fromName.split(' ')[0]}! You owe me ${fmtCurrency(t.amount, t.currency)} for "${group.name}". Settle up here: ${location.origin}/group.html?id=${groupId}`;
+    return `<article class="soft-card">
+      <div class="card-top"><h3>${paying ? 'You pay' : `${escHtml(t.fromName)} pays`} ${receiving ? 'you' : escHtml(t.toName)}</h3><span class="num">${money(t.amount, t.currency)}</span></div>
+      ${paying || receiving || isOwner() ? `<div class="pair" style="margin-top:14px">
+        ${receiving ? `<a class="pill soft" href="${escHtml(smsReminderLink(ask))}">${icon('message-circle')}Remind</a>` : ''}
+        <button class="pill${paying || receiving ? '' : ' soft'}" data-act="settle" data-id="${i}">${paying ? 'Pay or record' : receiving ? 'They paid me' : 'Record payment'}</button></div>` : ''}
+    </article>`;
+  }
+  $('plan-btn').addEventListener('click', () => { showPlan = !showPlan; renderBalances(); });
+
+  function renderPayments() {
+    setHTML('payments', !data.settlements.length ? '' : `<div class="gold-line"></div><div class="section"><h2>Payments</h2></div>
+      <div>${data.settlements.map(s => `<div class="row">
+        <div class="grow"><span class="name">${escHtml(nameOf(s.paid_by))} paid ${escHtml(nameOf(s.paid_to))}</span>
+          <small>${formatDateShort(s.settled_at)}, ${{ venmo: 'Venmo', cash: 'cash' }[s.method] || 'other'}${s.note ? `. ${escHtml(s.note)}` : ''}</small></div>
+        <div class="num" style="--c:var(--text)">${money(s.amount, s.currency)}</div>
+        ${[s.paid_by, s.paid_to, group.created_by].includes(user.phone) ? `<button class="bar-btn" data-act="delete-payment" data-id="${escHtml(s.id)}" aria-label="Delete this payment of ${money(s.amount, s.currency)}">${icon('trash-2')}</button>` : ''}
+      </div>`).join('')}</div>`);
   }
 
-  function renderParticipants() {
-    const list   = $('participant-list');
-    const paidBy = $('exp-paid-by').value;
-    list.innerHTML = members.map(m => {
-      const isPayer = m.phone === paidBy;
-      return `
-        <label class="participant-row">
-          <input type="checkbox" class="participant-cb" data-phone="${escHtml(m.phone)}"
-            ${isPayer ? 'checked disabled' : 'checked'}>
-          <span class="participant-name">${escHtml(m.display_name)}</span>
-          <span class="participant-phone">${escHtml(Auth.formatPhone(m.phone))}</span>
-        </label>`;
-    }).join('');
-  }
-
-  $('participant-list').addEventListener('change', e => {
-    if (!e.target.classList.contains('participant-cb')) return;
-    const checked = $$('#participant-list .participant-cb:checked');
-    if (checked.length === 0) {
-      e.target.checked = true; // prevent unchecking the last person
-      return;
-    }
-    renderSplitInputs();
-  });
-
-  function populateCurrencySelect() {
-    $('exp-currency').innerHTML = CURRENCIES.map(c =>
-      `<option value="${c.code}"${c.code === 'USD' ? ' selected' : ''}>${c.code}</option>`
-    ).join('');
-  }
-
-  function populatePaidBySelect() {
-    $('exp-paid-by').innerHTML = members.map(m =>
-      `<option value="${m.phone}"${m.phone === user.phone ? ' selected' : ''}>${escHtml(m.display_name)}</option>`
-    ).join('');
-  }
-
-  function renderSplitInputs() {
-    const method   = activeSplitMethod;
-    const amount   = parseFloat($('exp-amount').value) || 0;
-    const currency = $('exp-currency').value || 'USD';
-    const included = getIncludedMembers();
-    const n        = included.length;
-
-    if (n === 0) { setHTML('split-inputs', ''); return; }
-
-    if (method === 'equal') {
-      const each = n > 0 ? (amount / n) : 0;
-      setHTML('split-inputs', `
-        <p style="font-size:13px;color:var(--text-muted);padding:4px 0;">
-          ${fmtCurrency(each.toFixed(2), currency)} per person · ${n} member${n !== 1 ? 's' : ''}
-        </p>
-      `);
-      return;
-    }
-
-    if (method === 'percentage') {
-      const even      = n > 0 ? Math.floor(100 / n) : 0;
-      const remainder = 100 - (even * n);
-      setHTML('split-inputs', included.map((m, localIdx) => {
-        const colorIdx = members.indexOf(m);
-        return `
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-            <div style="width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:${getPersonColor(colorIdx)}22;color:${getPersonColor(colorIdx)};border:1.5px solid ${getPersonColor(colorIdx)}44;">
-              ${escHtml(getInitials(m.display_name))}
-            </div>
-            <span style="flex:1;font-size:14px;">${escHtml(m.display_name)}</span>
-            <input class="input split-pct-input" data-phone="${escHtml(m.phone)}" type="number" min="0" max="100" step="1"
-              value="${even + (localIdx === 0 ? remainder : 0)}"
-              style="width:68px;padding:6px 8px;text-align:right;font-size:14px;" />
-            <span style="font-size:13px;color:var(--text-muted);">%</span>
-          </div>`;
-      }).join('') + `<p id="pct-sum-note" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></p>`);
-      $$('.split-pct-input').forEach(el => el.addEventListener('input', updatePctNote));
-      updatePctNote();
-      return;
-    }
-
-    if (method === 'exact') {
-      const each = n > 0 ? (amount / n).toFixed(2) : '0.00';
-      setHTML('split-inputs', included.map(m => {
-        const colorIdx = members.indexOf(m);
-        return `
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-            <div style="width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:${getPersonColor(colorIdx)}22;color:${getPersonColor(colorIdx)};border:1.5px solid ${getPersonColor(colorIdx)}44;">
-              ${escHtml(getInitials(m.display_name))}
-            </div>
-            <span style="flex:1;font-size:14px;">${escHtml(m.display_name)}</span>
-            <input class="input split-exact-input" data-phone="${escHtml(m.phone)}" type="number" inputmode="decimal" min="0" step="0.01"
-              value="${each}"
-              style="width:90px;padding:6px 8px;text-align:right;font-size:14px;" />
-          </div>`;
-      }).join('') + `<p id="exact-sum-note" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></p>`);
-      $$('.split-exact-input').forEach(el => el.addEventListener('input', updateExactNote));
-      updateExactNote();
-      return;
-    }
-
-    if (method === 'shares') {
-      setHTML('split-inputs', included.map(m => {
-        const colorIdx = members.indexOf(m);
-        return `
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-            <div style="width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:${getPersonColor(colorIdx)}22;color:${getPersonColor(colorIdx)};border:1.5px solid ${getPersonColor(colorIdx)}44;">
-              ${escHtml(getInitials(m.display_name))}
-            </div>
-            <span style="flex:1;font-size:14px;">${escHtml(m.display_name)}</span>
-            <input class="input split-shares-input" data-phone="${escHtml(m.phone)}"
-              type="number" inputmode="decimal" min="0.5" step="0.5" value="1"
-              style="width:68px;padding:6px 8px;text-align:right;font-size:14px;" />
-            <span style="font-size:13px;color:var(--text-muted);">shares</span>
-            <span class="split-computed" id="shares-amt-${escHtml(m.phone)}"
-              style="width:72px;text-align:right;font-size:13px;color:var(--text-muted);"></span>
-          </div>`;
-      }).join('') + `<p id="shares-sum-note" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></p>`);
-      $$('.split-shares-input').forEach(el => el.addEventListener('input', updateSharesAmounts));
-      updateSharesAmounts();
-      return;
-    }
-
-    if (method === 'claim') {
-      renderClaimInputs();
-      return;
-    }
-
-    if (method === 'adjustment') {
-      setHTML('split-inputs', included.map(m => {
-        const colorIdx = members.indexOf(m);
-        return `
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-            <div style="width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:${getPersonColor(colorIdx)}22;color:${getPersonColor(colorIdx)};border:1.5px solid ${getPersonColor(colorIdx)}44;">
-              ${escHtml(getInitials(m.display_name))}
-            </div>
-            <span style="flex:1;font-size:14px;">${escHtml(m.display_name)}</span>
-            <span style="font-size:13px;color:var(--text-muted);margin-right:2px;">±</span>
-            <input class="input split-adj-input" data-phone="${escHtml(m.phone)}"
-              type="number" inputmode="decimal" step="0.01" placeholder="0.00"
-              style="width:80px;padding:6px 8px;text-align:right;font-size:14px;" />
-            <span class="split-computed" id="adj-amt-${escHtml(m.phone)}"
-              style="width:72px;text-align:right;font-size:13px;color:var(--text-muted);"></span>
-          </div>`;
-      }).join('') + `<p id="adj-note" style="font-size:12px;margin-top:2px;"></p>`);
-      $$('.split-adj-input').forEach(el => el.addEventListener('input', updateAdjAmounts));
-      updateAdjAmounts();
-      return;
-    }
-  }
-
-  function updatePctNote() {
-    const total = $$('.split-pct-input').reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-    const note  = $('pct-sum-note');
-    if (!note) return;
-    const diff  = Math.abs(total - 100);
-    note.textContent = diff < 0.01 ? '✓ Adds up to 100%' : `Total: ${total.toFixed(0)}% (must equal 100%)`;
-    note.style.color = diff < 0.01 ? 'var(--green)' : 'var(--red)';
-  }
-
-  function updateExactNote() {
-    const amount   = parseFloat($('exp-amount').value) || 0;
-    const currency = $('exp-currency').value || 'USD';
-    const total    = [...$$('.split-exact-input')].reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-    const note     = $('exact-sum-note');
-    if (!note) return;
-    const diff = total - amount;
-    if (Math.abs(diff) < 0.01) {
-      note.textContent = `✓ Adds up to ${fmtCurrency(amount, currency)}`;
-      note.style.color = 'var(--green)';
-    } else {
-      const direction = diff > 0 ? 'over' : 'under';
-      const absDiff   = fmtCurrency(Math.abs(diff).toFixed(2), currency);
-      note.textContent = `Total: ${fmtCurrency(total, currency)} (must equal ${fmtCurrency(amount, currency)} — ${absDiff} ${direction})`;
-      note.style.color = 'var(--red, #e74c3c)';
-    }
-  }
-
-  function updateSharesAmounts() {
-    const amount      = parseFloat($('exp-amount').value) || 0;
-    const currency    = $('exp-currency').value || 'USD';
-    const inputs      = [...$$('.split-shares-input')];
-    const totalShares = inputs.reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-    inputs.forEach(el => {
-      const share = totalShares > 0 ? ((parseFloat(el.value) || 0) / totalShares) * amount : 0;
-      const amtEl = $(`shares-amt-${el.dataset.phone}`);
-      if (amtEl) amtEl.textContent = fmtCurrency(share.toFixed(2), currency);
-    });
-    const note = $('shares-sum-note');
-    if (note) {
-      note.textContent = totalShares > 0
-        ? `${totalShares} total share${totalShares !== 1 ? 's' : ''}`
-        : 'Enter shares above';
-      note.style.color = 'var(--text-muted)';
-    }
-  }
-
-  function updateAdjAmounts() {
-    const amount   = parseFloat($('exp-amount').value) || 0;
-    const currency = $('exp-currency').value || 'USD';
-    const inputs   = [...$$('.split-adj-input')];
-    const n        = inputs.length;
-    const totalAdj = inputs.reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-    const remainder = amount - totalAdj;
-    const baseEach  = n > 0 ? remainder / n : 0;
-    const note      = $('adj-note');
-
-    if (totalAdj > amount + 0.005) {
-      if (note) {
-        note.textContent = `Adjustments exceed total by ${fmtCurrency((totalAdj - amount).toFixed(2), currency)} — reduce adjustments`;
-        note.style.color = 'var(--red, #e74c3c)';
-      }
-      inputs.forEach(el => {
-        const amtEl = $(`adj-amt-${el.dataset.phone}`);
-        if (amtEl) amtEl.textContent = '—';
-      });
-      return;
-    }
-
-    inputs.forEach(el => {
-      const adj   = parseFloat(el.value) || 0;
-      const total = parseFloat((baseEach + adj).toFixed(2));
-      const amtEl = $(`adj-amt-${el.dataset.phone}`);
-      if (amtEl) amtEl.textContent = fmtCurrency(total, currency);
-    });
-
-    if (note) {
-      note.textContent = `Base: ${fmtCurrency(baseEach.toFixed(2), currency)} each`;
-      note.style.color = 'var(--text-muted)';
-    }
-  }
-
-  function renderClaimInputs() {
-    const currency = $('exp-currency').value || 'USD';
-
-    if (scannedItems.length === 0) {
-      setHTML('split-inputs', '<p style="font-size:13px;color:var(--text-muted);padding:4px 0;">Scan a receipt first to use item claiming — tap Scan above.</p>');
-      return;
-    }
-
-    const pickerHtml = `
-      <div style="margin-bottom:12px;">
-        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:6px;">Claiming for</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${members.map((m, colorIdx) => {
-            const isActive = m.phone === claimActivePhone;
-            const color    = getPersonColor(colorIdx);
-            return `
-              <button type="button" class="claim-member-btn"
-                data-phone="${escHtml(m.phone)}"
-                style="display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:20px;
-                       border:2px solid ${isActive ? color : 'var(--border)'};
-                       background:${isActive ? color + '22' : 'transparent'};
-                       cursor:pointer;font-size:13px;color:var(--text);">
-                <div style="width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-                            font-size:9px;font-weight:600;background:${color}22;color:${color};">
-                  ${escHtml(getInitials(m.display_name))}
-                </div>
-                ${escHtml(m.display_name.split(' ')[0])}
-              </button>`;
-          }).join('')}
-        </div>
-      </div>`;
-
-    const itemsHtml = scannedItems.map((item, itemIdx) => {
-      const qty = parseInt(item.quantity) || 1;
-      const chips = Array.from({ length: qty }, (_, unitIdx) => {
-        const key      = `${itemIdx}-${unitIdx}`;
-        const claimers = claimsByUnit[key] ? [...claimsByUnit[key]] : [];
-        const isEmpty  = claimers.length === 0;
-        const avatars  = claimers.map(phone => {
-          const mIdx  = members.findIndex(m => m.phone === phone);
-          const color = getPersonColor(mIdx >= 0 ? mIdx : 0);
-          const m     = members[mIdx];
-          return `<div style="width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:600;background:${color}33;color:${color};border:1px solid ${color};">${escHtml(getInitials(m ? m.display_name : '?'))}</div>`;
-        }).join('');
-        const splitLabel = claimers.length > 1 ? `<span style="font-size:9px;color:var(--text-muted);margin-left:1px;">÷${claimers.length}</span>` : '';
-        return `
-          <button type="button"
-            style="display:inline-flex;align-items:center;justify-content:center;gap:1px;min-width:30px;height:30px;padding:0 4px;border-radius:6px;cursor:pointer;
-                   border:${isEmpty ? '1.5px dashed var(--border)' : '1.5px solid var(--border-strong)'};
-                   background:${isEmpty ? 'transparent' : 'var(--surface-2)'};"
-            onclick="toggleExpenseClaim(${itemIdx},${unitIdx})">
-            ${isEmpty ? '<span style="color:var(--border-strong);font-size:14px;">+</span>' : `<div style="display:flex;gap:1px;">${avatars}</div>${splitLabel}`}
-          </button>`;
-      }).join('');
-
-      return `
-        <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(item.name)}</div>
-            <div style="font-size:11px;color:var(--text-muted);">${fmtCurrency(item.price, currency)} each</div>
-          </div>
-          <div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;">${chips}</div>
-        </div>`;
-    }).join('');
-
-    const splits   = computeClaimSplits();
-    const amount   = parseFloat($('exp-amount').value) || 0;
-    const claimedTotal = splits.reduce((s, x) => s + x.amount, 0);
-    const previewHtml = splits.length > 0
-      ? `<div style="margin-top:10px;padding:8px;background:var(--surface-2);border-radius:var(--radius-sm);">
-          ${splits.map(s => {
-            const m = members.find(x => x.phone === s.phone);
-            return `<div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0;">
-              <span>${escHtml(m ? m.display_name : s.phone)}</span>
-              <span style="font-weight:500;">${fmtCurrency(s.amount, currency)}</span>
-            </div>`;
-          }).join('')}
-          <div style="font-size:11px;margin-top:4px;color:${Math.abs(claimedTotal - amount) < 0.02 ? 'var(--green)' : 'var(--text-muted)'};">
-            ${Math.abs(claimedTotal - amount) < 0.02 ? `✓ ${fmtCurrency(amount, currency)} total` : `${fmtCurrency(claimedTotal, currency)} of ${fmtCurrency(amount, currency)} claimed`}
-          </div>
-        </div>`
-      : `<p style="font-size:12px;color:var(--text-muted);margin-top:8px;">Tap items above to assign them.</p>`;
-
-    setHTML('split-inputs', pickerHtml + `<div style="margin-bottom:4px;">${itemsHtml}</div>` + previewHtml);
-
-    $$('.claim-member-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        claimActivePhone = btn.dataset.phone;
-        renderSplitInputs();
-      });
-    });
-  }
-
-  function computeClaimSplits() {
-    const amount        = parseFloat($('exp-amount').value) || 0;
-    const itemsSubtotal = scannedItems.reduce((s, it) => s + (parseFloat(it.price) || 0) * (parseInt(it.quantity) || 1), 0);
-    const tax           = Math.max(0, amount - itemsSubtotal);
-
-    const memberTotals  = {};
-    members.forEach(m => { memberTotals[m.phone] = 0; });
-
-    scannedItems.forEach((item, itemIdx) => {
-      const qty = parseInt(item.quantity) || 1;
-      for (let unitIdx = 0; unitIdx < qty; unitIdx++) {
-        const key      = `${itemIdx}-${unitIdx}`;
-        const claimers = claimsByUnit[key] ? [...claimsByUnit[key]] : [];
-        if (!claimers.length) continue;
-        const price = parseFloat(item.price) || 0;
-        claimers.forEach(phone => {
-          if (memberTotals[phone] !== undefined) memberTotals[phone] += price / claimers.length;
-        });
-      }
-    });
-
-    const totalClaimed = Object.values(memberTotals).reduce((s, v) => s + v, 0);
-    if (totalClaimed < 0.001) return [];
-
-    const splits = members
-      .filter(m => memberTotals[m.phone] > 0.001)
-      .map(m => {
-        const itemShare = memberTotals[m.phone];
-        const taxShare  = totalClaimed > 0 ? tax * (itemShare / totalClaimed) : 0;
-        return { phone: m.phone, amount: parseFloat((itemShare + taxShare).toFixed(2)) };
-      });
-
-    // Reconcile rounding to payer
-    const sum     = splits.reduce((s, x) => s + x.amount, 0);
-    const target  = parseFloat((totalClaimed + tax).toFixed(2));
-    const diff    = parseFloat((target - sum).toFixed(2));
-    if (Math.abs(diff) > 0 && splits.length > 0) {
-      const paid_by   = $('exp-paid-by').value;
-      const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
-      if (payerSplit) payerSplit.amount = parseFloat((payerSplit.amount + diff).toFixed(2));
-    }
-
-    return splits;
-  }
-
-  window.toggleExpenseClaim = function(itemIdx, unitIdx) {
-    if (!claimActivePhone) { showToast('Select a person first', 'error'); return; }
-    const key = `${itemIdx}-${unitIdx}`;
-    if (!claimsByUnit[key]) claimsByUnit[key] = new Set();
-    const set = claimsByUnit[key];
-    if (set.has(claimActivePhone)) {
-      set.delete(claimActivePhone);
-      if (set.size === 0) delete claimsByUnit[key];
-    } else {
-      set.add(claimActivePhone);
-    }
-    renderSplitInputs();
+  // ── Actions on cards and rows ─────────────────────────────
+  const failed = (error, fallback) => showToast(error.code === 'network' ? 'No connection. Check your signal and try again.' : error.message || fallback, 'error', 6000);
+  const actions = {
+    'edit-expense': id => openExpense(data.expenses.find(e => e.id === id)),
+    settle: i => openSettle(sums.transfers[i]),
+    async 'delete-expense'(id) {
+      const e = data.expenses.find(x => x.id === id), amount = fmtCurrency(e.amount, e.currency);
+      if (!(await confirmDialog({ title: `Delete "${e.description}"?`, message: `${amount} will be taken out of everyone's balances.`, confirmLabel: 'Delete', danger: true }))) return;
+      const { error } = await Groups.deleteExpense(id);
+      if (error) return failed(error, 'Could not delete the expense');
+      showToast('Expense deleted', 'success');
+      logActivity({ groupId, verb: 'expense_deleted', detail: { description: e.description, amount } });
+      await refresh();
+    },
+    async 'unlink-bill'(id) {
+      const b = data.bills.find(x => x.id === id);
+      if (!(await confirmDialog({ title: 'Take this bill out of the group?', message: `"${b.name}" goes back to its owner's bills and stops counting in the group balances.`, confirmLabel: 'Take out' }))) return;
+      const { error } = await Groups.assignBillToGroup(id, null);
+      if (error) return failed(error, 'Could not take the bill out');
+      showToast('Bill taken out of the group', 'success');
+      logActivity({ groupId, verb: 'bill_unlinked', detail: { name: b.name } });
+      await refresh();
+    },
+    async 'delete-payment'(id) {
+      const s = data.settlements.find(x => x.id === id), amount = fmtCurrency(s.amount, s.currency), from = nameOf(s.paid_by), to = nameOf(s.paid_to);
+      if (!(await confirmDialog({ title: 'Delete this payment?', message: `${from} paying ${to} ${amount} will no longer count, and the debt comes back.`, confirmLabel: 'Delete', danger: true }))) return;
+      const { error } = await Groups.deleteSettlement(id);
+      if (error && error.code !== 'settlement_not_found') return failed(error, 'Could not delete the payment');
+      showToast('Payment deleted', 'success');
+      if (!error) logActivity({ groupId, verb: 'settlement_deleted', detail: { from, to, amount } });
+      await refresh();
+    },
+    async 'remove-member'(phone) {
+      const name = nameOf(phone);
+      if (!(await confirmDialog({ title: `Remove ${name}?`, message: 'They will no longer see this group.', confirmLabel: 'Remove', danger: true }))) return;
+      const { error } = await Groups.removeMember(groupId, phone);
+      if (error) return failed({ ...error, message: error.message?.replace(/^They cannot/, `${name} cannot`) }, 'Could not remove them');
+      showToast(`${name} was removed`, 'success');
+      logActivity({ groupId, verb: 'member_removed', detail: { name } });
+      await reload(true);
+    },
   };
+  document.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]'), close = e.target.closest('[data-close]');
+    if (act) actions[act.dataset.act](act.dataset.id);
+    if (close) closeIt(close.dataset.close);
+  });
+  for (const s of ['expense', 'settle', 'member', 'settings']) $(`${s}-backdrop`).addEventListener('click', () => closeIt(s));
 
-  $$('[data-method]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeSplitMethod = btn.dataset.method;
-      $$('[data-method]').forEach(b => b.classList.toggle('active', b === btn));
-      renderSplitInputs();
+  // ── Expense form ──────────────────────────────────────────
+  // draft.values: what was typed for the current split method, by phone. draft.claims: "item-unit" -> Set of phones.
+  let draft = null;
+
+  function openExpense(exp = null) {
+    const now = new Date(), today = new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    draft = { id: exp?.id || null, method: 'equal', values: {}, items: [], claims: {}, claimFor: user.phone, category: exp?.category || null, photo: exp?.receipt_url || null, savedMethod: null };
+    setText('expense-sheet-title', exp ? 'Edit expense' : 'Add expense');
+    setText('save-expense-btn', exp ? 'Save changes' : 'Add expense');
+    fillCurrencies('exp-currency', exp?.currency || 'USD');
+    setHTML('exp-paid-by', members.map(m => `<option value="${escHtml(m.phone)}">${escHtml(m.display_name)}</option>`).join(''));
+    if (exp && !members.some(m => m.phone === exp.paid_by)) $('exp-paid-by').insertAdjacentHTML('beforeend', `<option value="${escHtml(exp.paid_by)}">${escHtml(nameOf(exp.paid_by))}</option>`);
+    $('exp-paid-by').value    = exp?.paid_by || user.phone;
+    $('exp-description').value = exp?.description || '';
+    $('exp-amount').value      = exp?.amount ?? '';
+    $('exp-date').value        = (exp?.expense_date || exp?.created_at || today).slice(0, 10);
+    $('exp-note').value        = exp?.note || '';
+    $('exp-ai-input').value    = '';
+    $('scan-preview').hidden   = true;
+    setText('scan-status', '');
+    setPressed('exp-category', draft.category);
+    renderParticipants(exp ? new Set(exp.splits.map(s => s.phone)) : null);
+    if (exp && exp.split_method !== 'equal') {
+      // Any uneven split opens as exact amounts. Untouched, it keeps the method it was saved with.
+      draft.method = 'exact'; draft.savedMethod = exp.split_method;
+      draft.values = Object.fromEntries(exp.splits.map(s => [s.phone, s.amount]));
+    }
+    renderSplit();
+    openIt('expense', exp ? null : 'exp-description');
+  }
+  $('add-expense-btn').addEventListener('click', () => openExpense());
+
+  setHTML('exp-category', Object.entries(CATEGORIES).map(([k, l]) => `<button type="button" data-v="${k}">${escHtml(l)}</button>`).join(''));
+  $('exp-category').addEventListener('click', e => {
+    const v = e.target.closest('[data-v]')?.dataset.v;
+    if (v) { draft.category = draft.category === v ? null : v; setPressed('exp-category', draft.category); }
+  });
+
+  // The payer is always part of the split. on = phones to tick, or null for everyone.
+  function renderParticipants(on) {
+    const payer = $('exp-paid-by').value;
+    setHTML('participant-list', members.map(m => `<label class="check"><input type="checkbox" value="${escHtml(m.phone)}"${m.phone === payer ? ' checked disabled' : !on || on.has(m.phone) ? ' checked' : ''}><span>${escHtml(m.display_name)}${you(m.phone)}</span></label>`).join(''));
+  }
+  const ticked = () => $$('#participant-list input:checked').map(c => c.value);
+  const touched = () => { draft.savedMethod = null; };
+  $('participant-list').addEventListener('change', () => { touched(); renderSplit(); });
+  $('exp-paid-by').addEventListener('change', () => { const on = new Set(ticked()); touched(); renderParticipants(on); renderSplit(); });
+  $('exp-amount').addEventListener('input', () => { touched(); renderSplit(); });
+  $('exp-currency').addEventListener('change', renderSplit);
+  $('split-methods').addEventListener('click', e => {
+    const v = e.target.closest('[data-v]')?.dataset.v;
+    if (v) { touched(); draft.method = v; draft.values = {}; renderSplit(); }
+  });
+
+  // -> { splits: [{ phone, amount }], error, note }
+  function computeSplits() {
+    const amount = readNum($('exp-amount')), cur = $('exp-currency').value, scale = currencyScale(cur);
+    const phones = ticked(), typed = phones.map(p => toNum(draft.values[p]));
+    const total  = typed.reduce((s, n) => s + n, 0), show = n => fmtCurrency(n, cur);
+    const zip    = amounts => phones.map((phone, i) => ({ phone, amount: amounts[i] }));
+    const even   = n => Balance.splitCents(n, phones.map(() => 1), scale);
+    switch (draft.method) {
+      case 'equal': {
+        const parts = even(amount);
+        return { splits: zip(parts), note: `${show(Math.min(...parts))} each, ${people(phones.length)}` };
+      }
+      case 'percentage':
+        return Math.abs(total - 100) > 0.01 ? { error: `Adds up to ${Math.round(total * 100) / 100}%. It must be 100%.` } : { splits: zip(Balance.splitCents(amount, typed, scale)), note: 'Adds up to 100%' };
+      case 'exact': {
+        const off = Math.round((total - amount) * 100) / 100;
+        return off ? { error: `Adds up to ${show(total)}, which is ${show(Math.abs(off))} too ${off > 0 ? 'much' : 'little'}.` } : { splits: zip(typed.map(n => Math.round(n * 100) / 100)), note: `Adds up to ${show(amount)}` };
+      }
+      case 'shares':
+        return total > 0 ? { splits: zip(Balance.splitCents(amount, typed, scale)), note: plural(total, 'share') } : { error: 'Enter at least one share.' };
+      case 'adjustment': {
+        const parts = even(amount - total).map((n, i) => Math.round((n + typed[i]) * 100) / 100);
+        return parts.some(n => n < 0) ? { error: 'These adjustments are larger than the amount.' } : { splits: zip(parts), note: 'Everyone pays the same, plus or minus what you enter.' };
+      }
+      default: return claimSplits(amount, scale, show);
+    }
+  }
+
+  // By item: each person's items, plus their part of tax, fees and tip (or minus the discount).
+  function claimSplits(amount, scale, show) {
+    if (!draft.items.length) return { error: 'Scan a receipt first, then tap who had what.' };
+    const had = {};
+    let all = 0, open = 0;
+    draft.items.forEach((it, i) => {
+      for (let u = 0; u < it.quantity; u++) {
+        const who = [...(draft.claims[`${i}-${u}`] || [])];
+        all += it.price;
+        if (!who.length) open += it.price;
+        for (const p of who) had[p] = (had[p] || 0) + it.price / who.length;
+      }
+    });
+    if (open > 0.004 || !Object.keys(had).length) return { error: `${show(open)} of ${show(all)} still has nobody. Tap a plus to add the person chosen above.` };
+    const phones = [...new Set([...Object.keys(had), $('exp-paid-by').value])];
+    const parts = Balance.splitCents(amount, phones.map(p => had[p] || 0), scale);
+    return { splits: phones.map((phone, i) => ({ phone, amount: parts[i] })), note: `Adds up to ${show(amount)}`, list: true };
+  }
+
+  function renderSplit() {
+    const { method, values } = draft, phones = ticked();
+    setPressed('split-methods', method);
+    $('participant-list').parentElement.hidden = method === 'claim';
+    if (method === 'equal') setHTML('split-inputs', '');
+    else if (method === 'claim') renderClaims();
+    else {
+      const fresh = {
+        percentage: () => Balance.splitCents(100, phones.map(() => 1), 1),
+        exact:      () => Balance.splitCents(readNum($('exp-amount')), phones.map(() => 1), currencyScale($('exp-currency').value)),
+        shares:     () => phones.map(() => 1), adjustment: () => phones.map(() => ''),
+      }[method]();
+      // Suggested values follow the amount and the people until someone types their own.
+      if (!Object.keys(values).length || draft.suggested) { draft.values = Object.fromEntries(phones.map((p, i) => [p, fresh[i]])); draft.suggested = true; }
+      const unit = { percentage: 'percent', exact: 'amount', shares: 'shares', adjustment: 'plus or minus' }[method];
+      setHTML('split-inputs', phones.map(p => `<div class="split-row">${avatar(p, 'sm')}<span class="name">${escHtml(nameOf(p))}</span>
+        <input class="input" data-phone="${escHtml(p)}" type="number" inputmode="decimal" step="any"${method === 'adjustment' ? ' placeholder="0"' : ' min="0"'} value="${escHtml(draft.values[p] ?? 0)}" aria-label="${escHtml(nameOf(p))}, ${unit}">
+        <output></output></div>`).join(''));
+    }
+    renderSplitNote();
+  }
+
+  function renderSplitNote() {
+    const { splits, error, note, list } = computeSplits(), cur = $('exp-currency').value;
+    $$('#split-inputs .split-row').forEach(r => {
+      const s = splits?.find(x => x.phone === r.querySelector('input').dataset.phone);
+      r.querySelector('output').textContent = draft.method === 'exact' ? '' : s ? fmtCurrency(s.amount, cur) : '';
+    });
+    setText('split-note', list ? `${splits.map(s => `${nameOf(s.phone)} ${fmtCurrency(s.amount, cur)}`).join(', ')}. ${note}.` : error || note);
+    $('split-note').className = `hint ${error ? (draft.method === 'claim' ? '' : 'bad') : draft.method === 'equal' ? '' : 'good'}`;
+  }
+  $('split-inputs').addEventListener('input', e => {
+    if (!e.target.dataset.phone) return;
+    touched(); draft.suggested = false; draft.values[e.target.dataset.phone] = e.target.value;
+    renderSplitNote();
+  });
+
+  function renderClaims() {
+    const cur = $('exp-currency').value;
+    setHTML('split-inputs', !draft.items.length ? '' : `
+      <p class="legend">Who had it?</p>
+      <div class="chips" style="margin-bottom:8px">${members.map(m => `<button type="button" data-who="${escHtml(m.phone)}" aria-pressed="${m.phone === draft.claimFor}">${avatar(m.phone, 'sm')}${escHtml(m.display_name)}</button>`).join('')}</div>
+      ${draft.items.map((it, i) => `<div class="claim"><span><span class="name">${escHtml(it.name)}</span><small class="hint" style="display:block">${money(it.price, cur)}${it.quantity > 1 ? ' each' : ''}</small></span>
+        <span class="units">${Array.from({ length: it.quantity }, (_, u) => {
+          const who = [...(draft.claims[`${i}-${u}`] || [])];
+          return `<button type="button" class="unit${who.length ? ' taken' : ''}" data-unit="${i}-${u}" aria-pressed="${who.includes(draft.claimFor)}" aria-label="${escHtml(it.name)}${it.quantity > 1 ? ` ${u + 1}` : ''}: ${who.length ? escHtml(who.map(nameOf).join(', ')) : 'nobody yet'}">${who.length ? who.map(p => avatar(p, 'sm')).join('') : icon('plus', 18)}</button>`;
+        }).join('')}</span></div>`).join('')}`);
+  }
+  $('split-inputs').addEventListener('click', e => {
+    const who = e.target.closest('[data-who]'), unit = e.target.closest('[data-unit]');
+    if (!who && !unit) return;
+    touched();
+    if (who) draft.claimFor = who.dataset.who;
+    else {
+      const set = draft.claims[unit.dataset.unit] ||= new Set();
+      if (!set.delete(draft.claimFor)) set.add(draft.claimFor);
+    }
+    renderSplit();
+    $('split-inputs').querySelector(who ? `[data-who="${CSS.escape(draft.claimFor)}"]` : `[data-unit="${unit.dataset.unit}"]`)?.focus();
+  });
+
+  $('save-expense-btn').addEventListener('click', async () => {
+    const description = $('exp-description').value.trim(), amount = readNum($('exp-amount')), currency = $('exp-currency').value;
+    const stop = (msg, id) => { showToast(msg, 'error', 5000); if (id) $(id).focus(); };
+    if (!description)          return stop('Enter a description', 'exp-description');
+    if (!(amount > 0))         return stop('Enter the amount', 'exp-amount');
+    if (!$('exp-date').value)  return stop('Choose a date', 'exp-date');
+    const { splits, error: problem } = computeSplits();
+    if (problem) { $('split-note').scrollIntoView({ block: 'center' }); return stop(problem); }
+
+    const id = draft.id;
+    const expense = { description, amount, currency, paid_by: $('exp-paid-by').value, split_method: draft.savedMethod || draft.method, note: $('exp-note').value.trim() || null, expense_date: $('exp-date').value, category: draft.category };
+    if (draft.photo) expense.receipt_url = draft.photo;
+    await busy($('save-expense-btn'), 'Saving', async () => {
+      const { error } = id ? await Groups.updateExpense(id, expense, splits, groupId) : await Groups.addExpense(groupId, expense, splits);
+      if (error) return failed(error, 'Could not save the expense. Try again.');
+      closeIt('expense');
+      showToast(id ? 'Expense updated' : 'Expense added', 'success');
+      logActivity({ groupId, verb: id ? 'expense_edited' : 'expense_added', detail: { description, amount: fmtCurrency(amount, currency) } });
+      await refresh();
     });
   });
 
-  $('exp-amount').addEventListener('input', renderSplitInputs);
-  $('exp-currency').addEventListener('change', renderSplitInputs);
-
-  $('exp-paid-by').addEventListener('change', () => {
-    // Preserve the user's participant selection across payer changes —
-    // renderParticipants() defaults everyone to checked.
-    const prevChecked = new Set(
-      [...$$('#participant-list .participant-cb')].filter(cb => cb.checked).map(cb => cb.dataset.phone)
-    );
-    renderParticipants();
-    if (prevChecked.size > 0) {
-      $$('#participant-list .participant-cb').forEach(cb => {
-        if (!cb.disabled) cb.checked = prevChecked.has(cb.dataset.phone);
-      });
-    }
-    renderSplitInputs();
-  });
-
-  let editingExpenseId = null;
-  let pendingExpensePhoto = null;  // receipt photo URL captured during scan
-  // Preserve the original split method on edits where the user didn't touch
-  // the split — otherwise every edit rewrites %/shares/claim to "exact".
-  let splitsDirty  = false;
-  let editOriginal = null;
-  $('split-inputs').addEventListener('input',  () => { splitsDirty = true; });
-  $('participant-list').addEventListener('change', () => { splitsDirty = true; });
-  $('exp-amount').addEventListener('input',   () => { splitsDirty = true; });
-  $$('.split-method-toggle [data-method]').forEach(b => b.addEventListener('click', () => { splitsDirty = true; }));
-
-  const CATEGORY_LABELS = {
-    food: 'Food & Drink', groceries: 'Groceries', transport: 'Transport',
-    lodging: 'Lodging', entertainment: 'Fun', other: 'Other',
-  };
-  let activeCategory = null;
-
-  function setActiveCategory(cat) {
-    activeCategory = cat;
-    $$('#exp-category-group [data-category]').forEach(b =>
-      b.classList.toggle('active', b.dataset.category === cat));
-  }
-
-  $$('#exp-category-group [data-category]').forEach(btn => {
-    btn.addEventListener('click', () =>
-      setActiveCategory(activeCategory === btn.dataset.category ? null : btn.dataset.category));
-  });
-
-  $('add-expense-btn').addEventListener('click', () => {
-    editingExpenseId = null;
-    splitsDirty  = false;
-    editOriginal = null;
-    pendingExpensePhoto = null;
-    $('exp-ai-input').value = '';
-    setText('expense-sheet-title', 'Add Expense');
-    $('save-expense-btn').textContent = 'Add Expense';
-    setActiveCategory(null);
-    populateCurrencySelect();
-    populatePaidBySelect();
-    activeSplitMethod = 'equal';
-    $$('[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === 'equal'));
-    $('exp-description').value = '';
-    $('exp-amount').value      = '';
-    $('exp-note').value        = '';
-    const _today = new Date();
-    $('exp-date').value        = `${_today.getFullYear()}-${String(_today.getMonth() + 1).padStart(2, '0')}-${String(_today.getDate()).padStart(2, '0')}`;
-    $('exp-scan-input').value  = '';
-    $('exp-scanning-state').style.display = 'none';
-    $('exp-items-preview').style.display  = 'none';
-    scannedItems     = [];
-    claimsByUnit     = {};
-    claimActivePhone = user.phone;
-    renderParticipants();
-    renderSplitInputs();
-    openSheet('expense-backdrop', 'expense-sheet');
-    setTimeout(() => $('exp-description').focus(), 320);
-  });
-
-  // ── AI natural-language expense entry ─────────────────────
-  $('exp-ai-btn').addEventListener('click', async () => {
+  // ── Fill in from a sentence ───────────────────────────────
+  $('exp-ai-btn').addEventListener('click', () => {
     const text = $('exp-ai-input').value.trim();
     if (!text) return showToast('Describe the expense first', 'error');
-    const btn = $('exp-ai-btn');
-    btn.disabled = true; btn.textContent = '…';
-    try {
-      const res = await fetch('/api/parse-expense', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
-        body: JSON.stringify({ text, members: members.map(m => m.display_name) }),
-      });
-      const data = await res.json();
-      if (!res.ok || data.error) { showToast(data.error || 'Could not parse that', 'error'); return; }
-
-      $('exp-description').value = data.description;
-      $('exp-amount').value      = data.amount;
-      if (data.currency) $('exp-currency').value = data.currency;
-      if (data.expense_date) $('exp-date').value = data.expense_date;
-      setActiveCategory(data.category || null);
-
-      // Match names back to members
-      const byName = name => members.find(m => m.display_name.toLowerCase() === String(name).toLowerCase());
-      const payer = byName(data.paid_by_name);
-      if (payer) { $('exp-paid-by').value = payer.phone; }
-      renderParticipants();
-      if (data.participant_names?.length > 0) {
-        const included = new Set(data.participant_names.map(n => byName(n)?.phone).filter(Boolean));
-        $$('#participant-list .participant-cb').forEach(cb => {
-          if (!cb.disabled) cb.checked = included.has(cb.dataset.phone);
+    // Two people with the same name need different labels, or the wrong one gets the bill.
+    const labels = members.map((m, i) => { const n = members.slice(0, i).filter(x => x.display_name === m.display_name).length; return n ? `${m.display_name} (${n + 1})` : m.display_name; });
+    const phoneOf = name => members[labels.findIndex(l => l.toLowerCase() === String(name).toLowerCase())]?.phone;
+    return busy($('exp-ai-btn'), 'Reading', async () => {
+      let res, d;
+      try {
+        res = await fetch('/api/parse-expense', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
+          body: JSON.stringify({ text, members: labels, me: labels[members.findIndex(m => m.phone === user.phone)] }),
         });
-      }
-      splitsDirty = true;
-      renderSplitInputs();
-      showToast('Filled in — review and save', 'success');
-    } catch (err) {
-      showToast(friendlyError(err, 'Could not reach the parser — fill in manually'), 'error');
-    } finally {
-      btn.disabled = false; btn.textContent = 'Fill';
-    }
+        d = await res.json();
+      } catch { return showToast('No connection. Fill in the form instead.', 'error'); }
+      if (!res.ok || d.error) return showToast(d.error || 'Could not read that. Fill in the form instead.', 'error', 5000);
+      $('exp-description').value = d.description;
+      $('exp-amount').value = d.amount;
+      if (d.currency) fillCurrencies('exp-currency', d.currency);
+      if (d.expense_date) $('exp-date').value = d.expense_date;
+      draft.category = d.category || null; setPressed('exp-category', draft.category);
+      const payer = phoneOf(d.paid_by_name);
+      if (payer) $('exp-paid-by').value = payer;
+      const who = (d.participant_names || []).map(phoneOf).filter(Boolean);
+      touched(); renderParticipants(who.length ? new Set(who) : null); renderSplit();
+      showToast('Filled in. Check it, then save.', 'success');
+    });
   });
   $('exp-ai-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('exp-ai-btn').click(); } });
 
-  function openEditExpense(exp) {
-    editingExpenseId = exp.id;
-    splitsDirty  = false;
-    editOriginal = { method: exp.split_method };
-    pendingExpensePhoto = exp.receipt_url || null;
-    $('exp-ai-input').value = '';
-    setText('expense-sheet-title', 'Edit Expense');
-    $('save-expense-btn').textContent = 'Save Changes';
+  // ── Scan a receipt ────────────────────────────────────────
+  $('scan-receipt-btn').addEventListener('click', () => $('exp-scan-input').click());
+  $('exp-scan-input').addEventListener('change', async () => {
+    const files = [...$('exp-scan-input').files], target = draft;
+    $('exp-scan-input').value = '';
+    if (!files.length) return;
+    $('scan-preview').hidden = true;
+    await busy($('scan-receipt-btn'), 'Reading the receipt', async () => {
+      const r = await ReceiptScan.scan(files, (n, all) => { if (n < all) setText('scan-status', all > 1 ? `Reading photo ${n + 1} of ${all}` : 'This takes a few seconds'); });
+      if (draft !== target) return;                      // the form was closed or reopened meanwhile
+      setText('scan-status', '');
+      if (!r.items.length) return showToast(r.errors?.find(Boolean) || 'No items could be read. Try a sharper photo, or type the amount.', 'error', 6000);
 
-    populateCurrencySelect();
-    populatePaidBySelect();
-    $('exp-description').value = exp.description;
-    $('exp-amount').value      = exp.amount;
-    $('exp-currency').value    = exp.currency || 'USD';
-    $('exp-paid-by').value     = exp.paid_by;
-    $('exp-note').value        = exp.note || '';
-    $('exp-date').value        = (exp.expense_date || exp.created_at || '').slice(0, 10);
-    setActiveCategory(exp.category || null);
-    $('exp-scan-input').value  = '';
-    $('exp-scanning-state').style.display = 'none';
-    $('exp-items-preview').style.display  = 'none';
-    scannedItems = []; claimsByUnit = {}; claimActivePhone = user.phone;
+      const t = getBillTotals(r.items, { tax_items: r.tax_items, tax_included: r.tax_included, discount_amount: r.discount, tip_fixed_amount: r.tip?.amount || 0 });
+      draft.items  = r.items.map(i => ({ name: i.name, price: i.price - (i.discount || 0), quantity: i.quantity }));
+      draft.claims = {};
+      fillCurrencies('exp-currency', r.currency || 'USD');
+      if (r.restaurant && !$('exp-description').value.trim()) $('exp-description').value = r.restaurant;
+      if (r.date) $('exp-date').value = r.date;
+      if (!draft.category) { draft.category = 'food'; setPressed('exp-category', 'food'); }
+      if (t.total > 0) $('exp-amount').value = t.total.toFixed(2);
+      touched(); renderSplit();
 
-    // Equal splits stay equal; everything else loads as exact amounts (preserves data, easy to tweak)
-    activeSplitMethod = exp.split_method === 'equal' ? 'equal' : 'exact';
-    $$('[data-method]').forEach(b => b.classList.toggle('active', b.dataset.method === activeSplitMethod));
+      const line = (label, n) => `<div class="line"><span>${escHtml(label)}</span><span>${money(n, r.currency)}</span></div>`;
+      setHTML('scan-preview', [
+        ...r.items.map(i => line(i.quantity > 1 ? `${i.quantity} ${i.name}` : i.name, i.price * i.quantity)),
+        t.discount || t.itemDiscount ? line('Discount', -(t.discount + t.itemDiscount)) : '',
+        ...t.taxLines.map(x => line(x.label, x.amount)),
+        t.tip ? line('Tip', t.tip) : '',
+        `<div class="line total"><span>Total</span><span class="num">${money(t.total, r.currency)}</span></div>`,
+        r.failed ? `<p class="hint bad">${plural(r.failed, 'photo')} could not be read, so check the total.</p>` : '',
+      ].join(''));
+      $('scan-preview').hidden = false;
 
-    renderParticipants();
-    // Restrict participants to the people on the saved splits
-    const splitPhones = new Set((exp.splits || []).map(s => s.phone));
-    $$('#participant-list .participant-cb').forEach(cb => {
-      if (!cb.disabled) cb.checked = splitPhones.has(cb.dataset.phone);
+      // An expense keeps one photo as its proof.
+      const up = await ReceiptScan.upload({ kind: 'expense', id: groupId }, files[0]);
+      if (up.path) target.photo = up.path;
+      else showToast('The receipt was read, but its photo could not be saved.', 'error', 5000);
     });
-
-    renderSplitInputs();
-    if (activeSplitMethod === 'exact') {
-      $$('.split-exact-input').forEach(el => {
-        const s = (exp.splits || []).find(x => x.phone === el.dataset.phone);
-        el.value = s ? s.amount : '0.00';
-      });
-      if (typeof updateExactNote === 'function') updateExactNote();
-    }
-
-    openSheet('expense-backdrop', 'expense-sheet');
-  }
-
-  $('close-expense-btn').addEventListener('click', () => closeSheet('expense-backdrop', 'expense-sheet'));
-  $('expense-backdrop').addEventListener('click', () => closeSheet('expense-backdrop', 'expense-sheet'));
-
-  $('save-expense-btn').addEventListener('click', async () => {
-    const description = $('exp-description').value.trim();
-    const amount      = Math.round(parseFloat($('exp-amount').value) * 100) / 100;
-    const currency    = $('exp-currency').value;
-    const paid_by     = $('exp-paid-by').value;
-    const note         = $('exp-note').value.trim() || null;
-    const expense_date = $('exp-date').value;
-
-    if (!description) { showToast('Enter a description', 'error'); return; }
-    if (!amount || amount <= 0) { showToast('Enter a valid amount', 'error'); return; }
-    if (!paid_by) { showToast('Select who paid', 'error'); return; }
-    if (!expense_date) { showToast('Date is required', 'error'); return; }
-    if (members.length === 0) { showToast('No members to split with', 'error'); return; }
-
-    const includedAtSave = getIncludedMembers();
-    if (activeSplitMethod !== 'claim' && !includedAtSave.some(m => m.phone === paid_by)) {
-      showToast('Payer must be included in the split', 'error');
-      return;
-    }
-
-    let splits = [];
-
-    if (activeSplitMethod === 'equal') {
-      const included  = includedAtSave;
-      const n         = included.length;
-      const baseShare = Math.floor((amount / n) * 100) / 100;
-      splits = included.map(m => ({ phone: m.phone, amount: baseShare }));
-      const sum  = splits.reduce((s, x) => s + x.amount, 0);
-      const diff = parseFloat((amount - sum).toFixed(2));
-      if (Math.abs(diff) > 0) {
-        const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
-        if (payerSplit) payerSplit.amount = parseFloat((payerSplit.amount + diff).toFixed(2));
-      }
-
-    } else if (activeSplitMethod === 'percentage') {
-      const inputs   = $$('.split-pct-input');
-      const totalPct = inputs.reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-      if (Math.abs(totalPct - 100) > 0.01) { showToast('Percentages must sum to 100%', 'error'); return; }
-      splits = inputs.map(el => ({
-        phone:  el.dataset.phone,
-        amount: parseFloat((amount * (parseFloat(el.value) || 0) / 100).toFixed(2)),
-      }));
-      // Reconcile rounding: assign remainder to payer
-      const pctSum  = splits.reduce((s, x) => s + x.amount, 0);
-      const pctDiff = parseFloat((amount - pctSum).toFixed(2));
-      if (Math.abs(pctDiff) > 0) {
-        const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
-        if (payerSplit) payerSplit.amount = parseFloat((payerSplit.amount + pctDiff).toFixed(2));
-      }
-
-    } else if (activeSplitMethod === 'exact') {
-      const inputs     = $$('.split-exact-input');
-      const totalExact = inputs.reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-      if (Math.abs(totalExact - amount) > 0.01) {
-        const diff      = totalExact - amount;
-        const direction = diff > 0 ? 'over' : 'under';
-        const absDiff   = fmtCurrency(Math.abs(diff).toFixed(2), currency);
-        showToast(`Amounts must equal ${fmtCurrency(amount, currency)} — ${absDiff} ${direction}`, 'error');
-        return;
-      }
-      splits = inputs.map(el => ({
-        phone:  el.dataset.phone,
-        amount: parseFloat(parseFloat(el.value || 0).toFixed(2)),
-      }));
-    } else if (activeSplitMethod === 'shares') {
-      const inputs      = [...$$('.split-shares-input')];
-      const totalShares = inputs.reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-      if (totalShares <= 0) { showToast('Enter shares for each person', 'error'); return; }
-      splits = inputs.map(el => ({
-        phone:  el.dataset.phone,
-        amount: parseFloat(((parseFloat(el.value) || 0) / totalShares * amount).toFixed(2)),
-      }));
-      // Reconcile rounding to payer
-      const sharesSum  = splits.reduce((s, x) => s + x.amount, 0);
-      const sharesDiff = parseFloat((amount - sharesSum).toFixed(2));
-      if (Math.abs(sharesDiff) > 0) {
-        const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
-        if (payerSplit) payerSplit.amount = parseFloat((payerSplit.amount + sharesDiff).toFixed(2));
-      }
-    } else if (activeSplitMethod === 'claim') {
-      splits = computeClaimSplits();
-      if (splits.length === 0) {
-        showToast('No items claimed — assign items to people first', 'error');
-        return;
-      }
-      // Ensure payer appears in splits (they may not have claimed anything)
-      if (!splits.some(s => s.phone === paid_by)) {
-        splits.push({ phone: paid_by, amount: 0 });
-      }
-    } else if (activeSplitMethod === 'adjustment') {
-      const inputs   = [...$$('.split-adj-input')];
-      const n        = includedAtSave.length;
-      if (n === 0) { showToast('No members to split between', 'error'); return; }
-      const totalAdj = inputs.reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
-      if (totalAdj > amount + 0.005) {
-        showToast(`Adjustments exceed total by ${fmtCurrency((totalAdj - amount).toFixed(2), currency)}`, 'error');
-        return;
-      }
-      const remainder = amount - totalAdj;
-      const baseEach  = remainder / n;
-      splits = inputs.map(el => ({
-        phone:  el.dataset.phone,
-        amount: parseFloat((baseEach + (parseFloat(el.value) || 0)).toFixed(2)),
-      }));
-      // Reconcile rounding to payer
-      const adjSum  = splits.reduce((s, x) => s + x.amount, 0);
-      const adjDiff = parseFloat((amount - adjSum).toFixed(2));
-      if (Math.abs(adjDiff) > 0) {
-        const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
-        if (payerSplit) payerSplit.amount = parseFloat((payerSplit.amount + adjDiff).toFixed(2));
-      }
-    }
-
-    // ── Universal invariant: splits must sum to the expense amount ──
-    // Round everything to cents, absorb ≤2¢ of float residue into the payer,
-    // and hard-block anything larger (e.g. a partially-claimed receipt) —
-    // a mismatch here corrupts group balances permanently.
-    splits = splits.map(s => ({ phone: s.phone, amount: Math.round(s.amount * 100) / 100 }));
-    const splitSum  = splits.reduce((s, x) => s + x.amount, 0);
-    const residual  = Math.round((amount - splitSum) * 100) / 100;
-    if (Math.abs(residual) > 0.02) {
-      if (activeSplitMethod === 'claim') {
-        showToast(`Item claims total ${fmtCurrency(splitSum, currency)} but the expense is ${fmtCurrency(amount, currency)} — assign the remaining items or adjust the amount`, 'error', 6000);
-      } else {
-        showToast(`Splits total ${fmtCurrency(splitSum, currency)} but must equal ${fmtCurrency(amount, currency)}`, 'error', 5000);
-      }
-      return;
-    }
-    if (residual !== 0) {
-      const payerSplit = splits.find(s => s.phone === paid_by) || splits[0];
-      if (payerSplit) payerSplit.amount = Math.round((payerSplit.amount + residual) * 100) / 100;
-    }
-
-    const btn       = $('save-expense-btn');
-    btn.disabled    = true;
-    btn.textContent = 'Saving…';
-
-    try {
-      const savedMethod = (editingExpenseId && !splitsDirty && editOriginal) ? editOriginal.method : activeSplitMethod;
-      const expenseData = { description, amount, currency, paid_by, split_method: savedMethod, note, expense_date, category: activeCategory };
-      if (pendingExpensePhoto) expenseData.receipt_url = pendingExpensePhoto;
-      const { error } = editingExpenseId
-        ? await Groups.updateExpense(editingExpenseId, expenseData, splits, groupId)
-        : await Groups.addExpense(groupId, expenseData, splits);
-
-      if (error) {
-        console.error('saveExpense failed:', error);
-        showToast(`Could not save expense: ${error?.message || error?.code || 'unknown'}`, 'error', 5000);
-        return;
-      }
-
-      closeSheet('expense-backdrop', 'expense-sheet');
-      showToast(editingExpenseId ? 'Expense updated' : 'Expense added', 'success');
-      logActivity({ groupId, verb: editingExpenseId ? 'expense_edited' : 'expense_added', detail: { description, amount: fmtCurrency(amount, currency) } });
-      editingExpenseId = null;
-      balancesLoaded = false;
-      await loadExpenses();
-    } finally {
-      btn.disabled    = false;
-      btn.textContent = editingExpenseId ? 'Save Changes' : 'Add Expense';
-    }
   });
 
-  // ── Simplify view ─────────────────────────────────────────
-  let showingSimplified = false;
+  // ── Record a payment ──────────────────────────────────────
+  // The payment is stored exactly as entered, in the currency that changed hands.
+  let paying = null, payMethod = 'cash';
 
-  $('simplify-btn').addEventListener('click', () => {
-    showingSimplified = !showingSimplified;
-    $('simplify-btn').textContent = showingSimplified ? 'All Balances' : 'Settle Up';
-    $('balances-list').style.display   = showingSimplified ? 'none' : '';
-    $('simplified-list').style.display = showingSimplified ? '' : 'none';
-
-    if (showingSimplified) {
-      const byMember = window._lastBalances || [];
-      const transfers = Balance.simplify(byMember);
-      renderSimplified(transfers);
-    }
-  });
-
-  function renderSimplified(transfers) {
-    if (transfers.length === 0) {
-      const hasPartial = (window._lastBalances || []).some(m => m.partial);
-      setHTML('simplified-list', hasPartial ? `
-        <div class="empty">
-          <h3>Exchange rate unavailable</h3>
-          <p>Some balances are in a currency we couldn't convert right now, so the transfer plan can't be computed. Check the Balances tab for per-currency amounts and try again shortly.</p>
-        </div>
-      ` : `
-        <div class="empty">
-          <div class="empty-icon">✓</div>
-          <h3>All settled up</h3>
-          <p>No transfers needed.</p>
-        </div>
-      `);
-      return;
-    }
-    setHTML('simplified-list', transfers.map(t => {
-      const isYouPaying    = t.from === user.phone;
-      const isYouReceiving = t.to   === user.phone;
-      const toHandle  = memberProfiles[t.to]?.venmo_handle?.replace(/^@/, '') || '';
-      const venmoHref = `venmo://paycharge?txn=pay${toHandle ? `&recipients=${encodeURIComponent(toHandle)}` : ''}&amount=${t.amount.toFixed(2)}&note=${encodeURIComponent('TAB: ' + t.toName)}`;
-      return `
-        <div class="bill-card fade-up"
-             data-from="${escHtml(t.from)}"
-             data-from-name="${escHtml(t.fromName)}"
-             data-to="${escHtml(t.to)}"
-             data-to-name="${escHtml(t.toName)}"
-             data-amount="${t.amount}"
-             style="cursor:${isYouPaying || isYouReceiving ? 'pointer' : 'default'};"
-             ${isYouPaying || isYouReceiving ? 'onclick="openSettleSheet(this)"' : ''}>
-          <div class="bill-card-top">
-            <div class="bill-card-name">${escHtml(t.fromName)} → ${escHtml(t.toName)}</div>
-            <span style="font-size:15px;font-weight:600;color:var(--accent);">${fmtCurrency(t.amount, 'USD')}</span>
-          </div>
-          ${isYouPaying ? `
-          <div class="bill-card-footer" style="gap:8px;margin-top:8px;">
-            <a href="${escHtml(venmoHref)}"
-               class="btn btn-secondary btn-sm"
-               style="flex:1;text-align:center;text-decoration:none;"
-               onclick="event.stopPropagation()">Pay via Venmo</a>
-            <button class="btn btn-primary btn-sm mark-settled-inline-btn"
-               style="flex:1;"
-               data-from="${escHtml(t.from)}" data-from-name="${escHtml(t.fromName)}"
-               data-to="${escHtml(t.to)}"     data-to-name="${escHtml(t.toName)}"
-               data-amount="${t.amount}"
-               onclick="event.stopPropagation()">Mark Settled</button>
-          </div>` : isYouReceiving ? `
-          <div class="bill-card-footer" style="gap:8px;margin-top:8px;align-items:center;">
-            <span style="flex:1;font-size:13px;color:var(--text-muted);">Awaiting payment from ${escHtml(t.fromName)}</span>
-            <a href="${escHtml(smsReminderLink(`Hey ${t.fromName.split(' ')[0]}! Reminder — you owe me ${fmtCurrency(t.amount, 'USD')} for "${group?.name || 'our group'}". Settle up here: ${window.location.origin}/group.html?id=${groupId}`))}"
-               class="btn btn-ghost btn-sm" style="font-size:12px;" onclick="event.stopPropagation()">Remind</a>
-            <button class="btn btn-secondary btn-sm mark-settled-inline-btn"
-               data-from="${escHtml(t.from)}" data-from-name="${escHtml(t.fromName)}"
-               data-to="${escHtml(t.to)}"     data-to-name="${escHtml(t.toName)}"
-               data-amount="${t.amount}"
-               onclick="event.stopPropagation()">They paid me</button>
-          </div>` : ''}
-        </div>
-      `;
-    }).join(''));
-
-    $$('.mark-settled-inline-btn').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation();
-        openSettleSheet(btn);
-      });
-    });
-  }
-
-  // ── Settle-Up Sheet ───────────────────────────────────────
-  let pendingSettle = null;
-  let activeSettleMethod = 'venmo';
-
-  function openSettleSheet(card) {
-    const from = card.dataset.from;
-    const to   = card.dataset.to;
-    if (from !== user.phone && to !== user.phone) {
-      showToast(`Only ${card.dataset.fromName} or ${card.dataset.toName} can record this payment`, 'error');
-      return;
-    }
-
-    pendingSettle = {
-      from:     from,
-      fromName: card.dataset.fromName,
-      to:       to,
-      toName:   card.dataset.toName,
-      amount:   parseFloat(card.dataset.amount),
-    };
-
-    const isYouPaying = from === user.phone;
-    setText('settle-description',
-      isYouPaying
-        ? `You pay ${pendingSettle.toName} ${fmtCurrency(pendingSettle.amount, 'USD')}`
-        : `${pendingSettle.fromName} paid you ${fmtCurrency(pendingSettle.amount, 'USD')}`
-    );
-
-    // Receiver recording a payment: Venmo deep link doesn't apply — default to cash
-    activeSettleMethod = isYouPaying ? 'venmo' : 'cash';
-    $$('[data-settle-method]').forEach(b => b.classList.toggle('active', b.dataset.settleMethod === activeSettleMethod));
-    renderVenmoButton();
+  function openSettle(t) {
+    paying = t;
+    const suggested = Balance.suggestPayment(t, rawNet, rates), owed = fmtCurrency(t.amount, t.currency);
+    setText('settle-description', t.from === user.phone ? `You owe ${t.toName} ${owed}.` : `${t.fromName} owes ${t.to === user.phone ? 'you' : t.toName} ${owed}.`);
+    fillCurrencies('settle-currency', suggested.currency);
+    $('settle-amount').value = suggested.amount.toFixed(currencyScale(suggested.currency) === 1 && Number.isInteger(suggested.amount) ? 0 : 2);
     $('settle-note').value = '';
-    openSheet('settle-backdrop', 'settle-sheet');
+    payMethod = t.from === user.phone ? 'venmo' : 'cash';
+    $('settle-currency').dataset.was = suggested.currency;
+    renderSettle();
+    openIt('settle');
   }
 
-  function renderVenmoButton() {
-    if (!pendingSettle || activeSettleMethod !== 'venmo') {
-      setHTML('venmo-settle-wrap', '');
-      return;
-    }
-    const toHandle  = memberProfiles[pendingSettle.to]?.venmo_handle?.replace(/^@/, '') || '';
-    const venmoHref = escHtml(`venmo://paycharge?txn=pay${toHandle ? `&recipients=${encodeURIComponent(toHandle)}` : ''}&amount=${pendingSettle.amount.toFixed(2)}&note=${encodeURIComponent('TAB: ' + pendingSettle.toName)}`);
-    setHTML('venmo-settle-wrap', `
-      <a href="${venmoHref}"
-         class="btn btn-secondary btn-full" style="display:block;text-align:center;text-decoration:none;">
-        Open Venmo — Pay ${escHtml(pendingSettle.toName)} ${fmtCurrency(pendingSettle.amount, 'USD')}
-      </a>
-      ${toHandle
-        ? `<p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px;">Pays @${escHtml(toHandle)} — then tap "Mark as Settled" below.</p>`
-        : `<p style="font-size:12px;color:var(--text-muted);text-align:center;margin-top:6px;">${escHtml(pendingSettle.toName)} hasn't added a Venmo handle — search for them in Venmo, then tap "Mark as Settled".</p>`}
-    `);
-  }
+  // Entered amount in the currency of the debt, or null when there is no exchange rate between them.
+  const settleValue = () => Balance.convertAmount(readNum($('settle-amount')), $('settle-currency').value, paying.currency, rates);
+  function renderSettle() {
+    const amount = readNum($('settle-amount')), cur = $('settle-currency').value, value = settleValue();
+    const left = value === null ? 0 : Math.round((paying.amount - value) * 100) / 100, show = n => fmtCurrency(n, paying.currency);
+    const close = cur === paying.currency ? 0.005 : 0.02;
+    setText('settle-hint', value === null ? `There is no exchange rate between ${cur} and ${paying.currency} right now, so this would not bring the debt down. Enter it in ${paying.currency}.`
+      : [cur !== paying.currency && amount > 0 ? `About ${show(value)} at today's rate.` : '',
+         amount > 0 && left > close ? `${show(left)} will still be owed.` : left < -close ? `This is ${show(-left)} more than is owed.` : ''].filter(Boolean).join(' '));
+    $('settle-hint').className = `hint ${value === null ? 'bad' : ''}`;
+    $('record-settle-btn').disabled = value === null || !(amount > 0);
 
-  $$('[data-settle-method]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeSettleMethod = btn.dataset.settleMethod;
-      $$('[data-settle-method]').forEach(b => b.classList.toggle('active', b === btn));
-      renderVenmoButton();
-    });
+    setPressed('settle-methods', payMethod);
+    if (payMethod !== 'venmo' || paying.from !== user.phone) return setHTML('venmo-wrap', '');
+    const usd = Balance.convertAmount(amount, cur, 'USD', rates), handle = (profiles[paying.to]?.venmo_handle || '').replace(/^@/, '');
+    if (!usd) return setHTML('venmo-wrap', amount > 0 ? `<p class="hint" style="margin-bottom:16px">Venmo only sends US dollars, and there is no exchange rate for ${escHtml(cur)} right now.</p>` : '');
+    const href = `venmo://paycharge?txn=pay${handle ? `&recipients=${encodeURIComponent(handle)}` : ''}&amount=${usd.toFixed(2)}&note=${encodeURIComponent(`Tab: ${group.name}`)}`;
+    setHTML('venmo-wrap', `<a class="pill soft" href="${escHtml(href)}">${icon('external-link')}Pay ${money(usd, 'USD')} in Venmo</a>
+      <p class="hint" style="margin:8px 0 16px">${handle ? `Goes to @${escHtml(handle)}. Come back here and record it after you pay.` : `${escHtml(paying.toName)} has not added a Venmo name, so look them up in Venmo. Then come back and record it.`}</p>`);
+  }
+  $('settle-amount').addEventListener('input', renderSettle);
+  $('settle-currency').addEventListener('change', async () => {
+    const sel = $('settle-currency'), was = sel.dataset.was, now = sel.value;
+    Object.assign(rates, await Balance.fetchRates([was, now, paying.currency]));
+    if (sel.value !== now) return;
+    const same = Balance.convertAmount(readNum($('settle-amount')), was, now, rates);
+    if (same !== null) $('settle-amount').value = same.toFixed(2);
+    sel.dataset.was = now;
+    renderSettle();
   });
-
-  $('close-settle-btn').addEventListener('click', () => closeSheet('settle-backdrop', 'settle-sheet'));
-  $('settle-backdrop').addEventListener('click', () => closeSheet('settle-backdrop', 'settle-sheet'));
+  $('settle-methods').addEventListener('click', e => { const v = e.target.closest('[data-v]')?.dataset.v; if (v) { payMethod = v; renderSettle(); } });
 
   $('record-settle-btn').addEventListener('click', async () => {
-    if (!pendingSettle) return;
-
-    const btn = $('record-settle-btn');
-    btn.disabled    = true;
-    btn.textContent = 'Recording…';
-
-    try {
-      // Guard against double-recording: re-derive the current transfer plan
-      // from fresh data and confirm this exact debt still exists (the other
-      // party may have recorded it while this sheet was open).
-      balancesLoaded = false;
-      await loadBalances();
-      const freshTransfers = Balance.simplify(window._lastBalances || []);
-      const stillOwed = freshTransfers.find(t =>
-        t.from === pendingSettle.from && t.to === pendingSettle.to &&
-        Math.abs(t.amount - pendingSettle.amount) < 0.01);
-      if (!stillOwed) {
-        closeSheet('settle-backdrop', 'settle-sheet');
-        showToast('Already settled — balances are up to date', 'success');
-        pendingSettle = null;
-        if (showingSimplified) renderSimplified(freshTransfers);
-        return;
+    const t = paying, amount = readNum($('settle-amount')), currency = $('settle-currency').value;
+    if (settleValue() > t.amount * 1.02 + 0.02 && !(await confirmDialog({ title: 'More than is owed', message: `${fmtCurrency(t.amount, t.currency)} is owed. Record ${fmtCurrency(amount, currency)} anyway? The extra will be owed back.`, confirmLabel: 'Record it' }))) return;
+    await busy($('record-settle-btn'), 'Recording', async () => {
+      // The other person may have recorded it while this form was open.
+      if (!(await refresh())) return;
+      const same = sums.transfers.filter(x => x.from === t.from && x.to === t.to && x.currency === t.currency);
+      if (!same.length) { closeIt('settle'); return showToast('This is already settled', 'success'); }
+      if (Math.abs(same[0].amount - t.amount) > 0.01) {
+        openSettleAgain(same[0]);
+        return showToast('The balance just changed. Check the new amount.', 'error', 5000);
       }
-
-      // Record in the debt's own currency when the balance is single-currency,
-      // so a later exchange-rate move can't re-open a settled group.
-      const debtorBuckets = Object.entries((window._lastRawNet || {})[pendingSettle.from] || {})
-        .filter(([, amt]) => Math.abs(amt) >= 0.01);
-      let settleCurrency = 'USD';
-      let settleAmount   = pendingSettle.amount;
-      if (debtorBuckets.length === 1 && debtorBuckets[0][0] !== 'USD') {
-        settleCurrency = debtorBuckets[0][0];
-        settleAmount   = Math.abs(debtorBuckets[0][1]);
-      }
-
-      const { error } = await Groups.addSettlement(groupId, {
-        paid_by:  pendingSettle.from,
-        paid_to:  pendingSettle.to,
-        amount:   settleAmount,
-        currency: settleCurrency,
-        method:   activeSettleMethod,
-        note:     $('settle-note').value.trim() || null,
-      });
-
-      if (error) { showToast('Could not record settlement', 'error'); return; }
-
-      closeSheet('settle-backdrop', 'settle-sheet');
-      showToast('Settlement recorded', 'success');
-      logActivity({ groupId, verb: 'settled', detail: { from: pendingSettle.fromName, to: pendingSettle.toName, amount: fmtCurrency(settleAmount, settleCurrency) } });
-      pendingSettle     = null;
-      showingSimplified = false;
-      $('simplify-btn').textContent = 'Settle Up';
-      $('balances-list').style.display     = '';
-      $('simplified-list').style.display   = 'none';
-      balancesLoaded = false;
-      await loadBalances();
-    } finally {
-      btn.disabled    = false;
-      btn.textContent = 'Mark as Settled';
-    }
+      const { error } = await Groups.addSettlement(groupId, { paid_by: t.from, paid_to: t.to, amount, currency, method: payMethod, note: $('settle-note').value.trim() || null });
+      if (error) return failed(error, 'Could not record the payment. Try again.');
+      closeIt('settle');
+      showToast('Payment recorded', 'success');
+      logActivity({ groupId, verb: 'settled', detail: { from: t.fromName, to: t.toName, amount: fmtCurrency(amount, currency) } });
+      await refresh();
+    });
   });
+  // Same sheet, new numbers (it is already open).
+  function openSettleAgain(t) {
+    paying = t;
+    const s = Balance.suggestPayment(t, rawNet, rates);
+    setText('settle-description', `${t.from === user.phone ? 'You owe' : `${t.fromName} owes`} ${t.to === user.phone ? 'you' : t.toName} ${fmtCurrency(t.amount, t.currency)} now.`);
+    fillCurrencies('settle-currency', s.currency); $('settle-currency').dataset.was = s.currency; $('settle-amount').value = s.amount.toFixed(2);
+    renderSettle();
+  }
 
-  // ── Add Member Sheet ──────────────────────────────────────
-  $('add-member-btn').addEventListener('click', () => {
-    $('member-name-input').value  = '';
-    $('member-phone-input').value = '';
-    openSheet('add-member-backdrop', 'add-member-sheet');
-    setTimeout(() => $('member-name-input').focus(), 320);
-  });
-  $('close-add-member-btn').addEventListener('click', () => closeSheet('add-member-backdrop', 'add-member-sheet'));
-  $('add-member-backdrop').addEventListener('click',  () => closeSheet('add-member-backdrop', 'add-member-sheet'));
-
+  // ── Add a member ──────────────────────────────────────────
+  $('add-member-btn').addEventListener('click', () => { $('member-name').value = ''; $('member-phone').value = ''; openIt('member', 'member-name'); });
+  $('member-phone').addEventListener('input', e => { e.target.value = Auth.formatPhone(e.target.value); });
+  attachUserSearch($('member-name'), $('member-phone'));
   $('save-member-btn').addEventListener('click', async () => {
-    const name  = $('member-name-input').value.trim();
-    const raw   = $('member-phone-input').value.trim();
-    if (!name)  { showToast('Enter a name', 'error'); return; }
-    if (!raw)   { showToast('Enter a phone number', 'error'); return; }
-    const phone = Auth.normalizePhone(raw);
-    if (!phone) { showToast('Invalid phone number', 'error'); return; }
-
-    const btn = $('save-member-btn');
-    btn.disabled = true;
-    btn.textContent = 'Adding…';
-    try {
+    const name = $('member-name').value.trim(), phone = Auth.normalizePhone($('member-phone').value);
+    if (!name) { $('member-name').focus(); return showToast('Enter a name', 'error'); }
+    if (phone.length < 10 || phone.length > 15) { $('member-phone').focus(); return showToast('Enter a full phone number with area code', 'error'); }
+    await busy($('save-member-btn'), 'Adding', async () => {
       const { error } = await Groups.addMember(groupId, phone, name);
-      if (error) { showToast('Could not add member', 'error'); return; }
-      closeSheet('add-member-backdrop', 'add-member-sheet');
-      showToast(`${name} added`, 'success');
+      if (error) return failed(error, 'Could not add them. Try again.');
+      closeIt('member');
+      showToast(`${name} was added`, 'success');
       logActivity({ groupId, verb: 'member_added', detail: { name } });
-      const { data: m } = await Groups.getMembers(groupId);
-      members = m || [];
-      setText('group-meta', `${members.length} member${members.length !== 1 ? 's' : ''}`);
-      renderMembers();
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Add to Group';
-    }
+      await reload(true);
+    });
   });
 
-  $('member-phone-input').addEventListener('input', e => {
-    e.target.value = Auth.formatPhone(e.target.value);
-  });
+  // ── Settings ──────────────────────────────────────────────
+  $('settings-btn').addEventListener('click', () => openIt('settings'));
 
-  // User search autocomplete for Add Member sheet
-  attachUserSearch($('member-name-input'), $('member-phone-input'));
-
-  // ── CSV export ────────────────────────────────────────────
-  $('export-csv-btn').addEventListener('click', async () => {
-    const [expRes, setRes, billRes] = await Promise.all([
-      Groups.getExpenses(groupId),
-      Groups.getSettlements(groupId),
-      Groups.getBillsForGroup(groupId),
-    ]);
-    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const nameOf = ph => members.find(m => m.phone === ph)?.display_name || ph;
-    const lines = ['Type,Date,Description,Category,Amount,Currency,Paid by,Split with,Note'];
-    for (const e of (expRes.data || [])) {
-      lines.push([
-        'Expense', e.expense_date || (e.created_at || '').slice(0, 10), esc(e.description),
-        e.category || '', e.amount, e.currency, esc(nameOf(e.paid_by)),
-        esc((e.splits || []).map(s => `${nameOf(s.phone)}: ${s.amount}`).join('; ')), esc(e.note || ''),
-      ].join(','));
-    }
-    for (const b of (billRes.data || [])) {
-      lines.push([
-        'Bill', (b.created_at || '').slice(0, 10), esc(b.name), '', b.grand_total, b.currency || 'USD',
-        esc((b.billPayers || []).map(p => `${nameOf(p.phone)}: ${p.amount}`).join('; ')),
-        esc((b.memberShares || []).map(s => `${nameOf(s.phone)}: ${s.amount.toFixed(2)}`).join('; ')), '',
-      ].join(','));
-    }
-    for (const s of (setRes.data || [])) {
-      lines.push([
-        'Settlement', (s.settled_at || '').slice(0, 10), esc(`${nameOf(s.paid_by)} paid ${nameOf(s.paid_to)}`),
-        '', s.amount, s.currency, esc(nameOf(s.paid_by)), esc(nameOf(s.paid_to)), esc(s.note || ''),
-      ].join(','));
-    }
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  $('export-csv-btn').addEventListener('click', () => {
+    // A leading = + - @ would run as a formula when the file is opened in a spreadsheet.
+    const cell = v => typeof v === 'number' ? v : `"${String(v ?? '').replace(/^[=+\-@\t]/, "'$&").replace(/"/g, '""')}"`;
+    const names = rows => rows.map(r => `${nameOf(r.phone)}: ${r.amount.toFixed(2)}`).join('; ');
+    const lines = [
+      ['Type', 'Date', 'Description', 'Category', 'Amount', 'Currency', 'Paid by', 'Split with', 'Note'],
+      ...data.expenses.map(e => ['Expense', e.expense_date || e.created_at.slice(0, 10), e.description, CATEGORIES[e.category] || '', e.amount, e.currency, nameOf(e.paid_by), names(e.splits), e.note]),
+      ...data.bills.map(b => ['Bill', b.created_at.slice(0, 10), b.name, '', b.grand_total, b.currency || 'USD', names(b.billPayers), names(b.shares), b.unclaimed ? `Not claimed yet: ${b.unclaimed.toFixed(2)}` : '']),
+      ...data.settlements.map(s => ['Payment', s.settled_at.slice(0, 10), `${nameOf(s.paid_by)} paid ${nameOf(s.paid_to)}`, '', s.amount, s.currency, nameOf(s.paid_by), nameOf(s.paid_to), s.note]),
+    ];
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${(group?.name || 'group').replace(/[^a-z0-9]/gi, '-').toLowerCase()}-tab-export.csv`;
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(l => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+    a.download = `${group.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-tab.csv`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     showToast('CSV downloaded', 'success');
   });
 
-  $('view-recap-btn').addEventListener('click', () => {
-    navigateTo(`/recap.html?id=${encodeURIComponent(groupId)}`);
-  });
-
-  // ── Settings Sheet ────────────────────────────────────────
-  $('settings-btn').addEventListener('click',       () => openSheet('settings-backdrop', 'settings-sheet'));
-  $('close-settings-btn').addEventListener('click', () => closeSheet('settings-backdrop', 'settings-sheet'));
-  $('settings-backdrop').addEventListener('click',  () => closeSheet('settings-backdrop', 'settings-sheet'));
-
   $('toggle-close-btn').addEventListener('click', async () => {
-    const btn = $('toggle-close-btn');
-    const closing = !group.closed_at;
-
-    if (!closing) {
-      const { data: settlements } = await Groups.getSettlements(groupId);
-      const count = (settlements || []).length;
-      if (count > 0) {
-        const ok = await confirmDialog({ title: 'Reopen this group?', message: `${count} settlement${count !== 1 ? 's have' : ' has'} already been recorded. They'll remain logged and factor into the recalculated balance.`, confirmLabel: 'Reopen' });
-        if (!ok) return;
-      }
-    }
-
-    btn.disabled = true;
-    btn.textContent = closing ? 'Finalizing…' : 'Reopening…';
-    try {
+    const closing = !group.closed_at, paid = data.settlements.length;
+    if (!closing && paid && !(await confirmDialog({ title: 'Reopen this group?', message: `${plural(paid, 'payment')} already recorded will still count when balances change.`, confirmLabel: 'Reopen' }))) return;
+    await busy($('toggle-close-btn'), closing ? 'Finalizing' : 'Reopening', async () => {
       const { error } = await Groups.closeGroup(groupId, !closing);
-      if (error) { showToast('Could not update group', 'error'); return; }
-      closeSheet('settings-backdrop', 'settings-sheet');
-      if (closing) {
-        group.closed_at = new Date().toISOString();
-        show($('closed-banner'));
-        $('add-expense-btn').disabled = true;
-        $('add-expense-btn').textContent = 'Group Finalized';
-        switchTab('balances');
-        balancesLoaded = false;
-        await loadBalances();
-        showingSimplified = true;
-        $('simplify-btn').textContent = 'All Balances';
-        $('balances-list').style.display = 'none';
-        $('simplified-list').style.display = '';
-        renderSimplified(Balance.simplify(window._lastBalances || []));
-        showToast('Group finalized', 'success');
-        logActivity({ groupId, verb: 'finalized' });
-      } else {
-        group.closed_at = null;
-        hide($('closed-banner'));
-        $('add-expense-btn').disabled = false;
-        $('add-expense-btn').textContent = '+ Add Expense';
-        showingSimplified = false;
-        $('simplify-btn').textContent = 'Settle Up';
-        $('balances-list').style.display = '';
-        $('simplified-list').style.display = 'none';
-        switchTab('expenses');
-        showToast('Group reopened', 'success');
-        logActivity({ groupId, verb: 'reopened', detail: { what: 'the group' } });
-      }
-      btn.textContent = group.closed_at ? 'Reopen Group' : 'Finalize Group';
-    } finally {
-      btn.disabled = false;
-    }
+      if (error) return failed(error, 'Could not change the group. Try again.');
+      group.closed_at = closing ? new Date().toISOString() : null;
+      showPlan = closing;
+      closeIt('settings');
+      showToast(closing ? 'Group finalized' : 'Group reopened', 'success');
+      logActivity({ groupId, verb: closing ? 'finalized' : 'reopened', detail: { what: 'the group' } });
+    });
+    renderGroup(); renderExpenses(); renderBalances();
+    switchTab(group.closed_at ? 'balances' : 'expenses');
   });
-
-  let deleteConfirmPending = false;
-  let deleteConfirmTimer   = null;
 
   $('delete-group-btn').addEventListener('click', async () => {
-    const btn = $('delete-group-btn');
-    if (!deleteConfirmPending) {
-      deleteConfirmPending = true;
-      btn.textContent = 'Tap again to confirm delete';
-      btn.style.background = '#7b1d1d';
-      deleteConfirmTimer = setTimeout(() => {
-        deleteConfirmPending = false;
-        btn.textContent = 'Delete Group';
-        btn.style.background = '';
-      }, 4000);
-      return;
-    }
-    clearTimeout(deleteConfirmTimer);
-    deleteConfirmPending = false;
-    btn.disabled = true;
-    btn.textContent = 'Deleting…';
-    try {
+    if (!(await confirmDialog({ title: `Delete ${group.name}?`, message: 'Its expenses and payments are deleted for everyone and cannot be brought back. Bills go back to their owners.', confirmLabel: 'Delete', danger: true }))) return;
+    await busy($('delete-group-btn'), 'Deleting', async () => {
       const { error } = await Groups.deleteGroup(groupId);
-      if (error) { showToast('Could not delete group', 'error'); btn.disabled = false; btn.textContent = 'Delete Group'; return; }
-      navigateTo('/dashboard.html');
-    } catch (err) {
-      showToast('Could not delete group', 'error');
-      btn.disabled = false;
-      btn.textContent = 'Delete Group';
-    }
+      if (error) return failed(error, 'Could not delete the group. Try again.');
+      navigateTo('/dashboard.html?tab=groups');
+    });
   });
 
-  // ── Receipt OCR ───────────────────────────────────────────
-  $('scan-receipt-btn').addEventListener('click', () => $('exp-scan-input').click());
-
-  $('exp-scan-input').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    $('exp-scanning-state').style.display = 'block';
-    $('exp-items-preview').style.display  = 'none';
-    $('scan-receipt-btn').disabled = true;
-
-    try {
-      let base64, mediaType;
-      try {
-        base64    = await compressImage(file);
-        mediaType = 'image/jpeg';
-      } catch {
-        base64    = await fileToBase64(file);
-        mediaType = file.type || 'image/jpeg';
-      }
-
-      const res = await fetch('/api/parse-receipt', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
-        body:    JSON.stringify({ image: base64, mediaType }),
-      });
-      if (!res.ok) throw new Error(`Server error ${res.status}`);
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-
-      // Persist the receipt photo so the expense keeps its evidence
-      try {
-        const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
-        // Private bucket: the server issues a signed upload slot for this group's receipts.
-        const { data: slot, error: slotErr } = await Api.call('receipt_upload', { kind: 'expense', id: groupId });
-        if (!slotErr) {
-          const { error: upErr } = await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, new Blob([bytes], { type: 'image/jpeg' }), { contentType: 'image/jpeg' });
-          if (!upErr) pendingExpensePhoto = slot.path;
-        }
-      } catch { /* photo persistence is best-effort */ }
-
-      if (data.restaurant && !$('exp-description').value.trim()) {
-        $('exp-description').value = data.restaurant;
-      }
-      if (data.currency) $('exp-currency').value = data.currency;
-      if (data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) $('exp-date').value = data.date;
-
-      const items = data.items || [];
-      const tax   = parseFloat(data.tax) || 0;
-      scannedItems = items.map(it => ({
-        name:     it.name,
-        price:    parseFloat(it.price) || 0,
-        quantity: parseInt(it.quantity, 10) || 1,
-      }));
-      claimsByUnit = {};
-      if (activeSplitMethod === 'claim') renderSplitInputs();
-      const total = items.reduce((s, it) => s + (parseFloat(it.price) || 0) * (parseInt(it.quantity, 10) || 1), 0) + tax;
-      if (total > 0 && !$('exp-amount').value) {
-        $('exp-amount').value = total.toFixed(2);
-        renderSplitInputs();
-      }
-
-      if (items.length > 0) {
-        const rows = items.map(it => {
-          const qty = parseInt(it.quantity, 10) || 1;
-          const price = (parseFloat(it.price) || 0).toFixed(2);
-          return `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border);">
-            <span>${escHtml(it.name)}${qty > 1 ? ` ×${qty}` : ''}</span>
-            <span style="font-weight:500;">${data.currency || 'USD'} ${price}</span>
-          </div>`;
-        }).join('');
-        const taxLine = tax > 0
-          ? `<div style="display:flex;justify-content:space-between;padding:3px 0;color:var(--text-muted);"><span>Tax</span><span>${data.currency || 'USD'} ${tax.toFixed(2)}</span></div>`
-          : '';
-        setHTML('exp-items-preview', `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:6px;">Receipt Items</div>${rows}${taxLine}`);
-        $('exp-items-preview').style.display = 'block';
-      }
-
-      showToast('Receipt scanned!', 'success');
-    } catch (err) {
-      console.error('Receipt scan failed:', err);
-      showToast(`Scan failed: ${err.message || 'unknown error'}`, 'error');
-    } finally {
-      $('exp-scanning-state').style.display = 'none';
-      $('scan-receipt-btn').disabled = false;
-      $('exp-scan-input').value = '';
-    }
-  });
-
-  init();
-</script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-  }
+  init().catch(e => { console.error(e); retry(); });
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 </body>
 </html>
