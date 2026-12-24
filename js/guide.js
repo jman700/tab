@@ -43,9 +43,9 @@ const G = (() => {
   const scoreWords = s => ['me', 'partner'].filter(w => s?.[w] != null && names[w]).map(w => `${names[w]} ${s[w]}`).join(', ');
 
   const wantBtn = p => `<button type="button" class="want fills" data-want="${escHtml(p.id)}" aria-pressed="${!!p.want?.me}" aria-label="Want to try ${escHtml(p.name)}">${icon('bookmark', 24)}</button>`;
-  function placeRow(p, { want = true } = {}) {
+  function placeRow(p, { want = true, hood = true } = {}) {
     const alsoWants = !p.want?.me && p.want?.partner && names.partner ? `<span class="row-gap">${escHtml(names.partner)} wants to try it</span>` : '';
-    return `<div class="row"><a class="row-link" href="/place/${encodeURIComponent(p.id)}">${photoTile(p.photo_url, p.name)}<span class="row-body"><span class="row-name">${escHtml(p.name)}</span>${about(p) ? `<span class="small muted">${escHtml(about(p))}</span>` : ''}${award(p) ? `<span class="row-award">${award(p)}</span>` : ''}${scores(p.scores)}${alsoWants}</span></a>${want ? wantBtn(p) : ''}</div>`;
+    return `<div class="row"><a class="row-link" href="/place/${encodeURIComponent(p.id)}">${photoTile(p.photo_url, p.name)}<span class="row-body"><span class="row-name">${escHtml(p.name)}</span>${about(p, hood) ? `<span class="small muted">${escHtml(about(p, hood))}</span>` : ''}${award(p) ? `<span class="row-award">${award(p)}</span>` : ''}${scores(p.scores)}${alsoWants}</span></a>${want ? wantBtn(p) : ''}</div>`;
   }
   // Clicks on any bookmark inside root save straight away and roll back if that fails.
   function wireWants(root, after) {

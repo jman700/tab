@@ -28,7 +28,7 @@
 
   async function load() {
     app.innerHTML = '<div class="hero hero-none full" aria-busy="true"></div>';
-    if (!cityId) { const h = await Api.call('guide_home'); if (h.error) return G.fail(app, h.error, load); cityId = h.data.city.id; }
+    if (!cityId) { const h = await Api.call('guide_home'); if (h.error) return G.fail(app, h.error, load); if (!h.data.city) return location.replace('/guide'); cityId = h.data.city.id; }
     const { data, error } = await Api.call('tonight', { city_id: cityId });
     if (error) return G.fail(app, error, load);
     list = data; draw();

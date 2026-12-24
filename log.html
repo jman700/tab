@@ -36,7 +36,7 @@
   const blank = () => ({ score: null, note: '', note_private: false, again: null, touched: false });
   const rating = r => r ? { score: r.score, note: r.note || '', note_private: !!r.note_private, again: r.again, by_other: r.entered_by_other, existing: true, touched: false } : blank();
   const card = (o = {}) => ({ key: uid(), rating: { me: blank(), partner: blank() }, photos: [], ...o });
-  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, receipts: [], removed: [], place: card(), dishes: [] });
+  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, receipts: [], removed: [], removedReceipts: [], place: card(), dishes: [] });
   const cards = () => [S.place, ...S.dishes];
   const cardName = c => c === S.place ? place.name : c.name || 'A dish';
   const allPhotos = () => [...S.receipts, ...cards().flatMap(c => c.photos)];
@@ -74,7 +74,7 @@
     let lost = 0;
     const photos = list => list.flatMap(p => { if (p.lost) { lost++; return []; } if (p.id) return live.has(p.id) ? [live.get(p.id)] : []; return [{ ...p, status: 'done' }]; });
     S = { ...fresh(), ...d.S, id: had.id, receipts: photos(d.S.receipts), place: { ...d.S.place, photos: photos(d.S.place.photos) }, dishes: d.S.dishes.map(x => ({ ...x, id: ids.has(x.id) ? x.id : undefined, photos: photos(x.photos) })) };
-    if (had.receipts.length) S.receipts = [...had.receipts.filter(r => d.S.receipts.some(x => x.path === r.path)), ...S.receipts.filter(r => !had.receipts.some(x => x.path === r.path))];
+    if (had.receipts.length) S.receipts = [...had.receipts.filter(r => !S.removedReceipts.includes(r.path)), ...S.receipts.filter(r => !had.receipts.some(x => x.path === r.path))];
     if (!names.partner) { S.people = 'me'; S.rater = 'me'; }
     dirty = true;
     return lost;
@@ -110,6 +110,7 @@
         const { data, error } = await Api.call('guide_home', id ? { city_id: id } : {});
         if (error) return G.fail(app, error, () => location.reload());
         city = data.city;
+        if (!city) return location.replace('/guide');
         const b = $('[data-city]'); b.hidden = false; b.innerHTML = `${icon('map-pin', 18)}${escHtml(city.name)}${icon('chevron-down', 16)}`; b.setAttribute('aria-label', `${city.name}, change city`);
         find();
       }
@@ -165,13 +166,14 @@
     const head = `<div class="log-head"><span style="min-width:0"><span class="log-name" style="display:block">${escHtml(isPlace ? 'The restaurant' : c.name || 'New dish')}</span>${other ? `<span class="small muted">${escHtml(other)}</span>` : priced ? `<span class="small muted">${escHtml(priced)}</span>` : ''}</span><span style="display:flex;align-items:center;gap:6px">${isPlace || c.open ? '' : `<button type="button" class="round" style="background:none" data-open aria-label="Edit ${n}">${icon('pencil', 18)}</button>`}<span class="log-val ${r.score == null ? 'none' : 'c-' + w}" data-val>${r.score ?? 'Not rated'}</span></span></div>`;
     if (locked(c, w)) return `<div class="shots ${c.photos.length ? '' : 'none'}" data-shots>${shots(c)}</div><div class="log-body">${fields}${head}<p class="small muted">${escHtml(names.partner)} entered their own rating, so it cannot be changed here.</p>${r.note ? `<p class="serif">${escHtml(r.note)}</p>` : ''}</div>`;
     return `<div class="shots ${c.photos.length ? '' : 'none'}" data-shots>${shots(c)}</div><div class="log-body">${fields}${head}
-      <input type="range" class="slide ${w} ${r.score == null ? 'none' : ''}" min="1" max="10" step="1" value="${r.score ?? 5}" data-score aria-label="Rating for ${n}${w === 'partner' ? ' from ' + escHtml(names.partner) : ''}" aria-valuetext="${r.score == null ? 'Not rated yet' : r.score + ' out of 10'}">
+      <input type="range" class="slide ${w} ${r.score == null ? 'none' : ''}" min="1" max="10" step="1" value="${r.score ?? 5}" style="--at:${at(r.score)}" data-score aria-label="Rating for ${n}${w === 'partner' ? ' from ' + escHtml(names.partner) : ''}" aria-valuetext="${r.score == null ? 'Not rated yet' : r.score + ' out of 10'}">
       <div class="slide-ends"><span>1</span><span data-hint>${hint(r)}</span><span>10</span></div>
       <div class="again-row"><span id="a${k}">${isPlace ? 'Would go back' : 'Would order again'}</span><div class="segmented" role="group" aria-labelledby="a${k}"><button type="button" data-again="true" aria-pressed="${r.again === true}">Yes</button><button type="button" data-again="false" aria-pressed="${r.again === false}">No</button></div></div>
       <textarea class="log-note" data-note maxlength="1000" aria-label="Note on ${n}" placeholder="${names.partner ? 'What should you both remember about it?' : 'What do you want to remember about it?'}">${escHtml(r.note)}</textarea>
       <label class="switch" data-private ${r.note ? '' : 'hidden'}><span><b style="font-weight:600">Private note</b><span class="tiny" style="display:block">Never included when you share.${names.partner ? ` ${escHtml(w === 'me' ? names.partner + ' can still read it.' : 'You can both read it.')}` : ''}</span></span><input type="checkbox" role="switch" data-priv ${r.note_private ? 'checked' : ''}></label>
       ${w === 'me' && r.by_other ? `<p class="tiny">${escHtml(names.partner || 'Your partner')} entered this for you. Change it and it becomes yours.</p>` : ''}</div>`;
   }
+  const at = n => n == null ? '0%' : ((n - 1) / 9 * 100).toFixed(1) + '%';
   const hint = r => r.score == null ? 'Slide or tap to rate' : '<button type="button" class="link" data-clear>Clear rating</button>';
   const drawCards = () => { $('[data-cards]').innerHTML = cards().map(c => `<section class="log-card" data-card="${c.key}" aria-label="${escHtml(c === S.place ? 'The restaurant' : c.name || 'New dish')}">${cardHtml(c)}</section>`).join(''); };
   const redraw = c => { $(`[data-card="${c.key}"]`).innerHTML = cardHtml(c); };
@@ -274,7 +276,7 @@
     return {
       ...(S.id ? { id: S.id } : {}), restaurant_id: place.id, visited_on: S.visited_on, people: who, currency: S.currency,
       subtotal: num(S.subtotal), tax: num(S.tax), tip: num(S.tip), total: num(S.total) ?? (parts().length ? added() : null), bill_id: S.bill_id,
-      receipt_paths: S.receipts.filter(r => r.path).map(r => r.path), rating: rate(S.place), photo_paths_add: add(S.place), photo_ids_remove: S.removed,
+      receipt_paths: S.receipts.filter(r => r.path).map(r => r.path), receipt_paths_remove: S.removedReceipts, rating: rate(S.place), photo_paths_add: add(S.place), photo_ids_remove: S.removed,
       dishes: S.dishes.map(d => ({ ...(d.id ? { id: d.id } : {}), name: d.name.trim(), price: num(d.price), quantity: Math.max(1, parseInt(d.quantity, 10) || 1), rating: rate(d), photo_paths_add: add(d) })),
     };
   }
@@ -316,11 +318,13 @@
       const { data, error } = await Api.call('visit_save', payload());
       if (error) { unsure = error.code === 'network' || error.status >= 500; keep(); end(); say(G.errText(error) + ' Nothing you entered is lost.'); return; }
       unsure = false;
-      if (data.skipped?.length) {
-        const list = data.skipped.map(s => s === 'restaurant' ? place.name : s);
-        try { sessionStorage.setItem('tab_visit_note:' + data.id, `${names.partner || 'Your partner'} had already rated ${list.join(', ')}, so their own ratings were kept.`); } catch { /* ignore */ }
-      }
-      allPhotos().forEach(p => { if (p.path) p.saved = true; }); S.removed = [];
+      const who = names.partner || 'Your partner', stay = (data.kept || []).filter(k => k !== 'partner'), notes = [
+        data.skipped?.length && `${who} had already rated ${data.skipped.map(k => k === 'restaurant' ? place.name : k).join(', ')}, so their own ratings were kept.`,
+        data.kept?.includes('partner') && `${who} rated this visit or added photos, so they stay on it.`,
+        stay.length && `${who} rated or photographed ${stay.join(', ')}, so ${stay.length === 1 ? 'it stays' : 'they stay'} on the visit.`,
+      ].filter(Boolean);
+      if (notes.length) { try { sessionStorage.setItem('tab_visit_note:' + data.id, notes.join(' ')); } catch { /* ignore */ } }
+      allPhotos().forEach(p => { if (p.path) p.saved = true; }); S.removed = []; S.removedReceipts = [];
       const failed = allPhotos().filter(p => p.status === 'failed');
       if (failed.length) {
         const where = [...new Set(failed.map(p => S.receipts.includes(p) ? 'the receipt' : cardName(cards().find(c => c.photos.includes(p)))))], canRetry = failed.some(p => !p.unreadable) && (S.id || await adopt(data.id));
@@ -339,7 +343,7 @@
   function setScore(el) {
     const c = cardOf(el), r = touch(c), w = rater(), box = el.closest('.log-body'), v = $('[data-val]', box), was = r.score;
     r.score = Number(el.value);
-    el.classList.remove('none'); el.setAttribute('aria-valuetext', `${r.score} out of 10`);
+    el.classList.remove('none'); el.style.setProperty('--at', at(r.score)); el.setAttribute('aria-valuetext', `${r.score} out of 10`);
     v.className = 'log-val c-' + w; v.textContent = r.score;
     if (was == null) $('[data-hint]', box).innerHTML = hint(r);
   }
@@ -389,7 +393,7 @@
       else if (d.unshot) {
         for (const list of [S.receipts, ...cards().map(x => x.photos)]) {
           const i = list.findIndex(p => p.key === d.unshot); if (i < 0) continue;
-          const [p] = list.splice(i, 1); if (p.id) S.removed.push(p.id);
+          const [p] = list.splice(i, 1); if (p.id) S.removed.push(p.id); else if (list === S.receipts && p.saved) S.removedReceipts.push(p.path);
           changed(); if (list === S.receipts) drawReceipts(); else redraw(cards().find(x => x.photos === list));
         }
       }
@@ -406,6 +410,7 @@
     let bill = null;
     const [v, b] = await Promise.all([visitId ? Api.call('visit_get', { id: visitId }) : null, billId ? Api.call('visit_from_bill', { bill_id: billId }) : null, G.people()]);
     if (v?.error || b?.error) return G.fail(app, (v || b).error, start);
+    if (v?.data.partner_name) names.partner = G.first(v.data.partner_name); // the person this visit was shared with
     S = fresh();
     if (v) {
       const x = v.data, ph = list => (list || []).map(p => ({ key: uid(), id: p.id, url: p.url, mine: p.mine }));

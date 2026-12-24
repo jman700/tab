@@ -26,6 +26,7 @@
   const app = document.getElementById('app'), { $, $$ } = G;
   const [home] = await Promise.all([Api.call('guide_home', G.params.get('city') ? { city_id: G.params.get('city') } : {}), G.people()]);
   if (home.error) return G.fail(app, home.error, () => location.reload());
+  if (!home.data.city) return location.replace('/guide');
   let city = home.data.city, rows = [], total = 0, run = 0;
   const F = { q: G.params.get('q') || '', michelin: false, price: new Set(), cuisine: '', status: ['been', 'want', 'new'].includes(G.params.get('status')) ? G.params.get('status') : '' };
   const statuses = [['', 'All'], ['been', 'Been'], ['want', 'Want to try'], ['new', 'New to you']];

@@ -29,7 +29,8 @@
     if (!V) app.innerHTML = '<div class="hero hero-none short" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
     const [{ data, error }] = await Promise.all([Api.call('visit_get', { id }), G.people()]);
     if (error) return G.fail(app, error, load);
-    V = data; document.title = V.restaurant.name + ', ' + G.date(V.visited_on) + ' - Tab'; draw();
+    V = data; if (V.partner_name) names.partner = G.first(V.partner_name);
+    document.title = V.restaurant.name + ', ' + G.date(V.visited_on) + ' - Tab'; draw();
   }
   const nums = r => ({ me: r?.me?.score, partner: r?.partner?.score });
   function notes(r) {
@@ -42,7 +43,7 @@
     const both = V.people.includes('me') && V.people.includes('partner') && names.partner, who = both ? 'Both of you' : V.people.includes('partner') && names.partner ? 'Just ' + names.partner : 'Just you';
     const placePics = V.photos.filter(p => !p.dish_id);
     pics = [...placePics.map(p => ({ ...p, alt: V.restaurant.name })), ...V.dishes.flatMap(d => (d.photos || []).map(p => ({ ...p, alt: d.name })))].filter((p, i, a) => a.findIndex(x => x.id === p.id) === i);
-    const money = n => escHtml(fmtCurrency(n, V.currency)), line = (l, n) => n == null ? '' : '<div class="sum"><span>' + l + '</span><span>' + money(n) + '</span></div>';
+    const money = n => escHtml(fmtCurrency(n, V.currency)), short = n => money(n).replace(/\.00$/, ''), line = (l, n) => n == null ? '' : '<div class="sum"><span>' + l + '</span><span>' + money(n) + '</span></div>';
     const kept = sessionStorage.getItem('tab_visit_note:' + id); sessionStorage.removeItem('tab_visit_note:' + id);
     const title = V.restaurant.name + ', ' + G.date(V.visited_on), hasScore = G.scores(nums(V.rating));
     app.innerHTML = G.hero({ photo: pics[0]?.url, name: V.restaurant.name, cls: 'short',
@@ -53,7 +54,7 @@
       (pics.length > 1 || (pics.length && !V.dishes.some(d => d.photos?.length)) ? '<div class="grid">' + pics.slice(0, 6).map((p, i) => '<button type="button" data-view="' + i + '" aria-label="Open photo ' + (i + 1) + ' of ' + pics.length + ', ' + escHtml(p.alt) + '"><img src="' + escHtml(p.url) + '" alt="">' + (i === 5 && pics.length > 6 ? '<span class="more">+' + (pics.length - 6) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
       (V.dishes.length ? '<h2>Dishes</h2>' + V.dishes.map(d => {
         const again = G.againWords(d.rating);
-        return '<article class="dish">' + photoTile(d.photos?.[0]?.url, d.name) + '<div><div class="dish-top"><h3>' + escHtml(d.name) + '</h3>' + (d.price != null ? '<span>' + (d.quantity > 1 ? d.quantity + ' for ' : '') + money(d.price * (d.quantity || 1)) + '</span>' : d.quantity > 1 ? '<span>' + d.quantity + '</span>' : '') + '</div>' + (G.scores(nums(d.rating)) || '<span class="tiny">Not rated</span>') + (again ? '<span class="again">' + escHtml(again) + '</span>' : '') + notes(d.rating) + '</div></article>';
+        return '<article class="dish">' + photoTile(d.photos?.[0]?.url, d.name) + '<div><div class="dish-top"><h3>' + escHtml(d.name) + '</h3>' + (d.price != null ? '<span>' + (d.quantity > 1 ? d.quantity + ' for ' : '') + short(d.price * (d.quantity || 1)) + '</span>' : d.quantity > 1 ? '<span>' + d.quantity + '</span>' : '') + '</div>' + (G.scores(nums(d.rating)) || '<span class="tiny">Not rated</span>') + (again ? '<span class="again">' + escHtml(again) + '</span>' : '') + notes(d.rating) + '</div></article>';
       }).join('') : '') +
       ([V.subtotal, V.tax, V.tip, V.total].some(n => n != null) || V.receipts.length ? '<section class="panel" aria-label="Total and receipt">' + line('Dishes', V.subtotal) + line('Tax', V.tax) + line('Tip', V.tip) + (V.total != null ? '<div class="sum total"><span>Total</span><b>' + money(V.total) + '</b></div>' : '') +
         (V.receipts.length ? '<button type="button" class="link" data-receipt>' + icon('receipt', 19) + 'See the receipt' + (V.receipts.length > 1 ? 's' : '') + '</button>' : '') + '</section>' : '') +
