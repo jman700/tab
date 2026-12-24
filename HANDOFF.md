@@ -1,15 +1,13 @@
 # Tab: Session Handoff
 
-## Status (2026-12-23)
-Branch `restaurant-guide` holds the restaurant guide, PIN sign-in, partner linking, sharing, and fixes for every finding
-of the app audit. Design: `docs/superpowers/specs/2026-12-23-restaurant-guide-design.md`. Contracts, audit items and
-release steps: `docs/superpowers/plans/2026-12-23-restaurant-guide.md`. Security: `docs/security-model.md`.
+## Status: LIVE since 2026-12-23
+The restaurant guide, PIN sign-in, partner linking, sharing and the audit fixes are on `main` and at tab-gray.vercel.app.
+Migrations `20261224a` to `20261224e` are applied to live (bills, people and claims checked unchanged; 150 Orlando places in).
+Design: `docs/superpowers/specs/2026-12-23-restaurant-guide-design.md`. Contracts: `docs/superpowers/plans/2026-12-23-restaurant-guide.md`.
+Security: `docs/security-model.md`.
 
-**Release order. The migrations are additive, and the code fails without them:**
-1. Apply to live, in this order: `20261224a` (tables), `20261224b` (150 Orlando places), `20261224c` (fixed tip), `20261224d` (visit functions), `20261224e` (bill safety: locking, deleted ids, daily AI limits).
-2. Check RLS and grants on the new tables and functions (service_role only).
-3. Merge to `main` and push (Vercel deploys by itself).
-4. Antonio signs in with the admin key as the one-time code, chooses a PIN, then sends each person a code from Admin ("Text it").
+**Next step:** Antonio opens Admin (`TAB_ADMIN_KEY`, visible in Vercel, Environment Variables), filters "No PIN yet" and texts each
+person a one-time code. Then try the share sheet, "Text it" and the payment buttons on a real phone.
 
 ## Good to know
 - Every account from before PINs needs a one-time code. Old device ids prove nothing: the old app wrote them for anyone who picked a name.
