@@ -9,7 +9,10 @@
   },
   "scripts": {
     "dev": "node scripts/dev-server.mjs 3100",
-    "test": "node scripts/check-no-direct-db.mjs",
-    "smoke": "node scripts/smoke-test.mjs http://localhost:3100"
+    "dev:local": "node scripts/dev-server.mjs 3100 --local",
+    "test": "node scripts/check-no-direct-db.mjs && node scripts/check-migration-rules.cjs && node --test \"tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
   }
 }

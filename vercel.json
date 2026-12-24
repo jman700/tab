@@ -15,6 +15,38 @@
     {
       "source": "/privacy",
       "destination": "/privacy.html"
+    },
+    {
+      "source": "/guide",
+      "destination": "/guide.html"
+    },
+    {
+      "source": "/places",
+      "destination": "/places.html"
+    },
+    {
+      "source": "/place/:id",
+      "destination": "/place.html"
+    },
+    {
+      "source": "/log",
+      "destination": "/log.html"
+    },
+    {
+      "source": "/visit/:id",
+      "destination": "/visit.html"
+    },
+    {
+      "source": "/tonight",
+      "destination": "/tonight.html"
+    },
+    {
+      "source": "/share",
+      "destination": "/share.html"
+    },
+    {
+      "source": "/r/:token",
+      "destination": "/shared.html"
     }
   ]
 }

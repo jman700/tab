@@ -973,7 +973,7 @@ h3 { font-size: 18px; }
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: rgba(12,12,10,0.5);
+  background: var(--overlay);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   opacity: 0;
@@ -1492,3 +1492,76 @@ cursor: pointer;
   .auth-card { padding: 32px 24px; }
   .item-row  { grid-template-columns: 1fr 70px 70px 32px; gap: 6px; }
 }
+
+/* ============================================================
+   Option B look (2026-12-23): dark theme, bottom bar, photo-led pieces.
+   ============================================================ */
+:root {
+  color-scheme: light;
+  --me:             #8A6418;   /* the signed-in person's colour */
+  --partner:        #1F6F78;   /* their partner's */
+  --on-accent:      #FFFFFF;
+  --accent-soft:    #F3EAD8;
+  --overlay:        rgba(12,12,10,0.5);
+  --toast-bg:       #4A4A42;
+  --shadow-card:    0 10px 30px rgba(90,60,10,0.10);
+  --photo-shade:    linear-gradient(180deg, rgba(28,16,6,.5) 0%, rgba(28,16,6,.05) 28%, rgba(28,16,6,.12) 42%, rgba(28,16,6,.74) 72%, rgba(28,16,6,.92) 100%);
+  --dock-h:         78px;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:             #191813;
+  --surface:        #23221C;
+  --surface-2:      #2C2B24;
+  --text:           #F6F5F0;
+  --text-1:         #F6F5F0;
+  --text-2:         #D2D0C5;
+  --text-muted:     #A5A396;
+  --border:         #38372E;
+  --border-strong:  #55533F;
+  --accent-text:    #E3B863;
+  --accent-light:   rgba(227,184,99,0.14);
+  --accent-soft:    #3A301C;
+  --accent-hover:   #C99836;
+  --danger:         #F08A7C;
+  --red:            #F08A7C;
+  --red-light:      rgba(240,138,124,0.14);
+  --green:          #7CCBA2;
+  --green-light:    rgba(124,203,162,0.14);
+  --me:             #E3B863;
+  --partner:        #86CBD2;
+  --overlay:        rgba(0,0,0,0.65);
+  --shadow-sm:      0 1px 2px rgba(0,0,0,0.4);
+  --shadow:         0 2px 8px rgba(0,0,0,0.4);
+  --shadow-lg:      0 12px 32px rgba(0,0,0,0.5);
+  --shadow-card:    0 10px 30px rgba(0,0,0,0.35);
+}
+.icon { flex: none; display: inline-block; vertical-align: -0.18em; }
+.btn .icon { vertical-align: 0; }
+:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+
+.has-dock { padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom)); }
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+  height: calc(var(--dock-h) + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+@media (min-width: 700px) { .dock { left: 50%; right: auto; transform: translateX(-50%); width: 560px; border: 1px solid var(--border); border-bottom: 0; border-radius: 20px 20px 0 0; } }
+.dock-link { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 600; color: var(--text-muted); text-decoration: none; }
+.dock-link[aria-current="page"] { color: var(--accent-text); }
+.dock-add { justify-self: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+.dock-add:hover { background: var(--accent-hover); }
+
+.segmented { display: flex; gap: 6px; }
+.segmented button { flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
+.segmented button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+
+.ph { display: block; width: 96px; height: 96px; border-radius: 14px; object-fit: cover; flex: none; }
+.ph-none { display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-text); font: 600 54px/1 var(--font-display); }
+
+/* Pill buttons used across the photo-led pages. */
+.pill { flex: 1; min-height: 54px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 27px; background: var(--accent); color: var(--on-accent); font: 600 16px var(--font-body); text-decoration: none; cursor: pointer; }
+.pill:hover { background: var(--accent-hover); }
+.pill.soft { background: var(--accent-soft); color: var(--accent-text); }
+.pill:disabled { opacity: .55; cursor: default; }
