@@ -55,8 +55,8 @@ Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.j
   A pending partner request also shows in the asker's own list with that person's name.
 - **Someone can keep a number locked by guessing wrong on purpose**, for as long as they keep at it (up to 24 hours per 5 guesses). They get no
   closer to the PIN. A one-time code, or the admin key on an admin account, gets past a locked PIN, because recovery tries are counted separately.
-  If the recovery tries are being locked too, making a new code clears that lock; the admin key does not, so an admin who is signed out
-  everywhere has to wait it out (or clear `qa_locked_until` in the database).
+  If the recovery tries are being locked too, making a new code clears that lock; the admin key works anyway if it is 20 characters
+  or longer. With a shorter key, an admin who is signed out everywhere has to wait it out (or clear `qa_locked_until` in the database).
 - Anyone with a bill link can pick another guest's name on that bill (not the owner's), as before.
 - Co-guests on a bill see each other's phone numbers.
 - There is no per-IP rate limit on `/api/tab` (serverless, no shared state), so sign-up and bill-link joins are only limited per phone and per bill.

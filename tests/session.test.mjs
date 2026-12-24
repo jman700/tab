@@ -98,6 +98,21 @@ test('the admin key and a code get past a locked PIN', async () => {
   assert.equal((await t.api(null, 'pin_reset', { phone: SAM, pin: '7351', code: await adminCode(SAM), questions: Q })).status, 200);
 });
 
+test('a long admin key works while recovery is locked; a short one waits', async () => {
+  const old = process.env.TAB_ADMIN_KEY, long = 'local-admin-key-long-enough';
+  try {
+    for (const [key, want] of [['short-key', 429], [long, 200]]) {
+      await wipe();
+      process.env.TAB_ADMIN_KEY = key;
+      for (let i = 0; i < 5; i++) await signup(ALEX, '4821', { code: 'WRONG' + i });
+      assert.equal(code(await signup(ALEX, '4821', { code: 'WRONG9' })), 'locked');
+      assert.equal((await signup(ALEX, '4821', { code: key })).status, want);
+    }
+    await wipe();
+    assert.equal(code(await signup(SAM, '4821', { code: long })), 'wrong_code', 'never for anyone else');
+  } finally { process.env.TAB_ADMIN_KEY = old; }
+});
+
 test('a sign-up that fails half way leaves no account', async () => {
   const P = '5550100055';
   await t.sql(`create function tab.boom() returns trigger language plpgsql as $$ begin if new.phone = '${P}' then raise exception 'boom'; end if; return new; end $$`);
