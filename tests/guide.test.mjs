@@ -2,6 +2,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import { start } from '../scripts/local/harness.mjs';
 
 const PHONES = { alex: '5550200001', sam: '5550200002', pat: '5550200003', kim: '5550200004' };
@@ -241,6 +243,21 @@ test('a visit from a bill: money, dishes, guess, one visit per bill', async () =
   assert.equal((await t.sql('select count(*)::int n from tab.visits'))[0].n, 1);
   await good('alex', 'visit_delete', { id: x.id }).catch(() => good('sam', 'visit_delete', { id: x.id }));
   assert.ok(t.backend.files.has(`${bill}/1.jpg`)); // the bill keeps its receipt
+});
+
+test('bill amounts match the bill page (fees, tax in prices, fixed tip)', async () => {
+  await fresh();
+  const page = vm.createContext({ console, Intl, setTimeout, clearTimeout });
+  vm.runInContext(fs.readFileSync(new URL('../js/utils.js', import.meta.url), 'utf8') + '\n;globalThis.__t = getBillTotals;', page);
+  for (const extra of [
+    {}, { tip_fixed_amount: 7.5 }, { tax_items: '[]', tax_amount: 3 }, { tax_items: '[]', tax_amount: 3, tax_included: true }, { discount_amount: 5 },
+    { tax_included: true, tax_items: JSON.stringify([{ label: 'IVA', amount: 4 }, { label: 'Delivery', amount: 2 }, { label: 'Service tax', amount: 1 }, { label: 'Misc', amount: 1 }, { label: 'Misc', amount: 3, kind: 'fee' }]) },
+  ]) {
+    const id = await makeBill('alex', [], extra);
+    const [bill] = await t.sql('select * from tab.bills where id = $1', [id]), items = await t.sql('select * from tab.items where bill_id = $1', [id]);
+    const want = page.__t(items, bill), got = await good('alex', 'visit_from_bill', { bill_id: id });
+    for (const k of ['tax', 'tip', 'total']) assert.ok(Math.abs(want[k] - got[k]) < 0.006, `${k} ${JSON.stringify(extra)}: ${want[k]} vs ${got[k]}`);
+  }
 });
 
 test('a partner who is not on the bill sees the receipt but not the bill, and cannot drop the link by saving', async () => {
