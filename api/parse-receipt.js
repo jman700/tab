@@ -83,7 +83,8 @@ Rules:
 - "price" is the price per unit (not total for the line)
 - "quantity" is the number of units ordered
 - "note" captures item modifiers/options printed under an item (e.g. "no onions, extra cheese", "Large"). Combine multiple modifiers into one string. Use null if none.
-- "tax_included" is true only if tax is already baked into item prices (no separate tax line on the receipt)
+- "tax_included" is true only if the receipt says or clearly shows that tax is already baked into item prices. If the photo cuts off before the totals, use false.
+- The photo may show only part of a long receipt. Report only what you can see: no items means an empty "items" array, no totals means empty "taxes" and 0 for tip and discount.
 - "date" is the date printed on the receipt in YYYY-MM-DD format, or null if not visible or not a date you're confident about
 
 TAXES AND FEES:
@@ -123,12 +124,12 @@ export default async function handler(req, res) {
   if (!signedIn) return res.status(401).json({ error: 'Sign in required' });
 
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-  if (rateLimited(ip)) return res.status(429).json({ error: 'Too many scans — try again in a minute' });
+  if (rateLimited(ip)) return res.status(429).json({ error: 'Too many scans. Try again in a minute.' });
 
   const { image, mediaType } = req.body || {};
   if (!image || typeof image !== 'string') return res.status(400).json({ error: 'No image provided' });
   // 12MB body cap already applies; also refuse absurd payloads before hitting the API
-  if (image.length > 11_000_000) return res.status(413).json({ error: 'Image too large — try a smaller photo' });
+  if (image.length > 11_000_000) return res.status(413).json({ error: 'That photo is too large. Try a smaller one.' });
 
   const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
   const type = validTypes.includes(mediaType) ? mediaType : 'image/jpeg';
@@ -139,7 +140,7 @@ export default async function handler(req, res) {
   try {
     const response = await client.messages.create({
       model:      'claude-sonnet-4-6',
-      max_tokens: 1024,
+      max_tokens: 8192, // about 200 lines; a long receipt used to be cut off at 1024
       system: [
         {
           type: 'text',
@@ -164,6 +165,11 @@ export default async function handler(req, res) {
       ],
     });
 
+    if (response.stop_reason === 'max_tokens') {
+      console.error('Receipt too long for one answer');
+      return res.status(422).json({ code: 'too_long', error: 'This receipt is too long for one photo. Take two or three photos, each showing part of it.' });
+    }
+
     const text  = response.content.filter(b => b.type === 'text').map(b => b.text).join('');
     const clean = text.replace(/```(?:json)?/g, '').trim();
 
@@ -180,11 +186,11 @@ export default async function handler(req, res) {
           parsed = JSON.parse(fixed);
         } catch {
           console.error('JSON parse failed after extraction attempt:', clean.slice(0, 500));
-          return res.status(422).json({ error: 'Could not parse receipt — please add items manually' });
+          return res.status(422).json({ error: 'The receipt could not be read. Try a clearer photo or add items by hand.' });
         }
       } else {
         console.error('No JSON object found in Claude response:', clean.slice(0, 500));
-        return res.status(422).json({ error: 'Could not parse receipt — please add items manually' });
+        return res.status(422).json({ error: 'The receipt could not be read. Try a clearer photo or add items by hand.' });
       }
     }
 
@@ -228,6 +234,6 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.error('Claude API error:', err);
-    return res.status(500).json({ error: 'Receipt scanning failed — please add items manually' });
+    return res.status(500).json({ error: 'The receipt could not be read. Try again or add items by hand.' });
   }
 }
