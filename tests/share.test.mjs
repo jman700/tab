@@ -61,7 +61,7 @@ test('never returned: phones, bills, receipts, totals, dates, private notes', as
   const { token } = await share();
   const preview = (await t.api(alex, 'share_preview', { city_id: city, title: 'x', options: ALL })).data;
   for (const raw of [JSON.stringify(await view(token)), JSON.stringify(preview)]) {
-    for (const bad of [ALEX, SAM, '4075551234', 'SECRET', '99999999', 'receipt.jpg', '771', '772', '773', '774', '2026-0', 'visit', 'phone', 'created', 'entered', 'private']) assert.ok(!raw.includes(bad), `leaks ${bad}`);
+    for (const bad of [ALEX, SAM, '4075551234', 'SECRET', '99999999', 'receipt.jpg', '771', '772', '773', '774', '2026-0', 'visit', 'phone', 'created', 'entered', 'private', 'visited']) assert.ok(!raw.includes(bad), `leaks ${bad}`);
   }
 });
 
@@ -160,4 +160,15 @@ test('a long guide (over 1,000 ratings) is complete', async () => {
     insert into tab.ratings (visit_id, phone, score, entered_by) select id, $2, 7, $2 from v`, [city, ALEX]);
   const v = await seen({ include: 'been' });
   assert.equal(v.places.filter(p => p.name.startsWith('Place ') && p.scores.a === 7).length, 230);
+});
+
+test('a former partner’s photo on a shared visit is not sent, and closed places are left out', async () => {
+  const { token } = await share();
+  await unlink();
+  const theirs = (await t.sql('select path from tab.guide_photos where created_by = $1', [SAM])).map(r => r.path);
+  assert.ok(theirs.length);
+  const raw = JSON.stringify(await view(token));
+  for (const p of theirs) assert.ok(!raw.includes(p));
+  await t.sql('update tab.restaurants set closed = true where id = $1', [R.kaya]);
+  assert.deepEqual(names(await view(token)), ['Capa']);
 });

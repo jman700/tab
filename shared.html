@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>A list of places to eat</title>
+  <meta name="description" content="Places to eat, shared with you on Tab." />
+  <meta property="og:title" content="A list of places to eat" />
+  <meta property="og:description" content="Shared with you on Tab." />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 36'><rect x='1.5' y='1.5' width='27' height='30' rx='3' fill='%23B8872A' fill-opacity='0.15' stroke='%23B8872A' stroke-width='2'/><path d='M7 12h16M7 18h16M7 24h10' stroke='%23B8872A' stroke-width='2.5' stroke-linecap='round'/></svg>" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/share.css" />
+</head>
+<body>
+<main id="main" class="sh-list" aria-live="polite"><p class="share-empty">Opening the list...</p></main>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/share-list.js"></script>
+<script>
+  const main = document.getElementById('main'), token = location.pathname.split('/')[2] || '';
+  const PENDING = 'tab_share_save'; // "<token> <place id or 'all'>": what to save once they are signed in
+  const session = { get: () => { try { return sessionStorage.getItem(PENDING) || ''; } catch { return ''; } }, set: v => { try { v ? sessionStorage.setItem(PENDING, v) : sessionStorage.removeItem(PENDING); } catch { /* private mode */ } } };
+
+  function message(title, text, action) {
+    main.innerHTML = `<div class="sh-gone"><h1>${escHtml(title)}</h1><p>${escHtml(text)}</p>${action || ''}</div>`;
+    document.title = title;
+  }
+
+  async function open() {
+    const { data, error } = await Api.pub('share_view', { token });
+    if (error) {
+      if (error.status === 404) return message('This list is not available', 'The link may be wrong, or the person who sent it turned it off. Ask them for a new one.', '<a class="pill soft" href="/">Go to Tab</a>');
+      message('The list did not open', 'Check your connection and try again.', '<button type="button" class="pill" id="again">Try again</button>');
+      document.getElementById('again').addEventListener('click', open);
+      return;
+    }
+    document.title = data.title;
+    const some = data.places.length;
+    main.innerHTML = ShareList.heroHtml(data) + (some
+      ? `<div class="sh-places">${data.places.map(p => ShareList.placeHtml(data, p, true)).join('')}</div>
+         <div class="sh-end"><button type="button" class="pill" id="save-all">${icon('bookmark')}<span>Save all to my list</span></button><p>Tab keeps your own list of places to try. <a href="/privacy">Privacy</a></p></div>`
+      : '<p class="share-empty">There is nothing in this list right now.</p>');
+    main.querySelector('.sh-title').classList.toggle('long', data.title.length > 34);
+    ShareList.watchPhotos(main);
+    main.addEventListener('click', e => {
+      const one = e.target.closest('[data-save]');
+      if (one) save(one.dataset.save); else if (e.target.closest('#save-all')) save('all');
+    });
+    const [forToken, what] = session.get().split(' ');
+    if (forToken === token && Auth.isSignedIn()) save(what);
+  }
+
+  function markSaved(id) {
+    main.querySelectorAll('[data-save]').forEach(b => {
+      if (id !== 'all' && b.dataset.save !== id) return;
+      b.disabled = true; b.classList.add('on'); b.querySelector('span').textContent = 'Saved';
+    });
+    if ([...main.querySelectorAll('[data-save]')].every(b => b.disabled)) { const all = document.getElementById('save-all'); all.disabled = true; all.querySelector('span').textContent = 'Saved to my list'; }
+  }
+
+  let busy = false;
+  async function save(id) {
+    if (!Auth.isSignedIn()) {
+      session.set(`${token} ${id}`);
+      try { sessionStorage.setItem('tab_return_url', location.pathname); } catch { /* private mode */ }
+      location.href = '/';
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    const { data, error } = await Api.call('share_save', { token, ...(id === 'all' ? {} : { restaurant_id: id }) });
+    busy = false; session.set('');
+    if (error) return showToast(error.status === 404 ? 'This list has changed. Reload the page to see it.' : error.code === 'network' ? 'No connection. Nothing was saved. Try again.' : error.message, 'error');
+    markSaved(id);
+    showToast(data.added ? `Saved ${data.added} ${data.added === 1 ? 'place' : 'places'} to your list` : 'Already on your list', 'success');
+  }
+  open();
+</script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Share your places - Tab</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 36'><rect x='1.5' y='1.5' width='27' height='30' rx='3' fill='%23B8872A' fill-opacity='0.15' stroke='%23B8872A' stroke-width='2'/><path d='M7 12h16M7 18h16M7 24h10' stroke='%23B8872A' stroke-width='2.5' stroke-linecap='round'/></svg>" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/share.css" />
+</head>
+<body>
+<main class="share">
+  <a class="share-back" href="/guide"><span data-icon="chevron-left"></span>Guide</a>
+  <h1>Share your places</h1>
+  <div id="form" class="share" style="padding:0" hidden>
+    <div class="share-part" id="city-part" hidden><label class="share-label" for="city">City</label><select class="share-input" id="city"></select></div>
+    <div class="share-part"><label class="share-label" for="title">Title</label><input class="share-input" id="title" maxlength="80" autocomplete="off" enterkeyhint="done" /></div>
+    <div class="share-part"><span class="share-label" id="what-l">What to send</span>
+      <div class="segmented" id="include" role="group" aria-labelledby="what-l"><button type="button" data-v="both">Both</button><button type="button" data-v="been">Been there</button><button type="button" data-v="want">Want to try</button></div></div>
+    <div class="share-part"><h2>Show</h2>
+      <div class="share-card" id="show">
+        <label class="switch" id="whose-row" hidden><span>Both of our ratings<small id="whose-hint"></small></span><input type="checkbox" role="switch" data-k="whose" checked /></label>
+        <label class="switch"><span>Dishes and dish ratings</span><input type="checkbox" role="switch" data-k="dishes" checked /></label>
+        <label class="switch"><span>Photos</span><input type="checkbox" role="switch" data-k="photos" checked /></label>
+        <label class="switch"><span>Prices</span><input type="checkbox" role="switch" data-k="prices" /></label>
+        <label class="switch"><span id="notes-l">Notes</span><input type="checkbox" role="switch" data-k="notes" aria-describedby="notes-h" /></label>
+      </div>
+      <p class="share-hint" id="notes-h">Notes you mark private never go. Neither do receipts, totals, dates or phone numbers.</p></div>
+    <details class="share-card share-places" id="places"><summary><span id="places-n"></span><span data-icon="chevron-down"></span></summary>
+      <button type="button" class="share-all" id="all"></button><div id="picks"></div></details>
+    <div class="share-part"><h2>Preview</h2><div class="share-preview sh-list" id="preview" style="width:100%"></div></div>
+    <div class="share-part">
+      <div class="share-acts" id="acts"><button type="button" class="pill" data-send="link"><span data-icon="link"></span>Send link</button><button type="button" class="pill soft" data-send="picture"><span data-icon="image"></span>Send picture</button><button type="button" class="pill soft" data-send="pdf"><span data-icon="file-text"></span>Send PDF</button></div>
+      <div class="share-ready" id="ready" hidden></div>
+      <p class="share-hint" id="status" role="status"></p>
+      <p class="share-hint">A link stays up to date and you can turn it off. A picture or a PDF stays as it is once sent.</p></div>
+  </div>
+  <div id="problem" class="share-empty" role="status">Loading your places...</div>
+  <section class="share-part" id="links-part" hidden><h2>Links you've shared</h2><div class="share-card" id="links"></div></section>
+</main>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/share-list.js"></script>
+<script src="/js/share-image.js"></script>
+<script src="/js/share-pdf.js"></script>
+<script>
+  const args = new URLSearchParams(location.search);
+  const state = { city: args.get('city') || '', only: args.get('place') || '', include: 'both', whose: 'both', dishes: true, photos: true, prices: false, notes: false };
+  const off = new Set(); // places the person unticked
+  let full = null, typed = false, ask = 0, cities = [];
+
+  const options = () => { const { include, whose, dishes, photos, prices, notes } = state; return { include, whose, dishes, photos, prices, notes }; };
+  const title = () => $('title').value.trim() || $('title').placeholder;
+  const picked = () => full.places.filter(p => !off.has(p.id));
+  const view = () => ({ ...full, title: title(), places: picked() });
+
+  function problem(text, retry) {
+    $('form').hidden = true; $('problem').hidden = false; $('problem').textContent = text;
+    if (!retry) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.style.marginTop = '16px'; b.textContent = 'Try again';
+    b.addEventListener('click', retry); $('problem').append(document.createElement('br'), b);
+  }
+
+  async function load() {
+    const mine = ++ask;
+    clearReady();
+    const { data, error } = await Api.call('share_preview', { city_id: state.city, title: 'x', options: options() });
+    if (mine !== ask) return;
+    if (error) return problem(error.code === 'needs_account' ? 'Sign in with your phone number to share your places.' : error.code === 'network' ? 'No connection. Check it and try again.' : 'Your places did not load.', load);
+    if (state.only) { // arrived from one place: start with just that one
+      if (data.places.some(p => p.id === state.only)) data.places.forEach(p => { if (p.id !== state.only) off.add(p.id); });
+      const one = data.places.find(p => p.id === state.only); state.only = '';
+      if (one && !typed) { $('title').value = `Try ${one.name}`.slice(0, 80); typed = true; }
+    }
+    full = data;
+    $('problem').hidden = true; $('form').hidden = false;
+    $('title').placeholder = `Where to eat in ${data.city}`;
+    if (!typed) $('title').value = $('title').placeholder;
+    $('whose-row').hidden = !data.partner; $('whose-hint').textContent = data.partner ? `Yours and ${data.partner}'s. Off sends only yours.` : '';
+    $('notes-l').textContent = data.partner && state.whose === 'both' ? 'Our notes' : 'My notes';
+    drawPicks(); drawPreview();
+  }
+
+  function drawPicks() {
+    $('picks').innerHTML = full.places.map(p => `<label class="pick">${photoTile(p.photo_url, p.name).replace('<img ', '<img crossorigin="anonymous" ').replace(/alt="[^"]*"/, 'alt=""')}<span class="pick-text"><b>${escHtml(p.name)}</b><small>${escHtml(ShareList.scoreLine(full, p) || ShareList.meta(p))}</small></span><input type="checkbox" data-id="${escHtml(p.id)}"${off.has(p.id) ? '' : ' checked'} /></label>`).join('');
+    count();
+  }
+  function count() {
+    const n = picked().length, all = full.places.length;
+    $('places').hidden = !all;
+    $('places-n').textContent = n === all ? (all === 1 ? '1 place' : `All ${all} places`) : `${n} of ${all} places`;
+    $('all').textContent = n === all ? 'Untick all' : 'Tick all';
+  }
+  function drawPreview() {
+    const v = view(), show = v.places.slice(0, 2), more = v.places.length - show.length, el = $('preview');
+    el.innerHTML = v.places.length
+      ? `${ShareList.heroHtml(v, 'h3')}<div class="sh-places">${show.map(p => ShareList.placeHtml(v, p, false)).join('')}</div>${more ? `<p class="share-more">and ${more} more ${more === 1 ? 'place' : 'places'}</p>` : ''}`
+      : `<p class="share-empty">${full.places.length ? 'Tick at least one place to share.' : 'No places here yet. Log a visit or save a place first.'}</p>`;
+    el.querySelector('.sh-title')?.classList.toggle('long', v.title.length > 30);
+    ShareList.watchPhotos(el);
+    $('acts').querySelectorAll('button').forEach(b => { b.disabled = !v.places.length; });
+    $('include').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.include)));
+  }
+
+  // ── Sending ───────────────────────────────────────────────
+  // Phones only open the share sheet right after a tap. If making the file took too long, a second tap sends it.
+  let job = 0;
+  function clearReady() { job++; $('ready').hidden = true; $('acts').hidden = false; $('status').textContent = ''; }
+  const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'places';
+  const canSend = d => { try { return !!navigator.share && (!d.files || !!navigator.canShare?.({ files: d.files })); } catch { return false; } };
+
+  async function deliver(d, note) { // d = { files } or { title, url }
+    if (canSend(d)) {
+      if (navigator.userActivation && !navigator.userActivation.isActive) return ready(d, note);
+      try { await navigator.share(d); clearReady(); $('status').textContent = note; } catch (e) {
+        if (e.name === 'AbortError') { clearReady(); $('status').textContent = note; } else if (e.name === 'NotAllowedError') ready(d, note); else keep(d, note);
+      }
+    } else keep(d, note);
+  }
+  function ready(d, note) {
+    $('acts').hidden = true; $('ready').hidden = false; $('status').textContent = note;
+    $('ready').innerHTML = `<button type="button" class="pill">${icon('share')}Ready: send it</button><button type="button" class="pill soft">Cancel</button>`;
+    const [go, stop] = $('ready').children;
+    go.addEventListener('click', () => deliver(d, note)); stop.addEventListener('click', clearReady); go.focus();
+  }
+  // No share sheet here (most computers): save the files, or copy the link.
+  async function keep(d, note) {
+    clearReady();
+    if (d.url) {
+      try { await navigator.clipboard.writeText(d.url); $('status').textContent = 'Link copied. Paste it into a message.'; }
+      catch {
+        $('ready').hidden = false; $('ready').innerHTML = `<label class="share-label" for="copy-me">Copy this link</label><input class="share-input" id="copy-me" readonly value="${escHtml(d.url)}" />`;
+        $('copy-me').addEventListener('focus', e => e.target.select()); $('copy-me').focus();
+      }
+      return;
+    }
+    for (const f of d.files) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000); await new Promise(r => setTimeout(r, 250));
+    }
+    $('status').textContent = `${d.files.length > 1 ? `${d.files.length} files` : 'File'} saved to your downloads. ${note}`.trim();
+  }
+
+  const made = new Map(); // the same choices give the same link again
+  async function send(kind) {
+    clearReady();
+    const mine = job, v = view(), name = slug(v.title), stale = () => mine !== job, say = t => { if (!stale()) $('status').textContent = t; };
+    $('acts').querySelectorAll('button').forEach(b => { b.disabled = true; });
+    try {
+      let d, note = '';
+      if (kind === 'link') {
+        say('Making your link...');
+        const args = { city_id: state.city, title: v.title, options: { ...options(), ...(v.places.length < full.places.length ? { ids: v.places.map(p => p.id) } : {}) } }, key = JSON.stringify(args);
+        if (!made.has(key)) {
+          const { data, error } = await Api.call('share_create', args);
+          if (error) return say(error.code === 'network' ? 'No connection. The link was not made. Try again.' : error.message);
+          made.set(key, data.token); drawLinks();
+        }
+        d = { title: v.title, url: `${location.origin}/r/${made.get(key)}` };
+      } else if (kind === 'picture') {
+        const { blobs, left } = await ShareImage.make(v, (i, n) => say(n > 1 ? `Making picture ${i} of ${n}...` : 'Making your picture...'));
+        d = { files: blobs.map((b, i) => new File([b], blobs.length > 1 ? `${name}-${i + 1}.jpg` : `${name}.jpg`, { type: 'image/jpeg' })) };
+        if (left) note = `The pictures hold the first ${ShareImage.LIMIT} places. Send a link or a PDF for the other ${left}.`;
+      } else {
+        const blob = await SharePdf.make(v, (i, n) => say(n > 1 ? `Making page ${i} of ${n}...` : 'Making your PDF...'));
+        d = { files: [new File([blob], `${name}.pdf`, { type: 'application/pdf' })] };
+      }
+      if (!stale()) await deliver(d, note);
+    } catch (e) { console.error(e); say('That did not work. Try again, or send a link instead.'); } finally {
+      $('acts').querySelectorAll('button').forEach(b => { b.disabled = !picked().length; });
+    }
+  }
+
+  // ── Links you've shared ───────────────────────────────────
+  async function drawLinks() {
+    const { data } = await Api.call('share_mine');
+    $('links-part').hidden = !data?.length;
+    $('links').innerHTML = (data || []).map(l => `<div class="link-row" data-id="${escHtml(l.id)}" data-token="${escHtml(l.token)}"><b>${escHtml(l.title)}</b><small>Made ${escHtml(new Date(l.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</small>
+      <div class="link-acts"><button type="button" data-do="copy" aria-label="Copy the link to ${escHtml(l.title)}">${icon('copy', 18)}Copy link</button><button type="button" class="off" data-do="off" aria-label="Turn off ${escHtml(l.title)}">${icon('eye-off', 18)}Turn off</button></div></div>`).join('');
+  }
+  $('links').addEventListener('click', async e => {
+    const b = e.target.closest('[data-do]'); if (!b) return;
+    const row = b.closest('.link-row'), url = `${location.origin}/r/${row.dataset.token}`;
+    if (b.dataset.do === 'copy') { try { await navigator.clipboard.writeText(url); showToast('Link copied', 'success'); } catch { prompt('Copy this link', url); } return; }
+    if (!await confirmDialog({ title: 'Turn this link off?', message: 'Anyone who opens it will see that the list is not available. You cannot turn it back on, but you can make a new one.', confirmLabel: 'Turn off', danger: true })) return;
+    const { error } = await Api.call('share_revoke', { id: row.dataset.id });
+    if (error && error.status !== 404) return showToast('The link is still on. Try again.', 'error');
+    for (const [k, v] of made) if (v === row.dataset.token) made.delete(k);
+    showToast('Link turned off', 'success'); drawLinks();
+  });
+
+  // ── Controls ──────────────────────────────────────────────
+  $('title').addEventListener('input', () => { typed = !!$('title').value.trim(); clearReady(); drawPreview(); });
+  $('include').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { state.include = b.dataset.v; load(); } });
+  $('show').addEventListener('change', e => { const k = e.target.dataset.k; state[k] = k === 'whose' ? (e.target.checked ? 'both' : 'me') : e.target.checked; load(); });
+  $('picks').addEventListener('change', e => { const id = e.target.dataset.id; if (e.target.checked) off.delete(id); else off.add(id); clearReady(); count(); drawPreview(); });
+  $('all').addEventListener('click', () => { const none = picked().length === full.places.length; full.places.forEach(p => none ? off.add(p.id) : off.delete(p.id)); clearReady(); drawPicks(); drawPreview(); });
+  $('acts').addEventListener('click', e => { const b = e.target.closest('[data-send]'); if (b) send(b.dataset.send); });
+  $('city').addEventListener('change', () => { state.city = $('city').value; off.clear(); if (!typed) $('title').value = ''; load(); });
+
+  (async () => {
+    if (!Auth.requireAuth()) return;
+    const { data } = await Api.call('cities_list');
+    cities = (data || []).filter(c => c.mine || c.id === state.city);
+    if (!state.city) state.city = cities[0]?.id || '';
+    if (!state.city) return problem('Add a city to your guide first, then come back to share it.');
+    if (cities.length > 1) { $('city').innerHTML = cities.map(c => `<option value="${escHtml(c.id)}">${escHtml(c.name)}</option>`).join(''); $('city').value = state.city; $('city-part').hidden = false; }
+    drawLinks(); await load();
+  })();
+</script>
+</body>
+</html>
