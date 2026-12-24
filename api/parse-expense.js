@@ -63,12 +63,12 @@ export default async function handler(req, res) {
     if (!text || typeof text !== 'string' || text.length > 500) {
       return res.status(400).json({ error: 'Describe the expense in a sentence' });
     }
-    const memberList = Array.isArray(members) ? members.slice(0, 30).map(String) : [];
+    const memberList = Array.isArray(members) ? members.slice(0, 30).map(m => String(m).slice(0, 120)) : [];
 
     const response = await client.messages.create({
       model: 'claude-haiku-4-5-20251001',
       max_tokens: 400,
-      system: systemPrompt(memberList, me),
+      system: systemPrompt(memberList, String(me ?? '').slice(0, 120)),
       messages: [{ role: 'user', content: text }],
     });
 

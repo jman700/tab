@@ -102,6 +102,11 @@ test('group rules on the server', async (t) => {
   const pay = (tok, over = {}) => h.api(tok, 'settlement_add', { group_id: G, settlement: { paid_by: A, paid_to: S, amount: 12.5, currency: 'EUR', method: 'cash', ...over } });
   assert.equal((await h.api(a, 'group_member_add', { id: G, phone: P, name: "Pat O'Brien" })).status, 200);
 
+  await t.test('adding someone who is already in never renames them', async () => {
+    assert.equal((await h.api(s, 'group_member_add', { id: G, phone: A, name: 'Not Alex' })).status, 200);
+    assert.equal((await h.sql('select display_name from tab.group_members where group_id = $1 and phone = $2', [G, A]))[0].display_name, 'Alex');
+  });
+
   await t.test('expenses must add up and name members', async () => {
     assert.equal((await saveExp(s)).status, 200);
     assert.equal((await saveExp(s, {}, [{ phone: A, amount: 10 }])).error.code, 'split_mismatch');
