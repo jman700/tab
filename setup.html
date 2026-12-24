@@ -388,7 +388,7 @@
   const keepsOldTip = () => !!editId && S.tip.local > 0; // no rate today: the dollars were already converted when the bill was made
   function renderTipNote() {
     let s = tipNote;
-    if (S.tip.mode === 'usd') s = usdRate ? `$${S.tip.usd} is ${money(S.tip.usd * usdRate)} today.` : usdRate === null ? 'Looking up the exchange rate.'
+    if (S.tip.mode === 'usd') s = usdRate && !S.tip.usd ? '' : usdRate ? `$${S.tip.usd} is ${money(S.tip.usd * usdRate)} today.` : usdRate === null ? 'Looking up the exchange rate.'
       : keepsOldTip() ? `There is no dollar rate for ${S.currency} right now, so the tip stays at ${money(S.tip.local)}.` : `There is no dollar rate for ${S.currency} right now. Enter the tip in ${S.currency}.`;
     setText('tip-note', s); toggle('tip-note', !!s);
   }

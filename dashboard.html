@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tab — Your Bills</title>
+  <title>Bills | Tab</title>
   <meta name="description" content="Your Tab bills dashboard." />
   <meta name="theme-color"   content="#B8872A" />
-  <meta property="og:title" content="Tab — Your Bills" />
+  <meta property="og:title" content="Your Bills | Tab" />
   <meta property="og:description" content="Snap a receipt, claim your items, settle in one tap." />
   <meta property="og:image" content="https://tab-gray.vercel.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -32,116 +32,72 @@
       tab
     </a>
     <div class="header-actions">
-      <span id="user-greeting" style="font-size:14px;color:var(--text-2);"></span>
-      <a href="/profile.html" class="btn btn-ghost btn-sm">Profile</a>
       <a href="/admin.html" class="btn btn-ghost btn-sm hidden" id="admin-link">Admin</a>
-      <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="logout-btn" style="margin-right:-14px;">Sign out</button>
     </div>
   </div>
 </header>
 
 <main class="container dash-page page" id="main">
 
-  <!-- Tab bar -->
-  <div class="dash-tab-bar" id="dash-tabs">
-    <button type="button" class="dash-tab active" data-tab="bills">Bills</button>
-    <button type="button" class="dash-tab"        data-tab="groups">Groups</button>
+  <div class="dash-tab-bar" role="tablist" aria-label="Bills and groups">
+    <button type="button" class="dash-tab" role="tab" id="tab-btn-bills"  data-tab="bills"  aria-controls="tab-bills">Bills</button>
+    <button type="button" class="dash-tab" role="tab" id="tab-btn-groups" data-tab="groups" aria-controls="tab-groups">Groups</button>
   </div>
 
-  <input class="input" id="dash-search" type="search" placeholder="Search bills and groups…"
-         style="margin-bottom:16px;padding:9px 14px;font-size:14px;" autocomplete="off" />
+  <input class="input" id="dash-search" type="search" placeholder="Search bills and groups" aria-label="Search bills and groups"
+         style="margin-bottom:22px;" autocomplete="off" />
 
-  <!-- ── Bills pane ─────────────────────────────────────── -->
-  <div id="tab-bills">
+  <!-- Bills -->
+  <div id="tab-bills" role="tabpanel" aria-labelledby="tab-btn-bills">
     <div class="dash-head">
       <div>
-        <h1>Your Bills</h1>
-        <p id="dash-subtitle" class="mt-4">&nbsp;</p>
+        <h1>Your bills</h1>
+        <p id="dash-subtitle">&nbsp;</p>
       </div>
-      <button class="btn btn-primary" id="new-bill-btn" style="flex-shrink:0;">
-        + New Bill
-      </button>
+      <a class="btn btn-primary" href="/setup" style="flex-shrink:0;"><span data-icon="plus"></span>New bill</a>
     </div>
-
-    <!-- Active Bills -->
-    <div id="active-section">
-      <div class="section-divider"><h2>Active</h2></div>
-      <div id="active-bills" aria-live="polite">
-        <!-- skeleton shown while loading -->
-        <div class="bill-card-skeleton">
-          <div class="skeleton" style="height:18px;width:55%;margin-bottom:10px;"></div>
-          <div class="skeleton" style="height:13px;width:38%;margin-bottom:14px;"></div>
-          <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;justify-content:space-between;">
-            <div class="skeleton" style="height:13px;width:30%;"></div>
-            <div class="skeleton" style="height:18px;width:18%;"></div>
-          </div>
-        </div>
-        <div class="bill-card-skeleton mt-8">
-          <div class="skeleton" style="height:18px;width:45%;margin-bottom:10px;"></div>
-          <div class="skeleton" style="height:13px;width:30%;margin-bottom:14px;"></div>
-          <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;justify-content:space-between;">
-            <div class="skeleton" style="height:13px;width:25%;"></div>
-            <div class="skeleton" style="height:18px;width:20%;"></div>
-          </div>
-        </div>
-      </div>
+    <div class="section-divider"><h2>Active</h2></div>
+    <div id="active-bills">
+      <div class="bill-card-skeleton"><div class="skeleton" style="height:24px;width:55%;margin-bottom:12px;"></div><div class="skeleton" style="height:14px;width:38%;margin-bottom:16px;"></div><div class="skeleton" style="height:24px;width:100%;"></div></div>
+      <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:24px;width:45%;margin-bottom:12px;"></div><div class="skeleton" style="height:14px;width:30%;margin-bottom:16px;"></div><div class="skeleton" style="height:24px;width:100%;"></div></div>
     </div>
-
-    <!-- Closed Bills (accordion) -->
-    <div id="closed-section" class="mt-24">
-      <div class="section-divider">
-        <h2 class="accordion-head" id="closed-accordion-head">
-          Closed<span class="accordion-count" id="closed-count"></span>
-          <span class="accordion-chevron" id="closed-chevron">›</span>
-        </h2>
-      </div>
-      <div class="accordion-body" id="closed-bills"></div>
+    <div id="closed-bills-section" class="mt-24 hidden">
+      <h2><button type="button" class="accordion-head" style="width:100%;" aria-expanded="false" aria-controls="closed-bills" data-accordion="closed-bills"><span>Closed <span class="accordion-count" id="closed-bills-count"></span></span><span class="accordion-chevron" data-icon="chevron-right"></span></button></h2>
+      <div class="accordion-body mt-8" id="closed-bills"></div>
     </div>
-  </div><!-- /tab-bills -->
+  </div>
 
-  <!-- ── Groups pane ────────────────────────────────────── -->
-  <div id="tab-groups" style="display:none;">
+  <!-- Groups -->
+  <div id="tab-groups" class="hidden" role="tabpanel" aria-labelledby="tab-btn-groups">
     <div class="dash-head">
-      <div><h1>Groups</h1></div>
-      <button class="btn btn-primary" id="new-group-btn" style="flex-shrink:0;">
-        + New Group
-      </button>
+      <div><h1>Groups</h1><p>Trips, homes and anything you share for a while.</p></div>
+      <button type="button" class="btn btn-primary" id="new-group-btn" style="flex-shrink:0;"><span data-icon="plus"></span>New group</button>
     </div>
-
-    <div id="groups-list">
-      <div class="bill-card-skeleton">
-        <div class="skeleton" style="height:18px;width:45%;margin-bottom:10px;"></div>
-        <div class="skeleton" style="height:13px;width:28%;"></div>
-      </div>
+    <div id="active-groups">
+      <div class="bill-card-skeleton"><div class="skeleton" style="height:24px;width:45%;margin-bottom:12px;"></div><div class="skeleton" style="height:14px;width:28%;"></div></div>
     </div>
-
-    <!-- Closed Groups (accordion) -->
-    <div id="closed-groups-section" class="mt-24" style="display:none;">
-      <div class="section-divider">
-        <h2 class="accordion-head" id="closed-groups-head">
-          Closed Groups<span class="accordion-count" id="closed-groups-count"></span>
-          <span class="accordion-chevron" id="closed-groups-chevron">›</span>
-        </h2>
-      </div>
-      <div class="accordion-body" id="closed-groups-list"></div>
+    <div id="closed-groups-section" class="mt-24 hidden">
+      <h2><button type="button" class="accordion-head" style="width:100%;" aria-expanded="false" aria-controls="closed-groups" data-accordion="closed-groups"><span>Finalized <span class="accordion-count" id="closed-groups-count"></span></span><span class="accordion-chevron" data-icon="chevron-right"></span></button></h2>
+      <div class="accordion-body mt-8" id="closed-groups"></div>
     </div>
-  </div><!-- /tab-groups -->
+  </div>
 
+  <p class="hint hidden" id="no-match" role="status" style="text-align:center;padding:24px 0;"></p>
 </main>
 
-<!-- New Group Sheet -->
+<!-- New group sheet -->
 <div class="sheet-backdrop" id="new-group-backdrop" style="display:none;"></div>
 <div class="sheet" id="new-group-sheet" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;">New Group</h2>
-    <button class="btn btn-ghost btn-sm" id="close-new-group-btn">✕</button>
+  <div class="sheet-head">
+    <h2>New group</h2>
+    <button type="button" class="btn-icon" id="close-new-group-btn" aria-label="Close"><span data-icon="x"></span></button>
   </div>
-  <div class="field">
-    <label for="group-name-input">Group Name</label>
-    <input class="input" id="group-name-input" type="text" placeholder="Trip to Mexico, Apartment…" autocomplete="off" />
-  </div>
-  <button class="btn btn-primary btn-full mt-16" id="create-group-btn">Create Group</button>
+  <form id="new-group-form">
+    <div class="field"><label for="group-name-input">Group name</label><input class="input" id="group-name-input" type="text" maxlength="120" placeholder="Beach weekend" autocomplete="off" /></div>
+    <button type="submit" class="btn btn-primary btn-full mt-16" id="create-group-btn">Create group</button>
+  </form>
 </div>
 
 <script src="/js/vendor/supabase-2.58.0.js"></script>
@@ -153,281 +109,165 @@
 <script src="/js/groups.js"></script>
 <script>
   const user = Auth.requireAuth();
-  if (!user) throw new Error('Not authenticated');
+  if (!user) throw new Error('Not signed in');
 
-  $('user-greeting').textContent = user.name;
+  const toggle = (id, on) => $(id).classList.toggle('hidden', !on);
+  const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-  $('logout-btn').addEventListener('click', () => {
-    Auth.logout();
-    navigateTo('/');
+  // ── Tabs: /dashboard.html?tab=groups (older links used #groups) ──
+  function showTab(tab) {
+    for (const t of ['bills', 'groups']) {
+      toggle(`tab-${t}`, t === tab);
+      $(`tab-btn-${t}`).classList.toggle('active', t === tab);
+      $(`tab-btn-${t}`).setAttribute('aria-selected', t === tab);
+      $(`tab-btn-${t}`).tabIndex = t === tab ? 0 : -1;
+    }
+    document.title = `${tab === 'groups' ? 'Groups' : 'Bills'} | Tab`;
+    setNavActive(tab);
+    filter();
+  }
+  const tabNow = () => (new URLSearchParams(location.search).get('tab') || location.hash.slice(1)) === 'groups' ? 'groups' : 'bills';
+  function pick(tab) { history.replaceState(null, '', tab === 'groups' ? '?tab=groups' : location.pathname); showTab(tab); }
+  $$('.dash-tab').forEach(b => {
+    b.addEventListener('click', () => pick(b.dataset.tab));
+    b.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const other = b.dataset.tab === 'bills' ? 'groups' : 'bills';
+      pick(other); $(`tab-btn-${other}`).focus();
+    });
   });
 
-  $('new-bill-btn').addEventListener('click', () => navigateTo('/setup.html'));
-
-  // ── Load Bills ───────────────────────────────────────────
-  async function loadBills() {
-    try {
-      // One call: your bills (created or joined, not in a group) with their items, guests and claims.
-      const { data: allBills, error } = await Api.call('bills_mine');
-      if (error) throw error;
-
-      renderDashboard(allBills || [], (allBills || []).filter(b => b._owned));
-    } catch (err) {
-      console.error(err);
-      setHTML('active-bills', `
-        <div class="error-state">
-          <h3>Could not load bills</h3>
-          <p>Check your connection and <a href="" style="color:var(--accent);">refresh</a>.</p>
-        </div>
-      `);
-    }
-  }
-
-  // ── Render ───────────────────────────────────────────────
-  async function renderDashboard(allBills, ownedBills) {
-    const active = allBills.filter(b => b.status === 'active' || b.status === 'setup');
-    const closed = allBills.filter(b => b.status === 'closed');
-
-    setText('dash-subtitle', `${allBills.length} bill${allBills.length !== 1 ? 's' : ''} total`);
-
-    if (active.length === 0) {
-      setHTML('active-bills', `
-        <div class="empty">
-          <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></div>
-          <h3>No active bills</h3>
-          <p>Create a new bill to split a receipt with friends.</p>
-        </div>
-      `);
-    } else {
-      const cards = await Promise.all(active.map(b => renderBillCard(b, ownedBills)));
-      setHTML('active-bills', cards.join(''));
-    }
-
-    setText('closed-count', closed.length > 0 ? ` (${closed.length})` : '');
-
-    if (closed.length > 0) {
-      const cards = await Promise.all(closed.map(b => renderBillCard(b, ownedBills)));
-      setHTML('closed-bills', cards.join(''));
-    } else {
-      setHTML('closed-bills', `<p style="font-size:14px;color:var(--text-muted);padding:12px 0;">No closed bills yet.</p>`);
-    }
-
-    $('closed-accordion-head').addEventListener('click', () => {
-      const body    = $('closed-bills');
-      const chevron = $('closed-chevron');
-      const isOpen  = body.classList.toggle('open');
-      chevron.classList.toggle('open', isOpen);
-    });
-
-    $$('.bill-card:not(.group-card)').forEach(card => {
-      const id     = card.dataset.id;
-      const status = card.dataset.status;
-      card.addEventListener('click', () => {
-        navigateTo(status === 'setup' ? `/setup/${id}` : `/bill/${id}`);
-      });
-    });
-  }
-
-  async function renderBillCard(bill, ownedBills) {
-    const isOwner = ownedBills.some(b => b.id === bill.id);
-    const allClaims = bill.claims || [];
-    const items     = bill.items  || [];
-    const guests    = bill.guests || [];
-    const guestCount = guests.length;
-    const myShare = getPersonShare(user.phone, allClaims, items, guests, bill);
-
-    const badgeClass = bill.status === 'active' ? 'badge-active'
-                     : bill.status === 'setup'  ? 'badge-setup'
-                     : 'badge-closed';
-    const badgeLabel = bill.status === 'active' ? 'Active'
-                     : bill.status === 'setup'  ? 'Setting up'
-                     : 'Closed';
-
-    // Claim progress (active bills only)
-    const totalUnits   = items.reduce((s, i) => s + (i.quantity || 1), 0);
-    const claimedUnits = new Set(allClaims.map(c => `${c.item_id}-${c.unit_index}`)).size;
-    const pct          = totalUnits > 0 ? Math.min(100, claimedUnits / totalUnits * 100) : 0;
-    const progressHtml = (bill.status === 'active' && totalUnits > 0) ? `
-        <div style="display:flex;align-items:center;gap:8px;margin:10px 0 2px;">
-          <div style="flex:1;height:4px;border-radius:2px;background:var(--surface-2);overflow:hidden;">
-            <div style="height:100%;width:${pct}%;border-radius:2px;background:${pct >= 100 ? 'var(--green)' : 'var(--accent)'};transition:width 0.3s;"></div>
-          </div>
-          <span style="font-size:11px;color:${pct >= 100 ? 'var(--green)' : 'var(--text-muted)'};flex-shrink:0;">${pct >= 100 ? 'All claimed' : `${claimedUnits}/${totalUnits} claimed`}</span>
-          ${pct >= 100 && isOwner ? `<button class="btn btn-secondary btn-sm" style="font-size:11px;padding:3px 10px;min-height:0;" onclick="event.stopPropagation(); quickCloseBill('${bill.id}', this)">Close</button>` : ''}
-        </div>` : '';
-
+  // ── Cards ────────────────────────────────────────────────
+  function billCard(b) {
+    const currency = b.currency || 'USD', s = getBillShares(b.claims, b.items, b.guests, b), mine = s.owes[user.phone] || 0;
+    const active = b.status === 'active', url = b.status === 'setup' ? `/setup/${b.id}` : `/bill/${b.id}`;
+    const badge = active ? ['active', 'Active'] : b.status === 'setup' ? ['setup', 'Setting up'] : ['closed', 'Closed'];
+    const claimed = s.units - s.unclaimedUnits;
     return `
-      <div class="bill-card fade-up" data-id="${bill.id}" data-status="${bill.status}">
+      <div class="bill-card" data-name="${escHtml(b.name.toLowerCase())}">
         <div class="bill-card-top">
-          <div class="bill-card-name">${escHtml(bill.name)}</div>
-          <span class="badge ${badgeClass}">${badgeLabel}</span>
+          <h3 class="bill-card-name"><a href="${url}">${escHtml(b.name)}</a></h3>
+          <span class="badge badge-${badge[0]}">${badge[1]}</span>
         </div>
         <div class="bill-card-meta">
-          <span>${formatDateShort(bill.created_at)}</span>
-          <span>${guestCount} guest${guestCount !== 1 ? 's' : ''}</span>
-          ${isOwner ? '<span>You created this</span>' : ''}
+          <span>${formatDateShort(b.created_at)}</span><span>${plural(b.guests.length, 'guest')}</span>${b._owned ? '<span>You made this</span>' : ''}
         </div>
-        ${progressHtml}
+        ${active && s.units ? `
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;${s.allClaimed ? '--c:var(--green);' : '--c:var(--accent);'}">
+          <div class="bar" style="flex:1;"><i style="width:${claimed / s.units * 100}%;"></i></div>
+          <span style="font-size:14px;flex:none;color:${s.allClaimed ? 'var(--green)' : 'var(--text-2)'};">${s.allClaimed ? 'All claimed' : `${claimed} of ${s.units} claimed`}</span>
+          ${s.allClaimed && b._owned ? `<button type="button" class="btn btn-secondary btn-sm" data-close-bill="${b.id}" aria-label="Close ${escHtml(b.name)}">Close</button>` : ''}
+        </div>` : ''}
         <div class="bill-card-footer">
-          <span class="bill-card-yours">
-            ${myShare > 0 ? `Your share: ${fmtCurrency(myShare, bill.currency || 'USD')}` : '&nbsp;'}
-          </span>
-          <span class="bill-card-total">${fmtCurrency(bill.grand_total, bill.currency || 'USD')}</span>
+          <span class="bill-card-yours">${mine > 0 ? `Your share ${fmtCurrency(mine, currency)}` : ''}</span>
+          <span class="bill-card-total">${fmtCurrency(b.items.length ? s.total : b.grand_total, currency)}</span>
         </div>
-      </div>
-    `;
+      </div>`;
   }
-
-  // Quick-close from a fully-claimed bill card
-  async function quickCloseBill(id, btn) {
-    if (!(await confirmDialog({ title: 'Close this bill?', message: 'Everything is claimed — closing locks it in. You can reopen later.', confirmLabel: 'Close Bill' }))) return;
-    btn.disabled = true;
-    const { error } = await Api.call('bill_status', { id, status: 'closed' });
-    if (error) { btn.disabled = false; return showToast('Could not close bill', 'error'); }
-    logActivity({ billId: id, verb: 'closed' });
-    showToast('Bill closed', 'success');
-    loadBills();
-  }
-  window.quickCloseBill = quickCloseBill;
-
-  loadBills();
-
-  // ── Search — client-side filter over rendered cards ────────
-  $('dash-search').addEventListener('input', () => {
-    const q = $('dash-search').value.trim().toLowerCase();
-    $$('#active-bills .bill-card, #closed-bills .bill-card, #groups-list .bill-card, #groups-list .group-card, #closed-groups-list .bill-card, #closed-groups-list .group-card').forEach(card => {
-      const name = card.querySelector('.bill-card-name, .group-card-name')?.textContent?.toLowerCase() || card.textContent.toLowerCase();
-      card.style.display = !q || name.includes(q) ? '' : 'none';
-    });
-  });
-
-  // ── Groups ───────────────────────────────────────────────
-  function attachGroupCardListeners(container) {
-    [...container.querySelectorAll('.group-card')].forEach(card => {
-      card.addEventListener('click', () => navigateTo(`/group.html?id=${encodeURIComponent(card.dataset.id)}`));
-    });
-  }
-
-  async function loadGroups() {
-    const { data, error } = await Groups.getMyGroups(user.phone);
-    if (error) {
-      console.error('loadGroups failed:', error);
-      setHTML('groups-list', '<p style="font-size:14px;color:var(--text-muted);">Could not load groups.</p>');
-      return;
-    }
-
-    const active = (data || []).filter(g => !g.closed_at);
-    const closed = (data || []).filter(g => !!g.closed_at);
-
-    // Active groups
-    if (active.length === 0) {
-      setHTML('groups-list', `
-        <div class="empty">
-          <div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
-          <h3>No groups yet</h3>
-          <p>Create a group to track shared expenses over time.</p>
-        </div>
-      `);
-    } else {
-      setHTML('groups-list', active.map(renderGroupCard).join(''));
-      attachGroupCardListeners($('groups-list'));
-    }
-
-    // Closed groups accordion
-    if (closed.length > 0) {
-      $('closed-groups-section').style.display = '';
-      setText('closed-groups-count', ` (${closed.length})`);
-      setHTML('closed-groups-list', closed.map(renderGroupCard).join(''));
-      attachGroupCardListeners($('closed-groups-list'));
-      $('closed-groups-head').addEventListener('click', () => {
-        const body    = $('closed-groups-list');
-        const chevron = $('closed-groups-chevron');
-        const isOpen  = body.classList.toggle('open');
-        chevron.classList.toggle('open', isOpen);
-      });
-    }
-  }
-
-  function renderGroupCard(group) {
-    const closed = !!group.closed_at;
-    const badge  = closed
-      ? '<span class="badge badge-closed">Closed</span>'
-      : '<span class="badge badge-active">Group</span>';
-    return `
-      <div class="bill-card fade-up group-card" data-id="${escHtml(group.id)}" style="cursor:pointer;${closed ? 'opacity:0.7;' : ''}">
+  const groupCard = g => `
+      <div class="bill-card" data-name="${escHtml(g.name.toLowerCase())}">
         <div class="bill-card-top">
-          <div class="bill-card-name">${escHtml(group.name)}</div>
-          ${badge}
+          <h3 class="bill-card-name"><a href="/group.html?id=${encodeURIComponent(g.id)}">${escHtml(g.name)}</a></h3>
+          ${g.closed_at ? '<span class="badge badge-closed">Finalized</span>' : ''}
         </div>
-        <div class="bill-card-meta">
-          <span>${closed ? 'Closed ' + formatDateShort(group.closed_at) : 'Created ' + formatDateShort(group.created_at)}</span>
-        </div>
-      </div>
-    `;
+        <div class="bill-card-meta"><span>${g.closed_at ? `Finalized ${formatDateShort(g.closed_at)}` : `Started ${formatDateShort(g.created_at)}`}</span></div>
+      </div>`;
+  const empty = (ic, title, text) => `<div class="empty"><div class="empty-icon">${icon(ic, 34)}</div><h3>${title}</h3><p>${text}</p></div>`;
+
+  // ── Load: on opening the page and each time it comes back into view ──
+  // One failed refresh keeps what is on screen; only an empty page shows the error.
+  const loaded = {};
+  async function load(kind, op, card, isOpen, none) {
+    const { data, error } = await op();
+    if (error) {
+      if (loaded[kind]) return;
+      const signIn = error.code === 'needs_account';
+      return setHTML(`active-${kind}`, `<div class="error-state"><h3>${signIn ? 'Sign in to see this' : `Your ${kind} did not load`}</h3><p>${signIn ? 'This list needs an account.' : 'Check your connection and try again.'}</p>
+        <button type="button" class="btn btn-primary mt-16" data-again="${signIn ? 'signin' : 'load'}">${signIn ? 'Sign in' : 'Try again'}</button></div>`);
+    }
+    loaded[kind] = true;
+    const open = data.filter(isOpen), closed = data.filter(x => !isOpen(x));
+    if (kind === 'bills') setText('dash-subtitle', data.length ? `${open.length} active, ${closed.length} closed` : '');
+    setHTML(`active-${kind}`, open.map(card).join('') || none);
+    setHTML(`closed-${kind}`, closed.map(card).join(''));
+    setText(`closed-${kind}-count`, `(${closed.length})`);
+    toggle(`closed-${kind}-section`, closed.length > 0);
+    filter();
   }
+  let busy = false;
+  async function loadAll() {
+    if (busy) return;
+    busy = true;
+    await Promise.all([
+      load('bills', () => Api.call('bills_mine'), billCard, b => b.status !== 'closed', empty('receipt', 'No active bills', 'Start one from a receipt and send the link to the table.')),
+      load('groups', () => Groups.getMyGroups(), groupCard, g => !g.closed_at, empty('users', 'No open groups', 'Make one for a trip or a home to keep track of what everyone paid.')),
+    ]);
+    busy = false;
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAll(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) loadAll(); });
+  window.addEventListener('online', loadAll);
 
-  // New Group sheet
-  $('new-group-btn').addEventListener('click', () => {
-    $('group-name-input').value = '';
-    openSheet('new-group-backdrop', 'new-group-sheet');
-    setTimeout(() => $('group-name-input').focus(), 320);
+  // ── Closed lists and search ──────────────────────────────
+  const opened = {}; // opened by hand
+  function setOpen(id, on) {
+    const btn = document.querySelector(`[data-accordion="${id}"]`);
+    btn.setAttribute('aria-expanded', on);
+    btn.querySelector('.accordion-chevron').classList.toggle('open', on);
+    $(id).classList.toggle('open', on);
+  }
+  function filter() {
+    const q = $('dash-search').value.trim().toLowerCase();
+    $$('.bill-card').forEach(c => { c.style.display = c.dataset.name.includes(q) ? '' : 'none'; });
+    const hits = id => $$(`#${id} .bill-card`).filter(c => c.style.display !== 'none').length;
+    for (const id of ['closed-bills', 'closed-groups']) setOpen(id, q ? hits(id) > 0 : !!opened[id]); // a hit must not stay hidden
+    const [here, there] = $('tab-groups').classList.contains('hidden') ? ['bills', 'groups'] : ['groups', 'bills'];
+    const found = k => hits(`active-${k}`) + hits(`closed-${k}`);
+    toggle('no-match', !!q && !found(here));
+    setText('no-match', `No ${here} match.${found(there) ? ` There ${found(there) === 1 ? 'is 1' : `are ${found(there)}`} under ${there === 'groups' ? 'Groups' : 'Bills'}.` : ''}`);
+  }
+  $('dash-search').addEventListener('input', filter);
+
+  // ── Clicks ───────────────────────────────────────────────
+  $('main').addEventListener('click', async e => {
+    const acc = e.target.closest('[data-accordion]'), close = e.target.closest('[data-close-bill]'), retry = e.target.closest('[data-again]');
+    if (acc) { const id = acc.dataset.accordion; opened[id] = !$(id).classList.contains('open'); setOpen(id, opened[id]); }
+    if (retry) { if (retry.dataset.again === 'signin') Auth.goSignIn(); else { retry.disabled = true; loadAll(); } }
+    if (close) {
+      if (!(await confirmDialog({ title: 'Close this bill?', message: 'Everything is claimed. Closing locks it, and you can reopen it later.', confirmLabel: 'Close bill' }))) return;
+      close.disabled = true;
+      const id = close.dataset.closeBill, { error } = await Api.call('bill_status', { id, status: 'closed' });
+      if (error) { close.disabled = false; return showToast('The bill was not closed. Try again.', 'error'); }
+      logActivity({ billId: id, verb: 'closed' });
+      showToast('Bill closed', 'success');
+      loadAll();
+    }
   });
-  $('close-new-group-btn').addEventListener('click', () => closeSheet('new-group-backdrop', 'new-group-sheet'));
-  $('new-group-backdrop').addEventListener('click', () => closeSheet('new-group-backdrop', 'new-group-sheet'));
+  $('logout-btn').addEventListener('click', () => { Auth.logout(); navigateTo('/'); });
 
-  $('create-group-btn').addEventListener('click', async () => {
-    const name = $('group-name-input').value.trim();
-    if (!name) { showToast('Enter a group name', 'error'); return; }
-
-    const btn = $('create-group-btn');
+  // ── New group ────────────────────────────────────────────
+  const shut = () => closeSheet('new-group-backdrop', 'new-group-sheet');
+  $('new-group-btn').addEventListener('click', () => { $('new-group-form').reset(); openSheet('new-group-backdrop', 'new-group-sheet'); $('group-name-input').focus({ preventScroll: true }); });
+  $('close-new-group-btn').addEventListener('click', shut);
+  $('new-group-backdrop').addEventListener('click', shut);
+  $('new-group-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('group-name-input').value.trim(), btn = $('create-group-btn');
+    if (!name) return showToast('Give the group a name', 'error');
     btn.disabled = true;
-    btn.textContent = 'Creating…';
-
     const { data, error } = await Groups.createGroup(name, user.phone, user.name);
-
     btn.disabled = false;
-    btn.textContent = 'Create Group';
-
-    if (error) { showToast('Could not create group', 'error'); return; }
-
-    closeSheet('new-group-backdrop', 'new-group-sheet');
-    navigateTo(`/group.html?id=${data.id}`);
+    if (error) return showToast('The group was not made. Try again.', 'error');
+    navigateTo(`/group.html?id=${encodeURIComponent(data.id)}`);
   });
 
-  $('group-name-input').addEventListener('keydown', e => {
-    if (e.key === 'Enter') $('create-group-btn').click();
-  });
-
-  loadGroups();
-
-  // ── Tab switching ─────────────────────────────────────────
-  function switchDashTab(tab, updateHash = true) {
-    $('tab-bills').style.display  = tab === 'bills'  ? '' : 'none';
-    $('tab-groups').style.display = tab === 'groups' ? '' : 'none';
-    $$('.dash-tab').forEach(btn =>
-      btn.classList.toggle('active', btn.dataset.tab === tab)
-    );
-    if (updateHash) history.replaceState(null, '', '#' + tab);
-  }
-
-  $$('.dash-tab').forEach(btn =>
-    btn.addEventListener('click', () => switchDashTab(btn.dataset.tab))
-  );
-
-  // Restore tab from URL hash on load; don't pollute URL if no hash was present
-  const initialTab = ['bills', 'groups'].includes(location.hash.slice(1))
-    ? location.hash.slice(1) : 'bills';
-  switchDashTab(initialTab, !!location.hash);
-
-  (async () => {
-    const { data } = await Api.call('me');
-    if (data?.is_admin) show($('admin-link'));
-  })();
+  mountNav(tabNow());
+  showTab(tabNow());
+  loadAll();
+  Api.call('me').then(({ data }) => toggle('admin-link', !!data?.is_admin));
 </script>
 <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-  }
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 </body>
 </html>
