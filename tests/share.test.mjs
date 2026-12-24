@@ -15,7 +15,7 @@ const names = v => v.places.map(p => p.name);
 
 async function place(name, by = null, where = city) { return (await one(`insert into tab.restaurants (city_id, name, cuisine, neighborhood, price_level, created_by, is_seed, phone) values ($1, $2, 'Italian', 'Mills 50', 3, $3, $4, '4075551234') returning id`, [where, name, by, !by])).id; }
 async function visit(at, by, on, people) {
-  const v = (await one(`insert into tab.visits (restaurant_id, created_by, visited_on, subtotal, tax, tip, total, receipt_paths, bill_id) values ($1, $2, $3, 771, 772, 773, 774.55, '{guide/secret-receipt.jpg}', '99999999-9999-4999-8999-999999999999') returning id`, [at, by, on])).id;
+  const v = (await one(`insert into tab.visits (restaurant_id, created_by, visited_on, subtotal, tax, tip, total, receipt_paths, bill_id) values ($1, $2, $3, 77177.11, 77277.22, 77377.33, 77477.44, '{guide/secret-receipt.jpg}', '99999999-9999-4999-8999-999999999999') returning id`, [at, by, on])).id;
   for (const p of people) await t.sql('insert into tab.visit_people values ($1, $2)', [v, p]);
   return v;
 }
@@ -61,7 +61,8 @@ test('never returned: phones, bills, receipts, totals, dates, private notes', as
   const { token } = await share();
   const preview = (await t.api(alex, 'share_preview', { city_id: city, title: 'x', options: ALL })).data;
   for (const raw of [JSON.stringify(await view(token)), JSON.stringify(preview)]) {
-    for (const bad of [ALEX, SAM, '4075551234', 'SECRET', '99999999', 'receipt.jpg', '771', '772', '773', '774', '2026-0', 'visit', 'phone', 'created', 'entered', 'private', 'visited']) assert.ok(!raw.includes(bad), `leaks ${bad}`);
+    for (const bad of [ALEX, SAM, '4075551234', 'SECRET', '99999999-9999', 'receipt.jpg', '77177.11', '77277.22', '77377.33', '77477.44', 'visit', 'phone', 'created', 'entered', 'private', 'visited']) assert.ok(!raw.includes(bad), `leaks ${bad}`); // none of these fit in a random id
+    assert.doesNotMatch(raw, /2026-0\d-\d\d/, 'leaks a date');
   }
 });
 

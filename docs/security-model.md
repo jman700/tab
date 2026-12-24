@@ -21,7 +21,13 @@ database must not be reachable from the browser at all.**
    check; reads are 4-hour signed URLs embedded in server responses; stored paths are validated against the bill/group prefix.
 5. Realtime: no tables in the publication. The server sends Broadcast pings (`bill-<uuid>` / `group-<uuid>`, payload =
    changed table names only); clients refetch through the API.
-6. OCR endpoints require an account session token checked against the database (bill sessions are refused) in addition to the existing Origin check and rate limit.
+6. OCR endpoints require an account session token checked against the database (bill sessions are refused) in addition to the existing Origin check and per-IP rate limit.
+   Each call is counted in the database *before* it is made (`lib/tab/ai-limit.js`, `tab.ai_take`): 40 receipt scans and 100 typed expenses per
+   account per day (US Eastern), 300 and 1000 for the whole app. If the count cannot be read, the call is refused.
+7. Claims, guest removal, merging a guest and saving an edited bill are database functions (`20261224e_bills_safety.sql`) that lock the bill row, so
+   nothing lands after a close or finalize. An edit must say which version it started from (`rev`) and is refused if the bill changed since.
+8. The id of a deleted bill is kept in `tab.deleted_bills` (by a trigger) and refused for new bills and uploads, so an old link never opens someone else's bill.
+   Bills deleted before that migration are not in the list.
 
 ## Sign-in
 Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.js`, `lib/tab/ops/session.js`, `lib/tab/ctx.js`.
@@ -59,6 +65,8 @@ Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.j
   or longer. With a shorter key, an admin who is signed out everywhere has to wait it out (or clear `qa_locked_until` in the database).
 - Anyone with a bill link can pick another guest's name on that bill (not the owner's), as before.
 - Co-guests on a bill see each other's phone numbers.
+- The people on a bill can see each other's payment handles (Venmo, Cash App and so on, as saved in the profile). That includes anyone who joined from the link.
+- The owner of a bill can add any registered number to it, without that person agreeing first. Their account name then shows on the bill, and the bill shows in their list.
 - There is no per-IP rate limit on `/api/tab` (serverless, no shared state), so sign-up and bill-link joins are only limited per phone and per bill.
 - Name autocomplete when adding guests only finds people you already share a bill/group with; typing a full phone number
   still finds that account.

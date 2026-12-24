@@ -151,8 +151,9 @@ test('authorization rules', async () => {
     check('owner gets signed upload', r.status === 200 && r.data.token, JSON.stringify(r));
     const up = await t.upload(r.data);
     check('browser can upload with the signed token', up.status === 200);
+    const opened = (await api(tok.a, 'bill_load', { id: billId, for_edit: true })).data;
     r = await api(tok.a, 'bill_save', {
-      id: billId, edit: true, name: 'ZZ Test Dinner', currency: 'USD', tip_percentage: 20, subtotal: 40, grand_total: 51, receipt_urls: [r.data.path, `${crypto.randomUUID()}/0.jpg`, 'https://evil.example/x.jpg'],
+      rev: opened.rev, seen_claims: opened.claims.map(c => c.id), id: billId, edit: true, name: 'ZZ Test Dinner', currency: 'USD', tip_percentage: 20, subtotal: 40, grand_total: 51, receipt_urls: [r.data.path, `${crypto.randomUUID()}/0.jpg`, 'https://evil.example/x.jpg'],
       items: [{ id: burger.id, name: 'Burger', price: 15, quantity: 2 }, { id: salad.id, name: 'Salad', price: 10, quantity: 1 }, { name: 'Fries', price: 5, quantity: 1 }],
     });
     check('bill edit saves (items kept + new)', r.status === 200, JSON.stringify(r));

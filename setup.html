@@ -173,13 +173,16 @@
   let photos = [];         // { file, url } new, or { url, saved: true } already on the bill; + scanned, error, path
   let lastScan = null;     // what the scanner said last time, to add only what is new
   let usdRate = null;      // bill currency per dollar for a tip in dollars; null = not asked yet, false = there is none
-  let dirty = false, saving = false, tried = false;
+  let dirty = false, saving = false;
+  let base = null;         // the saved bill as this page last loaded it: { S, photos, rev, claims, group, people }
+  const sent = [];         // every save that was tried, to recognise our own when an answer got lost on the way
   const touched = new Set(); // 'tax' | 'tip' | 'discount' | 'currency': changed by hand, so a scan leaves it alone
 
   const toggle = (id, on) => $(id).classList.toggle('hidden', !on);
   const money  = n => fmtCurrency(n, S.currency);
   const press  = (el, on) => { el.classList.toggle('active', on); el.setAttribute('aria-pressed', on); };
-  const newItem = (x = {}) => ({ name: '', price: 0, quantity: 1, discount: 0, note: '', ...x });
+  // The id is chosen here, so a save that is sent twice is still the same item.
+  const newItem = (x = {}) => ({ id: crypto.randomUUID(), name: '', price: 0, quantity: 1, discount: 0, note: '', ...x });
   const kindOf = label => isTaxLabel(label) ? 'tax' : 'fee';
 
   // The bill in the shape getBillTotals and the server use.
@@ -212,12 +215,50 @@
   }
   $('blocked-retry').addEventListener('click', () => location.reload());
 
+  const loadSaved = () => Api.call('bill_load', { id: billId, for_edit: true });
+  const pathOf = p => p.path || (p.saved ? decodeURIComponent(/\/receipts\/([^?#]+)/.exec(p.url)?.[1] || p.url) : null);
+
+  // A loaded bill as this page keeps it.
+  function savedBill(data) {
+    const b = data.bill;
+    const items = (data.items || []).map(i => newItem({ id: i.id, name: i.name, price: toNum(i.price), quantity: i.quantity, discount: toNum(i.discount), note: i.note || '' }));
+    const usd = toNum(b.tip_usd_amount), fixed = toNum(b.tip_fixed_amount), pct = toNum(b.tip_percentage);
+    const tipNow = fixed || items.reduce((s, i) => s + i.price * i.quantity, 0) * pct / 100;
+    return {
+      rev: data.rev, claims: (data.claims || []).map(c => c.id), group: b.group_id || '', people: b.group_participants || [],
+      photos: (b.receipt_urls || []).map(url => ({ url, saved: true, scanned: true })),
+      S: { ...blank(), open: true, items, name: b.name, currency: b.currency || 'USD', discount: toNum(b.discount_amount), taxIncluded: !!b.tax_included, split: b.tip_split_type || 'proportional',
+        // Lines from before 'kind' was stored: on a tax-included bill only a clear fee was ever charged, so keep it that way.
+        tax: b.tax_items?.length ? b.tax_items.map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount), kind: t.kind || (isFeeLine(t) ? 'fee' : 'tax') }))
+          : b.tax_amount > 0 ? [{ label: 'Tax', amount: toNum(b.tax_amount), kind: 'tax' }] : [],
+        tip: { mode: usd > 0 ? 'usd' : fixed > 0 ? 'local' : 'pct', pct, usd, local: usd > 0 || fixed > 0 ? tipNow : 0, custom: usd > 0 || fixed > 0 || ![0, 15, 18, 20].includes(pct) } },
+    };
+  }
+
+  // The bill changed after this page loaded it: take the new version, and put what was typed here on top.
+  function mergeSaved(now) {
+    const was = base, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    for (const k of ['name', 'currency', 'discount', 'taxIncluded', 'split', 'tax', 'tip']) if (same(S[k], was.S[k])) S[k] = now.S[k];
+    const byId = list => new Map(list.map(i => [i.id, i])), old = byId(was.S.items), latest = byId(now.S.items), mine = byId(S.items);
+    const kept = S.items.filter(i => latest.has(i.id) || !old.has(i.id) || !same(i, old.get(i.id))).map(i => {
+      const o = old.get(i.id), n = latest.get(i.id);
+      return o && n ? Object.fromEntries(Object.keys(i).map(k => [k, i[k] === o[k] ? n[k] : i[k]])) : i;
+    });
+    S.items = [...kept, ...now.S.items.filter(i => !mine.has(i.id) && !old.has(i.id))];
+    const paths = list => new Set(list.map(pathOf)), before = paths(was.photos), stored = paths(now.photos), here = paths(photos);
+    photos = [...photos.filter(p => !p.saved || stored.has(pathOf(p))), ...now.photos.filter(p => !here.has(pathOf(p)) && !before.has(pathOf(p)))];
+    base = structuredClone(now);
+    dirty = true;
+    render();
+    if (S.tip.mode === 'usd') loadUsdRate();
+  }
+
   async function loadBill() {
     setText('page-title', 'Edit bill'); setText('page-intro', 'People keep the items they have claimed.');
     setText('publish-btn', 'Save changes');
     document.title = 'Edit bill | Tab';
     $('back-link').href = `/bill/${billId}`;
-    const { data, error } = await Api.call('bill_load', { id: billId });
+    const { data, error } = await loadSaved();
     const toBill = { link: `/bill/${billId}`, label: 'Open the bill' };
     if (error?.code === 'bill_not_found') return blocked('circle-alert', 'This bill is not here', 'It may have been deleted.');
     if (error) return blocked('circle-alert', 'The bill did not load', error.code === 'network' ? 'You seem to be offline. Check your connection and try again.' : 'Try again in a moment.', { retry: true });
@@ -227,15 +268,8 @@
     if (b.group_finalized) return blocked('lock', 'This bill is in a finalized group', 'Reopen the group to change its bills.', toBill);
     if (b.status === 'closed') return blocked('lock', 'This bill is closed', 'Reopen it on the bill page to make changes.', toBill);
 
-    const items = (data.items || []).map(i => newItem({ id: i.id, name: i.name, price: toNum(i.price), quantity: i.quantity, discount: toNum(i.discount), note: i.note || '' }));
-    const usd = toNum(b.tip_usd_amount), fixed = toNum(b.tip_fixed_amount), pct = toNum(b.tip_percentage);
-    const tipNow = fixed || items.reduce((s, i) => s + i.price * i.quantity, 0) * pct / 100;
-    S = { ...blank(), open: true, items, name: b.name, currency: b.currency || 'USD', discount: toNum(b.discount_amount), taxIncluded: !!b.tax_included, split: b.tip_split_type || 'proportional',
-      // Lines from before 'kind' was stored: on a tax-included bill only a clear fee was ever charged, so keep it that way.
-      tax: b.tax_items?.length ? b.tax_items.map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount), kind: t.kind || (isFeeLine(t) ? 'fee' : 'tax') }))
-        : b.tax_amount > 0 ? [{ label: 'Tax', amount: toNum(b.tax_amount), kind: 'tax' }] : [],
-      tip: { mode: usd > 0 ? 'usd' : fixed > 0 ? 'local' : 'pct', pct, usd, local: usd > 0 || fixed > 0 ? tipNow : 0, custom: usd > 0 || fixed > 0 || ![0, 15, 18, 20].includes(pct) } };
-    photos = (b.receipt_urls || []).map(url => ({ url, saved: true, scanned: true }));
+    base = savedBill(data);
+    ({ S, photos } = structuredClone(base));
     ['tax', 'tip', 'discount', 'currency'].forEach(k => touched.add(k));
     render();
     if (S.tip.mode === 'usd') loadUsdRate();
@@ -268,7 +302,7 @@
     try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { /* damaged */ }
     if (!d) return;
     if (d.phone !== user.phone || !(Date.now() - d.at < DRAFT_HOURS * 3600e3)) return dropDraft();
-    S = { ...blank(), ...d.S };
+    S = { ...blank(), ...d.S, items: (d.S.items || []).map(i => newItem(i)) };
     dirty = true;
     toggle('draft-note', true);
     if (S.tip.mode === 'usd') loadUsdRate();
@@ -571,12 +605,10 @@
   $('group-participants-list').addEventListener('change', () => { S.people = $$('#group-participants-list input:checked').map(c => c.dataset.phone); changed(); });
 
   // ── Save ─────────────────────────────────────────────────
-  // Numbers for new photos. One that stays on the bill is never overwritten.
-  function freeSlots() {
-    const used = photos.map(p => /\/(\d+)\.jpg/.exec(p.path || (p.saved ? p.url : ''))?.[1]).filter(Boolean).map(Number);
-    const from = Math.max(-1, ...used) + 1;
-    return Array.from({ length: MAX_PHOTOS }, (_, i) => (from + i) % MAX_PHOTOS).filter(i => !used.includes(i));
-  }
+  // The same bill in one comparable form, whether it was sent or loaded.
+  const LINE = ['id', 'name', 'price', 'quantity', 'note', 'discount'];
+  const content = (b, items, receipts) => JSON.stringify([b.name, b.currency, b.tip_percentage, b.tip_split_type, b.tip_fixed_amount, b.tip_usd_amount, !!b.tax_included, b.discount_amount,
+    b.tax_items.map(t => [t.label, t.amount, t.kind]), items.map(i => LINE.map(k => i[k] || null)), receipts]);
 
   $('publish-btn').addEventListener('click', async () => {
     const refuse = (el, text) => { showToast(text, 'error', 4000); el?.focus(); };
@@ -595,23 +627,47 @@
     const stop = text => { saving = false; btn.disabled = false; btn.textContent = label; if (text) showToast(text, 'error', 6000); };
     btn.disabled = true; btn.textContent = 'Saving'; saving = true;
 
-    const slots = freeSlots();
-    for (const p of photos.filter(x => x.file && !x.path)) p.path = (await ReceiptScan.upload({ kind: 'bill', id: billId, index: slots.shift() }, p.file)).path;
+    for (const p of photos.filter(x => x.file && !x.path)) p.path = (await ReceiptScan.upload({ kind: 'bill', id: billId }, p.file)).path;
     const lost = photos.filter(p => p.file && !p.path).length;
     if (lost && !(await confirmDialog({ title: lost === 1 ? 'One photo was not saved' : `${lost} photos were not saved`, message: 'Your connection may be weak. Try again, or save the bill without them.', confirmLabel: 'Save without' }))) return stop();
 
-    const bill = asBill(), t = getBillTotals(items, bill);
-    const { error } = await Api.call('bill_save', {
-      ...bill, id: billId, edit: !!editId, name: S.name.trim(), subtotal: t.subtotal, tax_amount: t.tax, grand_total: t.total,
-      receipt_urls: photos.map(p => p.path || (p.saved ? p.url : null)).filter(Boolean),
-      owner_name: user.name, fingerprint: Auth.getFingerprint(),
-      group_id: editId ? null : S.group || null, group_participants: editId ? [] : S.people || [],
-      items: items.map(i => ({ id: i.id || null, name: i.name.trim(), price: i.price, quantity: i.quantity, note: i.note.trim() || null, discount: i.discount })),
-    });
-    // The first try got through but its answer was lost on the way.
-    const alreadyThere = !editId && tried && error?.code === 'conflict';
-    tried = true;
-    if (error && !alreadyThere) return stop(error.code === 'network' ? 'You seem to be offline. Nothing is lost, try again.' : ['bill_closed', 'group_closed', 'bad_request'].includes(error.code) ? error.message : 'The bill was not saved. Try again.');
+    const bill = asBill(), t = getBillTotals(items, bill), receipts = photos.map(pathOf).filter(Boolean);
+    const args = {
+      ...bill, id: billId, name: S.name.trim(), subtotal: t.subtotal, tax_amount: t.tax, grand_total: t.total, receipt_urls: receipts,
+      owner_name: user.name, fingerprint: Auth.getFingerprint(), group_id: S.group || null, group_participants: S.people || [],
+      items: items.map(i => ({ id: i.id, name: i.name.trim(), price: i.price, quantity: i.quantity, note: i.note.trim() || null, discount: i.discount })),
+    };
+    // What this page had loaded, so the server can tell when someone changed the bill meanwhile.
+    const save = () => Api.call('bill_save', base ? { ...args, edit: true, rev: base.rev, seen_claims: base.claims, seen_receipts: base.photos.map(pathOf) } : args);
+    let { error } = await save();
+    if (error?.code === 'conflict' || error?.code === 'bill_changed') {
+      const why = error.message, r = await loadSaved();
+      if (r.error) return stop(r.error.code === 'bill_not_found' ? 'This bill was deleted, so it cannot be saved.' : 'The bill was not saved. Try again.');
+      const now = savedBill(r.data);
+      // Our own earlier save got through and only its answer was lost: what is on the screen now goes on top of it.
+      if (!base || sent.includes(content(r.data.bill, r.data.items, now.photos.map(pathOf)))) {
+        base = now;
+        ({ error } = await save());
+      }
+      if (error?.code === 'bill_changed') {
+        stop();
+        if (!(await confirmDialog({ title: 'This bill has changed', message: `${error.message || why} Load the latest version? What you typed here is kept. Check it, then save again.`, confirmLabel: 'Load latest' }))) return;
+        const again = await loadSaved();
+        if (again.error) return showToast('The latest version did not load. Try again.', 'error', 5000);
+        mergeSaved(savedBill(again.data));
+        return showToast('Up to date. Check the bill, then save.', 'success', 5000);
+      }
+    }
+    if (error) {
+      sent.push(content(args, args.items, receipts));
+      return stop(error.code === 'network' ? 'You seem to be offline. Nothing is lost, try again.' : ['bill_closed', 'group_closed', 'bill_deleted', 'bad_request'].includes(error.code) ? error.message : 'The bill was not saved. Try again.');
+    }
+    // A new bill that was saved on an earlier try keeps the group of that try, unless it is moved.
+    const people = S.group ? S.people || [] : [];
+    if (!editId && base && (base.group !== S.group || JSON.stringify(base.people) !== JSON.stringify(people))) {
+      const moved = await Api.call('bill_group', { id: billId, group_id: S.group || null, participants: people });
+      if (moved.error) return stop('The bill is saved, but its group was not changed. Try again.');
+    }
     if (visitId) await Api.call('visit_save', { id: visitId, bill_id: billId }); // so the guide shows this bill on the visit
     else if (!editId) dropDraft();
     navigateTo(`/bill/${billId}`);

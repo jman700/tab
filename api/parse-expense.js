@@ -7,6 +7,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { loadCtx } from '../lib/tab/ctx.js';
+import { takeAiCall } from '../lib/tab/ai-limit.js';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -51,9 +52,9 @@ export default async function handler(req, res) {
   if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
   if (!allowedOrigin)          return res.status(403).json({ error: 'Forbidden' });
   // Only a current account session may spend Anthropic credit: not one from before a PIN change, not a bill link.
-  let signedIn = false;
-  try { const ctx = await loadCtx(req); signedIn = !!(ctx.phone && !ctx.billScope); } catch { /* not configured -> refuse */ }
-  if (!signedIn) return res.status(401).json({ error: 'Sign in required' });
+  let phone = null;
+  try { const ctx = await loadCtx(req); if (!ctx.billScope) phone = ctx.phone; } catch { /* not configured -> refuse */ }
+  if (!phone) return res.status(401).json({ error: 'Sign in required' });
 
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
   if (rateLimited(ip)) return res.status(429).json({ error: 'Too many tries. Wait a minute and try again.' });
@@ -64,6 +65,9 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Describe the expense in a sentence' });
     }
     const memberList = Array.isArray(members) ? members.slice(0, 30).map(m => String(m).slice(0, 120)) : [];
+
+    const over = await takeAiCall(phone, 'expense');
+    if (over) return res.status(over.status).json({ error: over.error });
 
     const response = await client.messages.create({
       model: 'claude-haiku-4-5-20251001',

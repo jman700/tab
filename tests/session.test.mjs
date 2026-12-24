@@ -31,7 +31,10 @@ test('new account: sign up, sign in, weak PINs and bad questions refused', async
   assert.equal((await t.api(null, 'session_check', { phone: NEW })).data.state, 'pin');
   assert.equal((await login(NEW, '4821')).status, 200);
   const [s] = await t.sql('select * from tab.user_secrets where phone = $1', [NEW]);
-  assert.ok(!JSON.stringify(s).includes('4821') && !/beetle|rex/i.test(JSON.stringify(s)), 'only hashes are stored');
+  // Hashes are random text that can contain "4821" or "rex" by chance, so they are checked by shape and left out of the search.
+  const HASH = /^s1\$[\w-]{16,}\$[\w-]{32,}$/;
+  for (const h of [s.pin_hash, ...s.questions.map(q => q.hash)]) assert.match(h, HASH);
+  assert.ok(!Object.values(s).some(v => String(v) === '4821') && !/beetle|rex/i.test(JSON.stringify(s, (k, v) => HASH.test(v) ? '' : v)), 'only hashes are stored');
 });
 
 test('sign-up never replaces a PIN, whatever is sent with it', async () => {
