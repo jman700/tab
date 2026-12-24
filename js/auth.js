@@ -53,6 +53,7 @@ const Auth = (() => {
 
   function setUser(name, phone) {
     const user = { name: name.trim(), phone: String(phone).startsWith('@') ? String(phone) : normalizePhone(phone), fingerprint: getFingerprint() };
+    if (lastUser()?.phone !== user.phone) forgetCopies(); // someone else signs in on this device
     write(USER_KEY, user);
     return user;
   }
@@ -67,7 +68,13 @@ const Auth = (() => {
     return fp;
   }
 
+  // Copies of screens and photos kept on this device (js/api.js, lib/sw-template.js).
+  function forgetCopies() {
+    try { Object.keys(localStorage).filter(k => k.startsWith('tab_kept:')).forEach(drop); } catch { /* ignore */ }
+    if (window.caches) caches.delete('tab-photos').catch(() => {});
+  }
   function logout() {
+    forgetCopies();
     [USER_KEY, TOKEN_KEY, BILLS_KEY, 'tab_admin_key'].forEach(drop);
   }
 
@@ -89,7 +96,7 @@ const Auth = (() => {
     window.location.replace('/');
   }
   // The server refused the account session (PIN changed, session ended, account removed).
-  function sessionEnded() { drop(TOKEN_KEY); }
+  function sessionEnded() { forgetCopies(); drop(TOKEN_KEY); }
 
   // Pages that need an account. Returns null while the browser is on its way to the sign-in page.
   function requireAuth() {

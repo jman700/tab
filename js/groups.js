@@ -63,6 +63,12 @@ const Groups = (() => {
     return { data: data || [] };
   }
 
+  // The last copy of everything on a group's page, or null when this device does not have all of it.
+  function kept(id) {
+    const [g, m, e, b, s] = [['group_get', { id }], ['group_members', { id, profiles: true }], ['group_expenses', { id }], ['group_bills', { id }], ['settlements_get', { id }]].map(c => Api.kept(...c));
+    return g?.group && m && e && b && s ? { group: g.group, members: m.members, profiles: m.profiles || {}, money: [{ data: e }, { data: buildBills(b) }, { data: s }] } : null;
+  }
+
   async function deleteExpense(expenseId) {
     const { error } = await Api.call('expense_delete', { expense_id: expenseId });
     if (error) return { error };
@@ -200,6 +206,7 @@ const Groups = (() => {
     joinGroup,
     addExpense,
     getExpenses,
+    kept,
     deleteExpense,
     updateExpense,
     getBillsForGroup,

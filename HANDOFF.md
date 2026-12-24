@@ -20,6 +20,9 @@ sheet and the payment buttons on a real phone.
 - Restaurants can have several locations (`tab.restaurant_locations`, design in `docs/superpowers/specs/2026-12-23-restaurant-locations-design.md`).
 - Motion lives in `js/motion.js` (in `<head>`, before the styles) and `css/motion.css` (last stylesheet). Content settles in when it replaces a
   `.skeleton` or loses `hidden`; later refreshes never move. New pages need both files and `<i id="page-end" hidden></i>` before `</body>`.
+- Pages open from the phone. `/sw.js` is made by `api/sw.js` from `lib/sw-template.js` with a hash of every page, script, style and font, so a deploy
+  needs no version bump; people get it on the next page they open. `js/api.js` keeps the last copy of each screen (`Kept`): use `Api.feed` to draw it
+  first and correct it after. A new write op that makes a kept screen wrong goes in `SPOILS`. Signing out clears copies and photos.
 - To change the Orlando list, edit `data/orlando.json` or `data/orlando-locations.json`, then run `node scripts/build-seed.mjs`.
 
 ## Supabase

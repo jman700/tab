@@ -147,7 +147,6 @@
   }
   init().catch(e => { console.error(e); say('Could not load the recap', 'Check your connection and open the link again.'); });
 
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 <i id="page-end" hidden></i>
 </body>

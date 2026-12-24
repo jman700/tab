@@ -87,6 +87,7 @@ export async function startServer({ port = 3000, local = false, seed = true } = 
     wrap(res);
     const url = new URL(req.url, 'http://localhost');
     try { if (local && await localRoute(req, res, url, backend, base)) return; } catch (e) { console.error(e); return res.status(500).json({ error: String(e) }); }
+    if (url.pathname === '/sw.js') url.pathname = '/api/sw';
     if (url.pathname.startsWith('/api/')) {
       const file = path.join(root, 'api', url.pathname.slice(5).replace(/[^a-z0-9-]/gi, '') + '.js');
       if (!fs.existsSync(file)) return res.status(404).json({ error: 'no such function' });

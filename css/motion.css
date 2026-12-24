@@ -32,23 +32,23 @@ a, button, label, summary { -webkit-tap-highlight-color: transparent; }
   /* Switched on in js/motion.js, which runs before any stylesheet has loaded. */
   .header { view-transition-name: tab-header; }
   .dock { view-transition-name: tab-dock; }
-  .dock-mark { view-transition-name: tab-mark; transition: translate .5s var(--m-out); }
+  .dock-mark { view-transition-name: tab-mark; transition: translate .3s var(--m-out); }
 
-  ::view-transition-group(*) { animation-duration: .42s; animation-timing-function: var(--m-out); }
-  ::view-transition-old(root) { animation: m-out .14s linear both; }
-  ::view-transition-new(root) { animation: m-in .42s .04s var(--m-out) both; }
-  ::view-transition-old(tab-dock):only-child { animation: m-drop .3s var(--m-in) both; }
-  ::view-transition-new(tab-dock):only-child { animation: m-lift .42s var(--m-out) both; }
+  ::view-transition-group(*) { animation-duration: .28s; animation-timing-function: var(--m-out); }
+  ::view-transition-old(root) { animation: m-out .1s linear both; }
+  ::view-transition-new(root) { animation: m-in .28s var(--m-out) both; }
+  ::view-transition-old(tab-dock):only-child { animation: m-drop .2s var(--m-in) both; }
+  ::view-transition-new(tab-dock):only-child { animation: m-lift .28s var(--m-out) both; }
   ::view-transition-old(tab-mark):only-child { animation: m-gone .08s both; }
-  ::view-transition-new(tab-mark):only-child { animation: m-fade .2s .34s both; }
-  html:active-view-transition-type(forward) { --m-x: 44px; }
-  html:active-view-transition-type(right)   { --m-x: 44px; }
-  html:active-view-transition-type(back)    { --m-x: -44px; }
-  html:active-view-transition-type(left)    { --m-x: -44px; }
-  html:active-view-transition-type(rise)::view-transition-old(root) { animation: m-recede .42s var(--m-out) both; }
-  html:active-view-transition-type(rise)::view-transition-new(root) { animation: m-rise .46s var(--m-out) both; }
-  html:active-view-transition-type(sink)::view-transition-old(root) { animation: m-sink .34s var(--m-in) both; z-index: 1; }
-  html:active-view-transition-type(sink)::view-transition-new(root) { animation: m-return .42s var(--m-out) both; }
+  ::view-transition-new(tab-mark):only-child { animation: m-fade .14s .2s both; }
+  html:active-view-transition-type(forward) { --m-x: 32px; }
+  html:active-view-transition-type(right)   { --m-x: 32px; }
+  html:active-view-transition-type(back)    { --m-x: -32px; }
+  html:active-view-transition-type(left)    { --m-x: -32px; }
+  html:active-view-transition-type(rise)::view-transition-old(root) { animation: m-recede .28s var(--m-out) both; }
+  html:active-view-transition-type(rise)::view-transition-new(root) { animation: m-rise .32s var(--m-out) both; }
+  html:active-view-transition-type(sink)::view-transition-old(root) { animation: m-sink .24s var(--m-in) both; z-index: 1; }
+  html:active-view-transition-type(sink)::view-transition-new(root) { animation: m-return .28s var(--m-out) both; }
   @keyframes m-out    { to   { opacity: 0; translate: calc(var(--m-x, 0px) * -.5) 0; } }
   @keyframes m-in     { from { opacity: 0; translate: var(--m-x, 0px) 0; } }
   @keyframes m-drop   { to   { translate: 0 100%; } }
@@ -60,8 +60,8 @@ a, button, label, summary { -webkit-tap-highlight-color: transparent; }
   @keyframes m-gone   { to   { opacity: 0; } }
 
   /* The tapped photo grows into the top of the restaurant page */
-  ::view-transition-group(tab-photo) { animation-duration: .54s; z-index: 1; }
-  ::view-transition-image-pair(tab-photo) { overflow: clip; border-radius: 0; animation: m-corner .54s var(--m-out); }
+  ::view-transition-group(tab-photo) { animation-duration: .36s; z-index: 1; }
+  ::view-transition-image-pair(tab-photo) { overflow: clip; border-radius: 0; animation: m-corner .36s var(--m-out); }
   ::view-transition-old(tab-photo), ::view-transition-new(tab-photo) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
   ::view-transition-old(tab-photo):only-child { animation: m-gone .14s linear both; }
   @keyframes m-corner { from { border-radius: 14px; } }
@@ -112,13 +112,13 @@ a, button, label, summary { -webkit-tap-highlight-color: transparent; }
   .input:focus, .in:focus, .g-input:focus, .share-input:focus { box-shadow: 0 0 0 4px var(--accent-light); }
 
   /* ── Sheets, dialogs, messages ──────────────────────────── */
-  .sheet { transition: transform .26s var(--m-in); }
-  .sheet.visible { transition: transform .52s var(--m-out); }
+  .sheet { transition: transform .2s var(--m-in); }
+  .sheet.visible { transition: transform .36s var(--m-out); }
   .sheet-backdrop { transition: opacity .28s; }
-  .dialog { animation: m-pop .4s var(--m-out); }
-  dialog.g-sheet[open] { animation: m-sheet .5s var(--m-out); }
+  .dialog { animation: m-pop .26s var(--m-out); }
+  dialog.g-sheet[open] { animation: m-sheet .34s var(--m-out); }
   dialog.g-sheet::backdrop, dialog.viewer::backdrop { animation: m-fade .3s; }
-  dialog.viewer[open] { animation: m-view .36s var(--m-out); }
+  dialog.viewer[open] { animation: m-view .26s var(--m-out); }
   .leaving { pointer-events: none; }
   .dialog.leaving, dialog.viewer.leaving { animation: m-pop-out .16s var(--m-in) forwards; }
   dialog.g-sheet.leaving { animation: m-sheet-out .22s var(--m-in) forwards; }

@@ -85,7 +85,7 @@ const Motion = (() => {
   });
 
   // ── Settling in ───────────────────────────────────────────
-  const rise = (el, i = 0, by = 16) => el.animate([{ opacity: 0, translate: `0 ${by}px` }, { opacity: 1, translate: '0 0' }], { duration: 560, delay: Math.min(i, 9) * 45, easing: OUT, fill: 'backwards' });
+  const rise = (el, i = 0, by = 10) => el.animate([{ opacity: 0, translate: `0 ${by}px` }, { opacity: 1, translate: '0 0' }], { duration: 340, delay: Math.min(i, 6) * 22, easing: OUT, fill: 'backwards' });
   function pieces(root) {
     const main = root.matches('main') ? root : root.querySelector('main') || root, out = [];
     for (const el of main.children) {
@@ -99,23 +99,23 @@ const Motion = (() => {
   function settle(root) {
     if (!can() || !root.isConnected) return;
     pieces(root).forEach((el, i) => rise(el, i));
-    root.querySelectorAll('.bar > i, .summary-bar-fill').forEach(b => { b.style.transformOrigin = 'left'; b.animate([{ scale: '0 1' }, { scale: '1 1' }], { duration: 900, delay: 220, easing: OUT, fill: 'backwards' }); });
+    root.querySelectorAll('.bar > i, .summary-bar-fill').forEach(b => { b.style.transformOrigin = 'left'; b.animate([{ scale: '0 1' }, { scale: '1 1' }], { duration: 600, delay: 80, easing: OUT, fill: 'backwards' }); });
     root.querySelectorAll('.who .n').forEach(countUp);
-    if (!arrived) root.querySelector('.hero > img')?.animate([{ scale: 1.09 }, { scale: 1 }], { duration: 1500, easing: OUT });
+    if (!arrived) root.querySelector('.hero > img')?.animate([{ scale: 1.05 }, { scale: 1 }], { duration: 800, easing: OUT });
   }
   // A full-screen photo page (Tonight): the photo eases in and the words follow.
   function show(hero) {
     if (!can() || !hero) return;
-    hero.querySelector('img')?.animate([{ opacity: .2, scale: 1.09 }, { opacity: 1, scale: 1 }], { duration: 1100, easing: OUT });
+    hero.querySelector('img')?.animate([{ opacity: .2, scale: 1.09 }, { opacity: 1, scale: 1 }], { duration: 700, easing: OUT });
     hero.querySelectorAll('.hero-text .hero-text > *, .hero-text > .btns').forEach((el, i) => rise(el, i + 1));
   }
   // Ratings only. Money is never shown at a value it does not have.
   function countUp(el) {
     const text = el.textContent, end = Number(text);
     if (!(end > 0)) return;
-    const t0 = performance.now() + 120;
+    const t0 = performance.now() + 60;
     (function step(now) {
-      const t = Math.min(1, Math.max(0, (now - t0) / 800));
+      const t = Math.min(1, Math.max(0, (now - t0) / 500));
       el.textContent = t < 1 ? Math.round(end * (1 - (1 - t) ** 3)) : text;
       if (t < 1 && el.isConnected) requestAnimationFrame(step);
     })(performance.now());
@@ -158,7 +158,7 @@ const Motion = (() => {
     requestAnimationFrame(() => {
       if (seg) {
         const now = at(e, SEG)?.querySelector(ON), r = now?.getBoundingClientRect();
-        if (old && r?.width && Math.abs(old.left - r.left) > 1) now.animate([{ translate: `${old.left - r.left}px 0`, width: `${old.width}px` }, { translate: '0 0', width: `${r.width}px` }], { duration: 420, easing: OUT, pseudoElement: '::before' });
+        if (old && r?.width && Math.abs(old.left - r.left) > 1) now.animate([{ translate: `${old.left - r.left}px 0`, width: `${old.width}px` }, { translate: '0 0', width: `${r.width}px` }], { duration: 300, easing: OUT, pseudoElement: '::before' });
         return;
       }
       const now = at(e, 'button[aria-pressed]');

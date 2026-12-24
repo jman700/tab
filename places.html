@@ -26,7 +26,10 @@
   if (!Auth.requireAuth()) return;
   mountNav('guide');
   const app = document.getElementById('app'), { $, $$ } = G;
-  const [home] = await Promise.all([Api.call('guide_home', G.params.get('city') ? { city_id: G.params.get('city') } : {}), G.people()]);
+  // The city and the partner's name rarely change: open with what this phone knows, and look again for next time.
+  const where = G.params.get('city') ? { city_id: G.params.get('city') } : {}, was = Api.kept('guide_home', where), pair = Api.kept('partner_get', {});
+  let home = { data: was };
+  if (was?.city && pair) { G.setPeople(pair); G.people(); } else [home] = await Promise.all([Api.call('guide_home', where), G.people()]);
   if (home.error) return G.fail(app, home.error, () => location.reload());
   if (!home.data.city) return location.replace('/guide');
   let city = home.data.city, rows = [], total = 0, run = 0;
@@ -51,10 +54,12 @@
   }
   const filtered = () => F.q || F.michelin || F.price.size || F.cuisine || F.status;
 
-  const ask = offset => Api.call('places_search', { city_id: city.id, offset, ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
+  const query = offset => ({ city_id: city.id, offset, ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
+  const ask = offset => Api.call('places_search', query(offset));
   async function search(more = false) {
     marks();
-    const mine = ++run, box = $('[data-rows]');
+    const mine = ++run, box = $('[data-rows]'), old = more ? null : Api.kept('places_search', query(0));
+    if (old) { fill(old); return freshen(); }
     if (!more) box.innerHTML = G.skeleton(4);
     const { data, error } = await ask(more ? rows.length : 0);
     if (mine !== run) return; // a newer search is on its way
@@ -63,7 +68,10 @@
       $('[data-count]').textContent = '';
       box.innerHTML = '<div class="blank"><p class="muted">' + escHtml(G.errText(error)) + '</p><button type="button" class="pill" data-again>Try again</button></div>'; return;
     }
-    const had = more ? rows.length : 0;
+    fill(data, more);
+  }
+  function fill(data, more = false) {
+    const had = more ? rows.length : 0, box = $('[data-rows]');
     rows = more ? [...rows, ...data.rows.filter(r => !rows.some(x => x.id === r.id))] : data.rows; total = data.total;
     const cu = [...new Set([...(data.cuisines || []), ...(F.cuisine ? [F.cuisine] : [])])].sort();
     $('#cuisine').innerHTML = '<option value="">Any cuisine</option>' + cu.map(c => '<option value="' + escHtml(c) + '"' + (c === F.cuisine ? ' selected' : '') + '>' + escHtml(c) + '</option>').join('');
@@ -74,7 +82,7 @@
     if (more) $$('.row-link', box)[had]?.focus({ preventScroll: true });
   }
 
-  // Coming back from a restaurant: new scores and bookmarks appear in place, without losing the spot in the list.
+  // Showing a kept copy, or coming back from a restaurant: new scores and bookmarks appear in place, without losing the spot in the list.
   async function freshen() {
     const mine = ++run, got = [];
     while (got.length < rows.length) {
@@ -84,7 +92,7 @@
       if (!data.rows.length) break;
     }
     const old = $$('.row', $('[data-rows]'));
-    if (got.length !== rows.length || got.some((p, i) => p.id !== rows[i].id)) return search();
+    if (got.length !== rows.length || got.some((p, i) => p.id !== rows[i].id)) return fill({ rows: got, total, cuisines: [...$('#cuisine').options].map(o => o.value).filter(Boolean) });
     rows = got;
     rows.forEach((p, i) => {
       const t = document.createElement('template'); t.innerHTML = G.placeRow(p);

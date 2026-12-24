@@ -121,3 +121,22 @@ function photoTile(url, name, cls = '') {
 }
 
 document.addEventListener('DOMContentLoaded', () => fillIcons());
+
+// The storage library is only needed to upload, so pages that seldom do fetch it then.
+let dbReady = null;
+function needDb() {
+  if (typeof db !== 'undefined') return Promise.resolve();
+  const add = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Could not load ' + src)); }; document.head.appendChild(s); });
+  return dbReady ||= (async () => { if (!window.supabase) await add('/js/vendor/supabase-2.58.0.js'); await add('/js/config.js'); })().catch(e => { dbReady = null; throw e; });
+}
+
+// Tab's own files live on the phone (lib/sw-template.js). People who only open a shared list do not get them.
+if ('serviceWorker' in navigator && !/^\/(r\/|privacy|shared)/.test(location.pathname)) window.addEventListener('load', async () => {
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    const go = () => reg.waiting?.postMessage('switch');
+    go();
+    reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', go));
+    reg.installing?.addEventListener('statechange', go);
+  } catch { /* works without it */ }
+});

@@ -120,6 +120,7 @@ const ReceiptScan = (() => {
       } catch { /* not decodable here: send it as it is */ }
       const { data: slot, error } = await Api.call('receipt_upload', kindArgs);
       if (error) return { path: null, error };
+      await needDb();
       const put = await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, body, { contentType: body.type || 'image/jpeg' });
       return put.error ? { path: null, error: put.error } : { path: slot.path, error: null };
     } catch (error) { return { path: null, error }; }

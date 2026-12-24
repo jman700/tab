@@ -99,13 +99,16 @@
 
   // ── Partner ─────────────────────────────────────────────────
   async function loadPartner(focus) {
-    const { data, error } = await Api.call('partner_get'), body = $('partner-body');
+    const { data, error } = await Api.call('partner_get', {}), body = $('partner-body');
     if (error) {
       setHTML('partner-tag', '');
       body.innerHTML = '<p>Could not load this. Check your connection.</p><button class="link" type="button" data-act="retry">Try again</button>';
       return;
     }
-    const { partner, incoming, outgoing } = data;
+    drawPartner(data, focus);
+  }
+  function drawPartner({ partner, incoming, outgoing }, focus) {
+    const body = $('partner-body');
     setHTML('partner-tag', partner ? '<span class="tagged good">Linked</span>' : '');
     if (partner) {
       const since = partner.since ? 'Linked since ' + new Date(partner.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
@@ -219,7 +222,8 @@
 
   // ── Load ────────────────────────────────────────────────────
   (async () => {
-    loadPartner();
+    const was = Api.kept('partner_get', {});
+    if (was) { drawPartner(was); Api.call('partner_get', {}).then(({ data }) => { if (data && JSON.stringify(data) !== JSON.stringify(was)) drawPartner(data); }); } else loadPartner();
     const { data: me, error } = await Api.call('me');
     if (error) return showToast('Your details did not load. Check your connection and reload.', 'error', 6000);
     $('admin-link').classList.toggle('hidden', !me.is_admin);
@@ -230,11 +234,6 @@
     if (!methods.length && me.profile.venmo_handle) methods = [{ type: 'venmo', handle: me.profile.venmo_handle }];
     drawMethods();
   })();
-</script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-  }
 </script>
 <i id="page-end" hidden></i>
 </body>

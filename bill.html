@@ -365,10 +365,20 @@
       const { error } = await Api.call('guest_merge', { bill_id: billId, bill_token: before.token });
       if (!error || error.status >= 400 && error.status < 500) Api.setBillSession(billId, null);
     }
-    const { data, error } = await Api.call('bill_load', { id: billId });
-    if (error) return showLoadError(error);
-    apply(data);
-    toggle('load-error', false); toggle('bill-view', true);
+    // Someone already on this bill sees it as they last left it, and the current one a moment later.
+    const old = !adminView && Api.kept('bill_load', { id: billId });
+    if (old?.guests?.some(g => g.phone === user.phone)) {
+      apply(old);
+      toggle('bill-view', true); render();
+      const failed = await refresh();
+      if (failed?.code === 'network') showToast('You are offline. This is the bill as you last saw it.', 'error', 6000);
+      else if (failed) return showLoadError(failed);
+    } else {
+      const { data, error } = await Api.call('bill_load', { id: billId });
+      if (error) return showLoadError(error);
+      apply(data);
+      toggle('load-error', false); toggle('bill-view', true);
+    }
     if (!adminView) await ensureJoined();
     render();
     loadRate();
@@ -400,11 +410,12 @@
         again = false;
         const at = changes;
         const { data, error } = await Api.call('bill_load', { id: billId });
-        if (error) { if (error.code === 'bill_not_found') showLoadError(error); return; } // offline: keep what is on screen
-        if (writing) { stale = true; return; }
+        if (error) { if (error.code === 'bill_not_found') showLoadError(error); return error; } // offline: keep what is on screen
+        if (writing) { stale = true; return null; }
         if (at !== changes) { again = true; continue; }
         apply(data); render();
       } while (again);
+      return null;
     })().finally(() => { loading = null; });
     return loading;
   }
@@ -1293,9 +1304,6 @@
   $('remove-from-group-btn').addEventListener('click', () => moveTo(null));
 
   if (user) init(); else guestPickerFlow();
-</script>
-<script>
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 <i id="page-end" hidden></i>
 </body>

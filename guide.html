@@ -28,15 +28,18 @@
   const app = document.getElementById('app'), { $, names } = G;
   let H = null, showAllBeen = false, showAllGaps = false;
 
-  async function load(cityId = G.params.get('city')) {
-    if (!H) app.innerHTML = '<div class="hero hero-none" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
-    let { data, error } = await Api.call('guide_home', cityId ? { city_id: cityId } : {});
-    if (error && cityId && error.status < 500 && error.status >= 400) ({ data, error } = await Api.call('guide_home')); // an old link to a city that is gone
-    if (error) return G.fail(app, error, () => load(cityId));
+  const feed = Api.feed(([data]) => {
     H = data;
     names.me = G.first(H.me.name); names.partner = H.partner ? G.first(H.partner.name) : null;
     if (!H.city) return noCity();
     draw();
+  });
+  async function load(cityId = G.params.get('city')) {
+    const loading = feed([['guide_home', cityId ? { city_id: cityId } : {}]]); // draws straight away when this phone has a copy
+    if (!H) app.innerHTML = '<div class="hero hero-none" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    let error = await loading;
+    if (error && cityId && error.status < 500 && error.status >= 400) error = await feed([['guide_home', {}]]); // an old link to a city that is gone
+    if (error) return G.fail(app, error, () => { H = null; load(cityId); });
   }
   function noCity() {
     app.innerHTML = G.hero({ name: 'Guide', top: '<span></span>', text: '<h1 class="long">Your guide</h1><span>Choose a city to start.</span>' }) + '<main class="g-main"><button type="button" class="pill wide" data-city>' + icon('map-pin', 20) + 'Choose a city</button></main>';
@@ -89,7 +92,10 @@
   });
   G.wireWants(app, (id, want) => { if (!want) load(H.city.id); });
   addEventListener('pageshow', e => { if (e.persisted) load(H?.city.id); });
-  load();
+  await load();
+  // Have the likely next screens ready.
+  if (H?.city) Api.warm([['places_search', { city_id: H.city.id, offset: 0 }], ['partner_get', {}], ['bills_mine', {}], ['groups_mine', {}],
+    ...[...new Set([H.top, ...H.been.slice(0, 4), ...H.want.slice(0, 5)].filter(Boolean).map(p => p.id))].map(id => ['place_get', { id }])]);
 })();
 </script>
 <i id="page-end" hidden></i>

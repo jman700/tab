@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/sw.js",
+      "destination": "/api/sw"
+    },
+    {
       "source": "/bill/:id",
       "destination": "/bill.html"
     },
@@ -48,5 +52,10 @@
       "source": "/r/:token",
       "destination": "/shared.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/sw.js": {
+      "includeFiles": "{*.html,vercel.json,lib/sw-template.js,js/**,css/**,fonts/**}"
+    }
+  }
 }

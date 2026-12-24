@@ -1,6 +1,6 @@
 // ============================================================
 // TAB - shared pieces of the restaurant guide pages.
-// Depends on: auth.js, api.js, utils.js, ui.js. Photo uploads also need config.js (db).
+// Depends on: auth.js, api.js, utils.js, ui.js. Photo uploads load the storage library themselves (needDb in ui.js).
 // Every value from people goes through escHtml; clicks are wired with data-* and addEventListener.
 // ============================================================
 const G = (() => {
@@ -12,12 +12,12 @@ const G = (() => {
 
   // Who is looking, and their partner. Filled by people() or from guide_home.
   const names = { me: '', partner: null };
-  async function people() {
+  function setPeople(d) {
     names.me = first(Auth.getUser()?.name) || 'You';
-    const { data } = await Api.call('partner_get');
-    names.partner = data?.partner ? first(data.partner.name) : null;
+    names.partner = d?.partner ? first(d.partner.name) : null;
     return names;
   }
+  const people = async () => setPeople((await Api.call('partner_get')).data);
 
   // ── Words ─────────────────────────────────────────────────
   const MICHELIN = { three: 'Michelin Three Stars', two: 'Michelin Two Stars', one: 'Michelin One Star', green: 'Michelin Green Star', bib: 'Bib Gourmand', recommended: 'Michelin Recommended' };
@@ -156,6 +156,7 @@ const G = (() => {
     try { blob = await toJpeg(file); } catch { throw Object.assign(new Error('This photo could not be read'), { unreadable: true }); }
     const { data: slot, error } = await Api.call('guide_upload', { kind });
     if (error) throw new Error(errText(error));
+    try { await needDb(); } catch { throw new Error('No connection. Check it and try again.'); }
     const put = await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
     if (put.error) throw new Error('The photo did not upload');
     return slot.path;
@@ -288,5 +289,5 @@ const G = (() => {
     });
   }
 
-  return { $, $$, params, idFromPath, first, names, people, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
+  return { $, $$, params, idFromPath, first, names, people, setPeople, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
 })();

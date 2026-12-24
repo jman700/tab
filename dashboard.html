@@ -102,8 +102,6 @@
   </form>
 </div>
 
-<script src="/js/vendor/supabase-2.58.0.js"></script>
-<script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/utils.js"></script>
@@ -179,14 +177,16 @@
   // ── Load: on opening the page and each time it comes back into view ──
   // One failed refresh keeps what is on screen; only an empty page shows the error.
   const loaded = {};
-  async function load(kind, op, card, isOpen, none) {
-    const { data, error } = await op();
+  async function load(kind) {
+    const error = await feeds[kind]([[kind + '_mine', {}]]);
     if (error) {
       if (loaded[kind]) return;
       const signIn = error.code === 'needs_account';
       return setHTML(`active-${kind}`, `<div class="error-state"><h3>${signIn ? 'Sign in to see this' : `Your ${kind} did not load`}</h3><p>${signIn ? 'This list needs an account.' : 'Check your connection and try again.'}</p>
         <button type="button" class="btn btn-primary mt-16" data-again="${signIn ? 'signin' : 'load'}">${signIn ? 'Sign in' : 'Try again'}</button></div>`);
     }
+  }
+  function fill(kind, data, card, isOpen, none) {
     loaded[kind] = true;
     const open = data.filter(isOpen), closed = data.filter(x => !isOpen(x));
     if (kind === 'bills') setText('dash-subtitle', data.length ? `${open.length} active, ${closed.length} closed` : '');
@@ -196,14 +196,15 @@
     toggle(`closed-${kind}-section`, closed.length > 0);
     filter();
   }
+  const feeds = {
+    bills: Api.feed(([d]) => fill('bills', d || [], billCard, b => b.status !== 'closed', empty('receipt', 'No active bills', 'Start one from a receipt and send the link to the table.'))),
+    groups: Api.feed(([d]) => fill('groups', d || [], groupCard, g => !g.closed_at, empty('users', 'No open groups', 'Make one for a trip or a home to keep track of what everyone paid.'))),
+  };
   let busy = false;
   async function loadAll() {
     if (busy) return;
     busy = true;
-    await Promise.all([
-      load('bills', () => Api.call('bills_mine'), billCard, b => b.status !== 'closed', empty('receipt', 'No active bills', 'Start one from a receipt and send the link to the table.')),
-      load('groups', () => Groups.getMyGroups(), groupCard, g => !g.closed_at, empty('users', 'No open groups', 'Make one for a trip or a home to keep track of what everyone paid.')),
-    ]);
+    await Promise.all([load('bills'), load('groups')]);
     busy = false;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAll(); });
@@ -265,11 +266,8 @@
 
   mountNav(tabNow());
   showTab(tabNow());
-  loadAll();
-  Api.call('me').then(({ data }) => toggle('admin-link', !!data?.is_admin));
-</script>
-<script>
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  Api.feed(([me]) => toggle('admin-link', !!me?.is_admin))([['me', {}]]);
+  loadAll().then(() => Api.warm([['guide_home', {}], ['partner_get', {}], ...(Api.kept('bills_mine', {}) || []).filter(b => b.status === 'active').slice(0, 4).map(b => ['bill_load', { id: b.id }])]));
 </script>
 <i id="page-end" hidden></i>
 </body>

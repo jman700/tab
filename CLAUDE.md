@@ -33,6 +33,7 @@ Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vis
 - `js/config.js` — public Supabase URL + anon key; used ONLY for Realtime Broadcast pings and signed receipt uploads
 - `supabase/migrations/20261022a_tab_lockdown.sql` — drops `public_all`, revokes anon/authenticated, private bucket (apply AFTER deploy)
 - `scripts/` — `dev-server.mjs` (`--local` = in-memory sample data), `local/` (test harness, headless screenshots), `build-seed.mjs` (Orlando list), guards. Tests: `npm test`
+- `lib/sw-template.js`, `api/sw.js` — service worker (`/sw.js`): app files and guide photos open from the phone
 - `js/auth.js` — session management, `updateLocalUser()`
 - `js/motion.js`, `css/motion.css` — page transitions, button and sheet motion; off with "reduce motion"
 - `js/utils.js` — `fmt`, `fmtCurrency`, `getPersonShare`, etc.

@@ -16,8 +16,6 @@
 </head>
 <body class="g">
 <div id="app"></div>
-<script src="/js/vendor/supabase-2.58.0.js"></script>
-<script src="/js/config.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/utils.js"></script>
@@ -28,18 +26,23 @@
   if (!Auth.requireAuth()) return;
   const app = document.getElementById('app'), { $, names } = G, id = G.idFromPath();
   let P = null;
+  const feed = Api.feed(([data, people], kept) => {
+    const seen = Motion.arrived(), first = !P;
+    G.setPeople(people);
+    const top = () => $('.hero h1')?.getBoundingClientRect().top, was = top();
+    P = data; document.title = P.name + ' - Tab';
+    // Links to the same photo can differ: keep the one already on screen so it does not load twice.
+    if (seen?.src && P.photo_url && new URL(seen.src, location).pathname === new URL(P.photo_url, location).pathname) P.photo_url = seen.src;
+    draw();
+    if (first && !kept && seen) Motion.from($('.hero-text'), was - top());
+  });
 
   async function load() {
+    const loading = feed([['place_get', { id }], ['partner_get', {}]]); // draws straight away when this phone has a copy
     const seen = Motion.arrived(); // the photo and name tapped on the way here
     if (!P) app.innerHTML = (seen ? G.hero({ photo: seen.src, name: seen.name, top: G.back('/guide', 'Back to guide'), text: '<h1 class="' + G.sizeOf(seen.name) + '">' + escHtml(seen.name) + '</h1>' }) : '<div class="hero hero-none" aria-hidden="true"></div>') + '<main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
-    const [{ data, error }] = await Promise.all([Api.call('place_get', { id }), G.people()]);
-    if (error) return P ? showToast(G.errText(error), 'error') : G.fail(app, error, load);
-    const first = !P, top = () => $('.hero h1')?.getBoundingClientRect().top, was = top();
-    P = data; document.title = P.name + ' - Tab';
-    // Links to the same photo differ each time: keep the one already on screen so it does not load twice.
-    if (first && seen?.src && P.photo_url && new URL(seen.src, location).pathname === new URL(P.photo_url, location).pathname) P.photo_url = seen.src;
-    draw();
-    if (first && seen) Motion.from($('.hero-text'), was - top());
+    const error = await loading;
+    if (error) { P = null; G.fail(app, error, load); }
   }
 
   function who(w) {

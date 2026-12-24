@@ -361,27 +361,42 @@
       else if (joinError.code === 'needs_account') return askSignIn();
     }
 
+    // Open with the last copy on this device; the current one replaces it below.
+    const old = token ? null : Groups.kept(groupId);
+    if (old?.members.some(x => x.phone === user.phone)) {
+      ({ group, members, profiles } = old);
+      showPlan = !!group.closed_at;
+      renderGroup();
+      if (group.closed_at) switchTab('balances');
+      await refresh(old.money);
+    }
+    const drawn = !!sums;
+
     const [g, m] = await Promise.all([Groups.getGroup(groupId), Api.call('group_members', { id: groupId, profiles: true })]);
-    if (g.error || m.error) {
+    if (drawn && [g, m].some(x => x.error?.code === 'network')) showToast('You are offline. This is the group as you last saw it.', 'error', 6000);
+    else if (g.error || m.error) {
       const code = (g.error || m.error).code;
       if (code === 'needs_account') return askSignIn();
       if (['group_not_found', 'bad_request'].includes(code)) return showProblem('Group not found', 'It may have been deleted, or the link is incomplete.', 'Back to your groups', () => navigateTo('/dashboard.html?tab=groups'));
       return retry();
     }
-    if (!m.data.members.some(x => x.phone === user.phone)) {
+    if (m.data && !m.data.members.some(x => x.phone === user.phone)) {
       const text = joinError?.code === 'group_closed' ? 'This group is finalized, so nobody new can join.'
         : joinError?.code === 'bad_invite' ? 'This invite link does not work. Ask someone in the group for a new one.'
         : joinError ? 'You could not be added just now. Check your connection and open the invite link again.'
         : 'You are not in this group. Ask someone in it to add you, or open the invite link they sent.';
       return showProblem('Private group', text, 'Back to your groups', () => navigateTo('/dashboard.html?tab=groups'));
     }
-    group = g.data; members = m.data.members; profiles = m.data.profiles || {};
-    showPlan = !!group.closed_at;
-    renderGroup();
-    if (group.closed_at) switchTab('balances');
+    if (g.data && m.data) {
+      const was = drawn && !!group.closed_at;
+      group = g.data; members = m.data.members; profiles = m.data.profiles || {};
+      if (!drawn || was !== !!group.closed_at) showPlan = !!group.closed_at;
+      renderGroup();
+      if (group.closed_at && !was) switchTab('balances');
+    }
     $('recap-link').href = `/recap.html?id=${encodeURIComponent(groupId)}`;
     if (isOwner()) show($('settings-btn'));
-    await refresh();
+    if (g.data && m.data) await refresh();
 
     // The server broadcasts { t: [changed tables] } without any data; we fetch again.
     let timer = null, wantMembers = false;
@@ -412,9 +427,9 @@
 
   // Everything the page shows about money comes from one load, so the tabs never disagree.
   let latest = 0;
-  async function refresh() {
+  async function refresh(old) {
     const mine = ++latest;
-    const [e, b, s] = await Promise.all([Groups.getExpenses(groupId), Groups.getBillsForGroup(groupId), Groups.getSettlements(groupId)]);
+    const [e, b, s] = old || await Promise.all([Groups.getExpenses(groupId), Groups.getBillsForGroup(groupId), Groups.getSettlements(groupId)]);
     const used = [...(e.data || []), ...(b.data || []), ...(s.data || [])].map(x => x.currency || 'USD');
     const r = await Balance.fetchRates(used);
     if (mine !== latest) return true;                    // a newer load is on its way
@@ -1033,7 +1048,6 @@
   });
 
   init().catch(e => { console.error(e); retry(); });
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 <i id="page-end" hidden></i>
 </body>
