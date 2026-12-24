@@ -70,8 +70,9 @@ export default async function handler(req, res) {
     if (over) return res.status(over.status).json({ error: over.error });
 
     const response = await client.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 400,
+      model: 'claude-haiku-5-5',
+      max_tokens: 2000, // it thinks first, and that counts toward the limit
+      output_config: { effort: 'low' },
       system: systemPrompt(memberList, String(me ?? '').slice(0, 120)),
       messages: [{ role: 'user', content: text }],
     });
