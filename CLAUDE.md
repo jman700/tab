@@ -1,7 +1,7 @@
 # Tab — Bill Splitter
 
 ## What This Is
-Real-time bill splitter. Upload a receipt → Claude Vision parses items → share link → everyone claims their items. Includes Venmo pay integration.
+Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vision parses items → share link → everyone claims their items. The guide keeps visits, dishes, ratings from both partners, notes, photos and receipts per city, and shares lists as a link, JPG or PDF.
 
 ## Stack
 - Frontend: Vanilla HTML/CSS/JS, no framework
@@ -15,19 +15,24 @@ Real-time bill splitter. Upload a receipt → Claude Vision parses items → sha
 ## Pages
 | File | Route | Purpose |
 |------|-------|---------|
-| `index.html` | `/` | Login (name + phone, no password) |
+| `index.html` | `/` | Sign in with phone + PIN, first PIN with a one-time code, forgot PIN |
 | `dashboard.html` | `/dashboard.html` | Active + closed bills, admin link |
 | `setup.html` | `/setup` | Create/edit bill, multi-photo receipt upload |
 | `bill.html` | `/bill/:id` | Claim items, summary, Venmo pay button |
 | `admin.html` | `/admin` | Accounts + bill guests management |
-| `profile.html` | `/profile` | Display name + Venmo handle |
+| `profile.html` | `/profile` | Name, payment handles, PIN, security questions, partner, theme |
+| `guide.html` | `/guide` | Guide home: top table, been there, where you two disagree, want to try |
+| `places.html`, `place.html` | `/places`, `/place/:id` | City list with filters, one restaurant |
+| `log.html`, `visit.html` | `/log`, `/visit/:id` | Log or edit a visit, read one |
+| `tonight.html` | `/tonight` | Picks from Want to try |
+| `share.html`, `shared.html` | `/share`, `/r/:token` | Make and manage shared lists, public view |
 
 ## Key Files
 - `js/api.js` — browser client for `/api/tab` (`Api.call`, `Api.pub`), realtime ping helper
 - `api/tab.js`, `lib/tab/` — the data API: router, authorization (`ctx.js`), ops (`ops/*.js`)
 - `js/config.js` — public Supabase URL + anon key; used ONLY for Realtime Broadcast pings and signed receipt uploads
 - `supabase/migrations/20261022a_tab_lockdown.sql` — drops `public_all`, revokes anon/authenticated, private bucket (apply AFTER deploy)
-- `scripts/` — `dev-server.mjs`, `smoke-test.mjs` (authorization tests), `check-no-direct-db.mjs` (guard)
+- `scripts/` — `dev-server.mjs` (`--local` = in-memory sample data), `local/` (test harness, headless screenshots), `build-seed.mjs` (Orlando list), guards. Tests: `npm test`
 - `js/auth.js` — session management, `updateLocalUser()`
 - `js/utils.js` — `fmt`, `fmtCurrency`, `getPersonShare`, etc.
 - `css/style.css` — full design system
@@ -35,8 +40,11 @@ Real-time bill splitter. Upload a receipt → Claude Vision parses items → sha
 - `api/parse-receipt.js` — Claude Vision OCR with JSON fallback
 
 ## Auth Model
-The phone number is the identity (no SMS/OTP, by design for MVP): name + phone at login -> `session_login` returns an
-HMAC session token (`tab_token` in localStorage). The server derives the phone from the token, never from a request body.
+Phone + PIN (4 to 6 digits, hashed in `tab.user_secrets`, tries limited). No email or SMS, by choice. Forgot PIN: two security
+questions, then a one-time code from Admin. An account with no PIN always needs a code (or the admin key, for an admin).
+`session_login` returns an HMAC token (`tab_token`) checked against `session_version` on every request; the server takes the
+phone from the token, never from a request body. Someone opening a bill link needs no PIN and gets a session for that bill only
+(allow-list `BILL_OPS` in `lib/tab/router.js`). Partners (`tab.partner_links`) see each other's visits; unlinking ends that.
 Bill UUID in the share link = capability; owner/guest/admin/group-member checks per op. Admin also needs `TAB_ADMIN_KEY`.
 Env vars: `TAB_SUPABASE_URL`, `TAB_SUPABASE_SERVICE_KEY`, `TAB_SESSION_SECRET`, `TAB_ADMIN_KEY`, `ANTHROPIC_API_KEY`.
 Never add `db.from(...)` to browser code (`node scripts/check-no-direct-db.mjs`).
