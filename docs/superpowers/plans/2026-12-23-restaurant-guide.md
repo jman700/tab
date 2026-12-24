@@ -16,7 +16,8 @@
 - Pages load in this order: `theme.js` in head before the stylesheet; then `vendor/supabase` (only if needed), `config.js`, `auth.js`, `api.js`, `utils.js`, `ui.js`. No request to any third party.
 - Copy: plain words, sentence case, no em dashes, say what happened and what to do.
 - Prefer the simplest code that works; reuse helpers; no speculative options.
-- Browser checks: use the Claude in Chrome tools in a NEW tab you create, at phone width via a 390px-wide same-origin iframe page or DevTools-free layout check; look at screenshots, not only the DOM. Never use computer-use, never minimise, move or resize windows. When done, close every tab you opened and stop every server you started.
+- Browser checks: `node scripts/local/shot.mjs <out.png> <url> --as 5550100001 [--dark] [--full] [--js "..."]` (hidden Chrome at 390px; prints errors and third-party requests). Save screenshots in your scratch folder and LOOK at every one with Read, light and dark. Do not use the Claude in Chrome tools, the browser pane or computer-use, and never minimise, move or resize windows. Stop every server you started.
+- Signing in for tests: `t.login(phone)` in the harness, `/dev/login?as=5550100001&to=/guide` in the browser. Task 1 keeps `mintToken(phone, version = 1)` and treats a missing `user_secrets` row as version 1.
 
 ## Shared contracts
 

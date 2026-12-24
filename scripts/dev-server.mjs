@@ -53,6 +53,16 @@ async function localRoute(req, res, url, backend, base) {
     else res.status(400).json({ error: 'bad upload token' });
     return true;
   }
+  // Sign in as a sample person without a PIN: /dev/login?as=5550100001&to=/guide
+  if (url.pathname === '/dev/login') {
+    const phone = String(url.searchParams.get('as')).replace(/\D/g, ''), to = url.searchParams.get('to');
+    const [u] = await backend.sql('select name from tab.users where phone = $1', [phone]);
+    if (!u) { res.status(404).json({ error: 'no such sample person' }); return true; }
+    const { mintToken } = await import('../lib/tab/core.js');
+    res.setHeader('Content-Type', TYPES['.html']);
+    res.end(`<script>localStorage.setItem('tab_user', ${JSON.stringify(JSON.stringify({ name: u.name, phone, fingerprint: 'dev-' + phone }))});localStorage.setItem('tab_token', ${JSON.stringify(mintToken(phone, 1))});${to?.startsWith('/') ? `location.replace(${JSON.stringify(to)})` : ''}</script>Signed in as ${u.name}`);
+    return true;
+  }
   if (url.pathname.startsWith('/realtime/')) { req.resume(); res.status(202).json({}); return true; }
   if (url.pathname === '/js/config.js') {
     res.setHeader('Content-Type', TYPES['.js']); res.setHeader('Cache-Control', 'no-store');
