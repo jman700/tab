@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Log a visit - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/vendor/supabase-2.58.0.js"></script>
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/receipt-scan.js"></script>
+<script src="/js/guide.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  const app = document.getElementById('app'), { $, $$, names } = G, phone = Auth.getUser().phone;
+  const DRAFT = `tab_draft:${phone}:`, DRAFT_DAYS = 14;
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const num = v => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : null; };
+  const same = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+  // ── What is being logged ──────────────────────────────────
+  let S = null, place = null, dirty = false, saving = false, leaving = false, knownVisits = [];
+  const blank = () => ({ score: null, note: '', note_private: false, again: null, touched: false });
+  const rating = r => r ? { score: r.score, note: r.note || '', note_private: !!r.note_private, again: r.again, by_other: r.entered_by_other, existing: true, touched: false } : blank();
+  const card = (o = {}) => ({ key: uid(), rating: { me: blank(), partner: blank() }, photos: [], ...o });
+  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, receipts: [], removed: [], place: card(), dishes: [] });
+  const cards = () => [S.place, ...S.dishes];
+  const cardName = c => c === S.place ? place.name : c.name || 'A dish';
+  const allPhotos = () => [...S.receipts, ...cards().flatMap(c => c.photos)];
+  // Typed over by their owner already: shown, never sent.
+  const locked = (c, who) => who === 'partner' && c.rating.partner.existing && !c.rating.partner.by_other;
+
+  // ── Draft: survives a phone lock or a closed tab, removed after saving or 14 days ──
+  const draftKey = () => DRAFT + (S.id ? 'visit:' + S.id : place.id);
+  let timer;
+  function changed() { dirty = true; clearTimeout(timer); timer = setTimeout(keep, 400); }
+  function keep() {
+    clearTimeout(timer);
+    if (!S || !dirty || leaving) return;
+    const pack = p => ({ key: p.key, id: p.id, path: p.path, thumb: p.thumb, lost: !p.id && !p.path });
+    const c = x => ({ ...x, open: undefined, photos: x.photos.map(pack) });
+    const body = small => JSON.stringify({ at: Date.now(), place: { id: place.id, name: place.name }, S: { ...S, receipts: S.receipts.map(pack), place: c(S.place), dishes: S.dishes.map(c) } }, (k, v) => small && k === 'thumb' ? undefined : v);
+    try { localStorage.setItem(draftKey(), body(false)); } catch { try { localStorage.setItem(draftKey(), body(true)); } catch { /* storage is full or off: the page itself still has everything */ } }
+  }
+  const dropDraft = () => { clearTimeout(timer); try { localStorage.removeItem(draftKey()); } catch { /* ignore */ } };
+  function drafts() {
+    const out = [];
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith('tab_draft:')) continue;
+        let d = null; try { d = JSON.parse(localStorage.getItem(k)); } catch { /* damaged */ }
+        if (!d?.S || Date.now() - d.at > DRAFT_DAYS * 864e5) localStorage.removeItem(k);
+        else if (k.startsWith(DRAFT)) out.push({ k, ...d });
+      }
+    } catch { /* no storage */ }
+    return out.sort((a, b) => b.at - a.at);
+  }
+  // Puts a draft back. Photos that never finished uploading are gone; says how many.
+  function restore(d) {
+    const live = new Map(allPhotos().filter(p => p.id).map(p => [p.id, p])), ids = new Set(S.dishes.map(x => x.id)), had = S;
+    let lost = 0;
+    const photos = list => list.flatMap(p => { if (p.lost) { lost++; return []; } if (p.id) return live.has(p.id) ? [live.get(p.id)] : []; return [{ ...p, status: 'done' }]; });
+    S = { ...fresh(), ...d.S, id: had.id, receipts: photos(d.S.receipts), place: { ...d.S.place, photos: photos(d.S.place.photos) }, dishes: d.S.dishes.map(x => ({ ...x, id: ids.has(x.id) ? x.id : undefined, photos: photos(x.photos) })) };
+    if (had.receipts.length) S.receipts = [...had.receipts.filter(r => d.S.receipts.some(x => x.path === r.path)), ...S.receipts.filter(r => !had.receipts.some(x => x.path === r.path))];
+    if (!names.partner) { S.people = 'me'; S.rater = 'me'; }
+    dirty = true;
+    return lost;
+  }
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keep(); });
+  addEventListener('pagehide', keep);
+  addEventListener('beforeunload', e => { if (dirty && !leaving) { keep(); e.preventDefault(); e.returnValue = ''; } });
+  async function leave(href) {
+    if (dirty) {
+      keep();
+      if (!await G.ask({ title: 'Leave without saving?', message: `What you entered stays on this phone for ${DRAFT_DAYS} days. Come back to ${place.name} to finish it.`, yes: 'Leave', no: 'Stay' })) return;
+    }
+    leaving = true; location.href = href;
+  }
+
+  // ── Step 1: where ─────────────────────────────────────────
+  function choose(bill) {
+    return new Promise(done => {
+      let city = null, run = 0, wait, q = bill?.name || '';
+      app.innerHTML = `<header class="top"><a class="round" href="/guide" aria-label="Close">${icon('x', 20)}</a></header><main class="g-main"><h1 class="title long">Where did you eat?</h1>${bill ? `<p class="muted">Pick the restaurant for ${escHtml(bill.name)}. The dishes and prices come with it.</p>` : ''}<div data-drafts></div><div class="stack"><button type="button" class="link" data-city hidden></button><div class="searchbox">${icon('search', 20)}<input class="g-input" id="where" type="search" aria-label="Restaurant name" placeholder="Restaurant name" autocomplete="off" enterkeyhint="search"></div></div><div class="stack" style="gap:18px" data-found>${G.skeleton()}</div></main>`;
+      $('#where').value = q;
+      const old = drafts().filter(d => !d.S.id);
+      if (old.length && !bill) $('[data-drafts]').innerHTML = `<div class="stack"><b>Pick up where you left off</b><div class="sheet-list">${old.slice(0, 3).map((d, i) => `<button type="button" class="sheet-row" data-draft="${i}"><span class="grow"><b>${escHtml(d.place.name)}</b><span class="tiny">Visit on ${escHtml(G.date(d.S.visited_on))}</span></span>${icon('chevron-right', 20)}</button>`).join('')}</div></div>`;
+      async function find() {
+        const mine = ++run, box = $('[data-found]');
+        const { data, error } = await Api.call('places_search', { city_id: city.id, ...(q ? { q } : {}) });
+        if (mine !== run) return;
+        if (error) { box.innerHTML = `<p class="muted">${escHtml(G.errText(error))}</p><button type="button" class="pill soft wide" data-again>Try again</button>`; return; }
+        box.innerHTML = data.rows.slice(0, 12).map(p => `<button type="button" class="row" style="border:0;background:none;padding:0;text-align:left;cursor:pointer" data-place="${escHtml(p.id)}" data-name="${escHtml(p.name)}">${photoTile(p.photo_url, p.name)}<span class="row-body"><span class="row-name">${escHtml(p.name)}</span><span class="small muted">${escHtml(G.about(p))}</span></span></button>`).join('') +
+          `<div class="stack">${data.rows.length ? '<p class="muted">Not in the list?</p>' : `<p class="muted">${q ? `"${escHtml(q)}" is not in ${escHtml(city.name)} yet.` : `Nothing is listed in ${escHtml(city.name)} yet.`}</p>`}<button type="button" class="pill soft wide" data-new>${icon('plus', 20)}Add ${q ? escHtml(q) : 'a new place'}</button></div>`;
+      }
+      async function start(id) {
+        const { data, error } = await Api.call('guide_home', id ? { city_id: id } : {});
+        if (error) return G.fail(app, error, () => location.reload());
+        city = data.city;
+        const b = $('[data-city]'); b.hidden = false; b.innerHTML = `${icon('map-pin', 18)}${escHtml(city.name)}${icon('chevron-down', 16)}`; b.setAttribute('aria-label', `${city.name}, change city`);
+        find();
+      }
+      const finish = p => { app.removeEventListener('click', click); done(p); };
+      async function click(e) {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.place) finish({ id: b.dataset.place, name: b.dataset.name });
+        else if (b.dataset.draft) finish(old[+b.dataset.draft].place);
+        else if ('again' in b.dataset) find();
+        else if ('new' in b.dataset) { const p = await G.placeSheet({ city, name: q }); if (p) finish(p); }
+        else if ('city' in b.dataset) { const id = await G.citySheet(city.id); if (id) start(id); }
+      }
+      app.addEventListener('click', click);
+      $('#where').addEventListener('input', e => { q = e.target.value.trim(); clearTimeout(wait); wait = setTimeout(() => city && find(), 250); });
+      start(G.params.get('city'));
+    });
+  }
+
+  // ── Step 2: the form ──────────────────────────────────────
+  const seg = (name, value, opts, label) => `<div class="segmented g-seg" role="group" aria-label="${escHtml(label)}">${opts.map(([v, l]) => `<button type="button" data-seg="${name}" data-v="${v}" aria-pressed="${v === value}">${escHtml(l)}</button>`).join('')}</div>`;
+
+  function draw(notice = '') {
+    const p = names.partner;
+    app.innerHTML = `<header class="top"><button type="button" class="round" data-leave aria-label="Close">${icon('x', 20)}</button><label class="link date-btn file-btn">${icon('calendar', 18)}<span data-date>${escHtml(G.date(S.visited_on))}</span><input type="date" data-f="visited_on" aria-label="Date of the visit" value="${S.visited_on}" max="${G.today()}"></label></header>
+      <main class="g-main" style="gap:20px"><h1 class="title ${place.name.length > 12 ? 'long' : ''}">How was ${escHtml(place.name)}?</h1>${notice}
+      ${p ? seg('people', S.people, [['both', 'Both of us'], ['me', 'Just me'], ['partner', 'Just ' + p]], 'Who was there') : ''}
+      <div class="btns"><button type="button" class="pill soft" data-bill>${icon('receipt', 20)}From a bill</button><button type="button" class="pill soft" data-receipt>${icon('camera', 20)}Add receipt</button></div>
+      <div data-receipts></div>
+      <div data-rater></div>
+      <div class="stack" style="gap:20px" data-cards></div>
+      <button type="button" class="pill soft wide" data-dish>${icon('plus', 20)}Add a dish</button>
+      <div data-totals></div>
+      <div class="save-bar"><p class="f-err" role="alert" data-err hidden style="margin-bottom:8px"></p><button type="button" class="pill wide" data-save>${S.id ? 'Save changes' : 'Save visit'}</button></div></main>`;
+    drawReceipts(); drawRater(); drawCards(); drawTotals();
+  }
+  function drawRater() {
+    const p = names.partner;
+    $('[data-rater]').innerHTML = !p || S.people !== 'both' ? '' : `<div class="stack"><b style="font-weight:600">Whose ratings are you entering?</b>${seg('rater', S.rater, [['me', 'Me'], ['partner', 'For ' + p]], 'Whose ratings are you entering?')}<span class="small muted">${S.rater === 'me' ? `${escHtml(p)} can add their own from their phone.` : `Shown as entered by you until ${escHtml(p)} adds their own.`}</span></div>`;
+  }
+  const rater = () => S.people === 'both' ? S.rater : S.people;
+  const state = p => p.status === 'failed' ? (p.unreadable ? `<span class="shot-state">${icon('circle-alert', 15)}Cannot be read</span>` : `<button type="button" class="shot-state" data-retry="${p.key}">${icon('rotate-ccw', 15)}Try again</button>`) : p.status === 'done' || p.id ? '' : '<span class="shot-state" role="status">Uploading</span>';
+  const shot = (p, alt) => `<div class="shot">${p.url || p.thumb ? `<img src="${escHtml(p.url || p.thumb)}" alt="${escHtml(alt)}">` : icon('receipt', 28)}${!p.id || p.mine ? `<button type="button" class="round" data-unshot="${p.key}" aria-label="Remove this photo, ${escHtml(alt)}">${icon('x', 18)}</button>` : ''}${state(p)}</div>`;
+
+  function shots(c) {
+    const n = c.photos.length, label = n ? 'Add more' : c === S.place ? 'Photos of the place' : 'Add photos';
+    return `<div class="strip ${n > 1 ? 'many' : ''}">${c.photos.map(p => shot(p, cardName(c))).join('')}</div><button type="button" class="add-shot" data-shoot aria-label="${label}, ${escHtml(cardName(c))}">${icon('camera', 19)}${label}</button>`;
+  }
+  function cardHtml(c) {
+    const w = rater(), r = c.rating[w], o = c.rating[w === 'me' ? 'partner' : 'me'], isPlace = c === S.place, n = escHtml(isPlace ? 'the restaurant' : c.name || 'this dish'), k = c.key;
+    const other = names.partner && S.people === 'both' && o.score != null ? (w === 'me' ? `${names.partner} gave it ${o.score}` : `You gave it ${o.score}`) : '';
+    const priced = !isPlace && (num(c.price) != null || c.quantity > 1) ? [num(c.price) != null && fmtCurrency(num(c.price), S.currency), c.quantity > 1 && `${c.quantity} ordered`].filter(Boolean).join(', ') : '';
+    const fields = !isPlace && c.open ? `<div class="stack" style="gap:12px;padding-bottom:6px"><div class="f"><label for="n${k}">Dish</label><input class="g-input" id="n${k}" data-d="name" value="${escHtml(c.name)}" maxlength="120" autocomplete="off"></div><div class="f-row"><div class="f"><label for="p${k}">Price each <i>optional</i></label><input class="g-input" id="p${k}" data-d="price" inputmode="decimal" value="${escHtml(c.price ?? '')}" autocomplete="off"></div><div class="f"><label for="q${k}">How many</label><input class="g-input" id="q${k}" data-d="quantity" type="number" inputmode="numeric" min="1" max="99" value="${Number(c.quantity) || 1}"></div></div><div class="head"><button type="button" class="link danger" data-rmdish>${icon('trash-2', 17)}Remove dish</button><button type="button" class="link" data-close-dish>${icon('check', 17)}Done</button></div></div>` : '';
+    const head = `<div class="log-head"><span style="min-width:0"><span class="log-name" style="display:block">${escHtml(isPlace ? 'The restaurant' : c.name || 'New dish')}</span>${other ? `<span class="small muted">${escHtml(other)}</span>` : priced ? `<span class="small muted">${escHtml(priced)}</span>` : ''}</span><span style="display:flex;align-items:center;gap:6px">${isPlace || c.open ? '' : `<button type="button" class="round" style="background:none" data-open aria-label="Edit ${n}">${icon('pencil', 18)}</button>`}<span class="log-val ${r.score == null ? 'none' : 'c-' + w}" data-val>${r.score ?? 'Not rated'}</span></span></div>`;
+    if (locked(c, w)) return `<div class="shots ${c.photos.length ? '' : 'none'}" data-shots>${shots(c)}</div><div class="log-body">${fields}${head}<p class="small muted">${escHtml(names.partner)} entered their own rating, so it cannot be changed here.</p>${r.note ? `<p class="serif">${escHtml(r.note)}</p>` : ''}</div>`;
+    return `<div class="shots ${c.photos.length ? '' : 'none'}" data-shots>${shots(c)}</div><div class="log-body">${fields}${head}
+      <input type="range" class="slide ${w} ${r.score == null ? 'none' : ''}" min="1" max="10" step="1" value="${r.score ?? 5}" data-score aria-label="Rating for ${n}${w === 'partner' ? ' from ' + escHtml(names.partner) : ''}" aria-valuetext="${r.score == null ? 'Not rated yet' : r.score + ' out of 10'}">
+      <div class="slide-ends"><span>1</span><span data-hint>${hint(r)}</span><span>10</span></div>
+      <div class="again-row"><span id="a${k}">${isPlace ? 'Would go back' : 'Would order again'}</span><div class="segmented" role="group" aria-labelledby="a${k}"><button type="button" data-again="true" aria-pressed="${r.again === true}">Yes</button><button type="button" data-again="false" aria-pressed="${r.again === false}">No</button></div></div>
+      <textarea class="log-note" data-note maxlength="1000" aria-label="Note on ${n}" placeholder="${names.partner ? 'What should you both remember about it?' : 'What do you want to remember about it?'}">${escHtml(r.note)}</textarea>
+      <label class="switch" data-private ${r.note ? '' : 'hidden'}><span><b style="font-weight:600">Private note</b><span class="tiny" style="display:block">Never included when you share.${names.partner ? ` ${escHtml(w === 'me' ? names.partner + ' can still read it.' : 'You can both read it.')}` : ''}</span></span><input type="checkbox" role="switch" data-priv ${r.note_private ? 'checked' : ''}></label>
+      ${w === 'me' && r.by_other ? `<p class="tiny">${escHtml(names.partner || 'Your partner')} entered this for you. Change it and it becomes yours.</p>` : ''}</div>`;
+  }
+  const hint = r => r.score == null ? 'Slide or tap to rate' : '<button type="button" class="link" data-clear>Clear rating</button>';
+  const drawCards = () => { $('[data-cards]').innerHTML = cards().map(c => `<section class="log-card" data-card="${c.key}" aria-label="${escHtml(c === S.place ? 'The restaurant' : c.name || 'New dish')}">${cardHtml(c)}</section>`).join(''); };
+  const redraw = c => { $(`[data-card="${c.key}"]`).innerHTML = cardHtml(c); };
+  function drawPhotosOf(p) {
+    const c = cards().find(x => x.photos.includes(p));
+    if (!c) return drawReceipts();
+    const el = $(`[data-card="${c.key}"] [data-shots]`), at = $('.strip', el).scrollLeft;
+    el.className = 'shots' + (c.photos.length ? '' : ' none'); el.innerHTML = shots(c); $('.strip', el).scrollLeft = at;
+  }
+  function drawReceipts() {
+    const canRead = S.receipts.some(r => r.file);
+    $('[data-receipts]').innerHTML = !S.receipts.length ? '' : `<div class="stack"><div class="receipts">${S.receipts.map((r, i) => shot(r, 'Receipt ' + (i + 1))).join('')}</div>${canRead ? `<button type="button" class="pill plain wide" data-scan>${icon('scan-line', 20)}Read the receipt with AI</button><p class="tiny">Optional. Sends the photo to an AI service that fills in the dishes and prices.</p>` : ''}</div>`;
+  }
+  function drawTotals() {
+    const f = (k, l) => `<div class="f"><label for="t-${k}">${l}</label><input class="g-input" id="t-${k}" data-f="${k}" inputmode="decimal" value="${escHtml(S[k])}" autocomplete="off"></div>`, any = ['subtotal', 'tax', 'tip', 'total'].some(k => S[k] !== '');
+    $('[data-totals]').innerHTML = `<details class="fold panel" style="padding:8px 20px" ${any ? 'open' : ''}><summary>Totals <span style="display:flex;align-items:center;gap:8px"><span class="small" style="font-weight:400">optional</span>${icon('chevron-down', 20)}</span></summary><div class="stack" style="gap:14px;padding:6px 0 14px"><div class="f-row">${f('subtotal', 'Dishes')}${f('tax', 'Tax')}</div><div class="f-row">${f('tip', 'Tip')}${f('total', 'Total')}</div><div class="f"><label for="t-cur">Currency</label><select class="g-input" id="t-cur" data-f="currency">${CURRENCIES.map(c => `<option value="${c.code}" ${c.code === S.currency ? 'selected' : ''}>${escHtml(`${c.code}, ${c.name}`)}</option>`).join('')}</select></div><p class="tiny" data-sum></p></div></details>`;
+    sumHint();
+  }
+  const parts = () => ['subtotal', 'tax', 'tip'].map(k => num(S[k])).filter(n => n != null);
+  const added = () => Math.round(parts().reduce((a, b) => a + b, 0) * 100) / 100;
+  const sumHint = () => { $('[data-sum]').textContent = S.total === '' && parts().length ? `Total will be saved as ${fmtCurrency(added(), S.currency)}.` : ''; };
+
+  // ── Photos ────────────────────────────────────────────────
+  // Uploads start as soon as a photo is added, two at a time, so Save rarely has to wait.
+  let active = 0; const queue = [];
+  function send(p) {
+    p.status = 'waiting';
+    p.job = new Promise(ok => queue.push(async () => {
+      p.status = 'uploading';
+      try { p.path = await G.upload(p.file, p.kind); p.status = 'done'; changed(); } catch (e) { p.status = 'failed'; p.unreadable = !!e.unreadable; }
+      if (!saving && allPhotos().includes(p)) drawPhotosOf(p);
+      ok();
+    }));
+    pump();
+  }
+  function pump() { while (active < 2 && queue.length) { active++; queue.shift()().finally(() => { active--; pump(); }); } }
+  function addFiles(files, list, kind) {
+    for (const file of files) {
+      const p = { key: uid(), file, kind, url: URL.createObjectURL(file), mine: true };
+      list.push(p); send(p);
+      G.toJpeg(file, 240, .6).then(b => { const r = new FileReader(); r.onload = () => { p.thumb = r.result; changed(); }; r.readAsDataURL(b); }).catch(() => {}); // small copy for the draft
+    }
+    changed();
+  }
+
+  // ── Bills and receipts ────────────────────────────────────
+  function addDishes(list) {
+    let n = 0;
+    for (const d of list) if (d.name && !S.dishes.some(x => same(x.name, d.name))) { S.dishes.push(card({ name: d.name, price: d.price ?? '', quantity: d.quantity || 1 })); n++; }
+    return n;
+  }
+  const fill = o => { for (const k of ['subtotal', 'tax', 'tip', 'total']) if (S[k] === '' && o[k] != null) S[k] = String(o[k]); };
+  function useBill(id, b) {
+    S.bill_id = id; S.currency = b.currency || S.currency;
+    if (b.visited_on && !S.dateSet) S.visited_on = b.visited_on;
+    const n = addDishes(b.dishes); fill(b);
+    for (const path of b.receipt_paths || []) if (!S.receipts.some(r => r.path === path)) S.receipts.push({ key: uid(), path, status: 'done' });
+    changed(); return n;
+  }
+  async function fromBill(id) {
+    const { data, error } = await Api.call('visit_from_bill', { bill_id: id });
+    if (error) { showToast(G.errText(error), 'error'); return; }
+    if (data.existing_visit_id && data.existing_visit_id !== S.id) {
+      if (await G.ask({ title: 'Already in your guide', message: 'This bill was saved as a visit before. Open that one instead?', yes: 'Open it' })) leave('/visit/' + data.existing_visit_id);
+      return;
+    }
+    const n = useBill(id, data); draw();
+    showToast(n ? `${G.plural(n, 'dish', 'dishes')} added from the bill` : 'The bill is linked');
+  }
+  async function pickBill() {
+    const { data, error } = await Api.call('bills_mine');
+    if (error) return showToast(G.errText(error), 'error');
+    const id = await G.sheet({
+      title: 'From a bill',
+      body: data.length ? `<div class="sheet-list">${data.slice(0, 40).map(b => `<button type="button" class="sheet-row" data-b="${escHtml(b.id)}"><span class="grow"><b>${escHtml(b.name || b.restaurant || 'Bill')}</b><span class="tiny">${escHtml([b.created_at && new Date(b.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }), b.grand_total != null && fmtCurrency(b.grand_total, b.currency)].filter(Boolean).join(', '))}</span></span>${icon('chevron-right', 20)}</button>`).join('')}</div>` : '<p class="muted">You have no bills yet. You can split this visit after you save it.</p>',
+      mount: (d, close) => d.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) close(b.dataset.b); }),
+    });
+    if (id) fromBill(id);
+  }
+  async function readReceipt(btn) {
+    const files = S.receipts.filter(r => r.file).map(r => r.file);
+    btn.disabled = true; btn.textContent = 'Reading the receipt';
+    try {
+      const r = await ReceiptScan.scan(files, (i, n) => { if (n > 1 && i < n) btn.textContent = `Reading photo ${i + 1} of ${n}`; });
+      const n = addDishes(r.items), sum = r.items.reduce((s, i) => s + i.price * i.quantity, 0), tax = r.tax_items.reduce((s, t) => s + t.amount, 0), c = x => x ? Math.round(x * 100) / 100 : null;
+      if (r.items.length) S.currency = r.currency || S.currency;
+      fill({ subtotal: c(sum - (r.discount || 0)), tax: c(tax), tip: c(r.tip?.amount), total: c(sum - (r.discount || 0) + tax + (r.tip?.amount || 0)) });
+      changed(); draw();
+      const bad = r.failed ? ` ${G.plural(r.failed, 'photo')} could not be read.` : '';
+      showToast(n ? `${G.plural(n, 'dish', 'dishes')} added. Check the names and prices.${bad}` : `No new dishes found.${bad} You can add them by hand.`, n ? '' : 'error', 5000);
+    } catch (e) { showToast(e.message || 'The receipt could not be read. Add the dishes by hand.', 'error', 5000); drawReceipts(); }
+  }
+
+  // ── Save ──────────────────────────────────────────────────
+  function payload() {
+    const who = S.people === 'both' ? ['me', 'partner'] : [S.people];
+    // Only ratings changed here are sent, so nobody's newer rating is overwritten with an old copy.
+    const rate = c => Object.fromEntries(who.filter(w => c.rating[w].touched && !locked(c, w)).map(w => { const r = c.rating[w]; return [w, { score: r.score, note: r.note.trim() || null, note_private: r.note_private, again: r.again }]; }));
+    const add = c => c.photos.filter(p => p.path && !p.saved).map(p => p.path);
+    return {
+      ...(S.id ? { id: S.id } : {}), restaurant_id: place.id, visited_on: S.visited_on, people: who, currency: S.currency,
+      subtotal: num(S.subtotal), tax: num(S.tax), tip: num(S.tip), total: num(S.total) ?? (parts().length ? added() : null), bill_id: S.bill_id,
+      receipt_paths: S.receipts.filter(r => r.path).map(r => r.path), rating: rate(S.place), photo_paths_add: add(S.place), photo_ids_remove: S.removed,
+      dishes: S.dishes.map(d => ({ ...(d.id ? { id: d.id } : {}), name: d.name.trim(), price: num(d.price), quantity: Math.max(1, parseInt(d.quantity, 10) || 1), rating: rate(d), photo_paths_add: add(d) })),
+    };
+  }
+  // Match our dishes to the saved ones so a second save updates instead of adding again.
+  async function adopt(id) {
+    const { data } = await Api.call('visit_get', { id });
+    if (!data || data.dishes.length !== S.dishes.length || data.dishes.some((d, i) => !same(d.name, S.dishes[i].name))) return false;
+    const old = draftKey(); S.id = id; try { localStorage.removeItem(old); } catch { /* ignore */ }
+    data.dishes.forEach((d, i) => { S.dishes[i].id = d.id; });
+    history.replaceState(null, '', '/log?visit=' + id);
+    return true;
+  }
+  // The signal dropped while saving: the visit may be in already. Look before sending it a second time.
+  async function savedAlready() {
+    const { data } = await Api.call('place_get', { id: place.id });
+    for (const v of data?.visits || []) if (v.visited_on === S.visited_on && !knownVisits.includes(v.id) && await adopt(v.id)) return v.id;
+    return null;
+  }
+  let unsure = false;
+  async function save() {
+    if (saving) return;
+    const err = $('[data-err]'), btn = $('[data-save]'), say = m => { err.textContent = m; err.hidden = !m; };
+    say('');
+    S.dishes = S.dishes.filter(d => d.name.trim() || d.id || d.photos.length || d.rating.me.touched || d.rating.partner.touched || num(d.price) != null);
+    const nameless = S.dishes.find(d => !d.name.trim());
+    if (nameless) { nameless.open = true; drawCards(); say('Give every dish a name, or remove it.'); $(`#n${nameless.key}`).focus(); return; }
+    saving = true; btn.disabled = true;
+    const label = btn.textContent, end = () => { saving = false; btn.disabled = false; btn.textContent = label; drawCards(); drawReceipts(); };
+    try {
+      const mine = allPhotos().filter(p => p.file && !p.path && !p.unreadable);
+      if (mine.length) {
+        btn.textContent = 'Uploading photos';
+        await Promise.all(mine.map(p => p.job));
+        const again = mine.filter(p => p.status === 'failed' && !p.unreadable); again.forEach(send);
+        await Promise.all(again.map(p => p.job));
+      }
+      btn.textContent = 'Saving';
+      if (unsure && !S.id) await savedAlready();
+      const { data, error } = await Api.call('visit_save', payload());
+      if (error) { unsure = error.code === 'network' || error.status >= 500; keep(); end(); say(G.errText(error) + ' Nothing you entered is lost.'); return; }
+      unsure = false;
+      if (data.skipped?.length) {
+        const list = data.skipped.map(s => s === 'restaurant' ? place.name : s);
+        try { sessionStorage.setItem('tab_visit_note:' + data.id, `${names.partner || 'Your partner'} had already rated ${list.join(', ')}, so their own ratings were kept.`); } catch { /* ignore */ }
+      }
+      allPhotos().forEach(p => { if (p.path) p.saved = true; }); S.removed = [];
+      const failed = allPhotos().filter(p => p.status === 'failed');
+      if (failed.length) {
+        const where = [...new Set(failed.map(p => S.receipts.includes(p) ? 'the receipt' : cardName(cards().find(c => c.photos.includes(p)))))], canRetry = failed.some(p => !p.unreadable) && (S.id || await adopt(data.id));
+        const retry = await G.sheet({ title: 'Visit saved, without some photos', closable: false, body: `<p class="muted">${G.plural(failed.length, 'photo')} did not upload: ${escHtml(where.join(', '))}. Everything else is saved.</p><div class="btns"><button type="button" class="pill plain" data-no>Go on without</button>${canRetry ? '<button type="button" class="pill" data-yes>Try again</button>' : ''}</div>`,
+          mount: (d, close) => { $('[data-no]', d).addEventListener('click', () => close(false)); $('[data-yes]', d)?.addEventListener('click', () => close(true)); } });
+        if (retry) { cards().forEach(c => ['me', 'partner'].forEach(w => { c.rating[w].touched = false; })); end(); return save(); }
+      }
+      dropDraft(); dirty = false; leaving = true;
+      location.replace('/visit/' + data.id);
+    } catch (e) { console.error(e); end(); say('Something went wrong. Nothing you entered is lost. Try again.'); }
+  }
+
+  // ── Events ────────────────────────────────────────────────
+  const cardOf = el => { const k = el.closest('[data-card]')?.dataset.card; return cards().find(c => c.key === k); };
+  const touch = c => { const r = c.rating[rater()]; r.touched = true; changed(); return r; };
+  function setScore(el) {
+    const c = cardOf(el), r = touch(c), w = rater(), box = el.closest('.log-body'), v = $('[data-val]', box), was = r.score;
+    r.score = Number(el.value);
+    el.classList.remove('none'); el.setAttribute('aria-valuetext', `${r.score} out of 10`);
+    v.className = 'log-val c-' + w; v.textContent = r.score;
+    if (was == null) $('[data-hint]', box).innerHTML = hint(r);
+  }
+  function wire() {
+    app.addEventListener('input', e => {
+      const t = e.target;
+      if ('score' in t.dataset) return setScore(t);
+      if ('note' in t.dataset) { const c = cardOf(t); touch(c).note = t.value; $('[data-private]', t.closest('.log-body')).hidden = !t.value.trim(); return; }
+      if (t.dataset.d) { const c = cardOf(t); c[t.dataset.d] = t.value; changed(); if (t.dataset.d === 'name') $('.log-name', t.closest('.log-body')).textContent = t.value || 'New dish'; return; }
+      if (t.dataset.f && t.dataset.f !== 'visited_on') { S[t.dataset.f] = t.value; changed(); sumHint(); }
+    });
+    app.addEventListener('change', e => {
+      const t = e.target;
+      if ('priv' in t.dataset) touch(cardOf(t)).note_private = t.checked;
+      if (t.dataset.f === 'visited_on') { if (t.value && t.value <= G.today()) { S.visited_on = t.value; S.dateSet = true; changed(); $('[data-date]').textContent = G.date(t.value); } else t.value = S.visited_on; }
+      if (t.dataset.f === 'currency') drawCards();
+    });
+    // A tap exactly where the thumb already sits changes nothing, so the browser sends no input event. It is still a rating.
+    const settle = e => { if ('score' in e.target.dataset && cardOf(e.target).rating[rater()].score == null) setScore(e.target); };
+    app.addEventListener('click', settle);
+    app.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') settle(e); });
+    app.addEventListener('click', async e => {
+      if (e.target.dataset?.f === 'visited_on') { try { e.target.showPicker(); } catch { /* opens by itself */ } return; }
+      const b = e.target.closest('button'); if (!b || saving) return;
+      const d = b.dataset, c = cardOf(b);
+      if (d.seg) {
+        S[d.seg] = d.v; if (d.seg === 'people') { S.rater = 'me'; }
+        $$(`[data-seg="${d.seg}"]`).forEach(x => x.setAttribute('aria-pressed', x === b));
+        if (d.seg === 'people') { changed(); drawRater(); } else { drawRater(); $(`[data-seg="rater"][data-v="${d.v}"]`).focus(); }
+        drawCards();
+      }
+      else if ('leave' in d) leave(S.id ? '/visit/' + S.id : '/place/' + place.id);
+      else if ('save' in d) save();
+      else if ('bill' in d) pickBill();
+      else if ('receipt' in d) { const f = await G.pickPhotos('Add receipt'); if (f.length) { addFiles(f, S.receipts, 'receipt'); drawReceipts(); } }
+      else if ('scan' in d) readReceipt(b);
+      else if ('dish' in d) { const n = card({ name: '', price: '', quantity: 1, open: true }); S.dishes.push(n); changed(); $('[data-cards]').insertAdjacentHTML('beforeend', `<section class="log-card" data-card="${n.key}" aria-label="New dish">${cardHtml(n)}</section>`); $(`#n${n.key}`).focus(); $(`[data-card="${n.key}"]`).scrollIntoView({ block: 'center' }); }
+      else if ('open' in d) { c.open = true; redraw(c); $(`#n${c.key}`).focus(); }
+      else if ('closeDish' in d) { c.open = false; redraw(c); $('[data-open]', $(`[data-card="${c.key}"]`)).focus(); }
+      else if ('rmdish' in d) {
+        const has = c.id || c.photos.length || c.rating.me.score != null || c.rating.partner.score != null || c.rating.me.note || c.rating.partner.note;
+        if (has && !await G.ask({ title: `Remove ${c.name || 'this dish'}?`, message: 'Its ratings, notes and photos go too.', yes: 'Remove', no: 'Keep it', danger: true })) return;
+        S.dishes = S.dishes.filter(x => x !== c); changed(); drawCards(); $('[data-dish]').focus();
+      }
+      else if ('shoot' in d) { const f = await G.pickPhotos(`Photos of ${c === S.place ? place.name : c.name || 'this dish'}`); if (f.length) { addFiles(f, c.photos, 'photo'); drawPhotosOf(c.photos.at(-1)); } }
+      else if (d.retry) { const p = allPhotos().find(x => x.key === d.retry); send(p); drawPhotosOf(p); }
+      else if (d.unshot) {
+        for (const list of [S.receipts, ...cards().map(x => x.photos)]) {
+          const i = list.findIndex(p => p.key === d.unshot); if (i < 0) continue;
+          const [p] = list.splice(i, 1); if (p.id) S.removed.push(p.id);
+          changed(); if (list === S.receipts) drawReceipts(); else redraw(cards().find(x => x.photos === list));
+        }
+      }
+      else if ('clear' in d) { const r = touch(c); r.score = null; redraw(c); $('[data-score]', $(`[data-card="${c.key}"]`)).focus(); }
+      else if (d.again) { const r = touch(c), v = d.again === 'true'; r.again = r.again === v ? null : v; $$('[data-again]', b.parentElement).forEach(x => x.setAttribute('aria-pressed', String(r.again) === x.dataset.again)); }
+      else if ('startover' in d && await G.ask({ title: 'Start over?', message: 'What you entered before is thrown away.', yes: 'Start over', danger: true })) { dropDraft(); dirty = false; leaving = true; location.reload(); }
+    });
+  }
+
+  // ── Start ─────────────────────────────────────────────────
+  async function start() {
+    app.innerHTML = `<main class="g-main" aria-busy="true">${G.skeleton()}</main>`;
+    const visitId = G.params.get('visit'), billId = G.params.get('bill');
+    let bill = null;
+    const [v, b] = await Promise.all([visitId ? Api.call('visit_get', { id: visitId }) : null, billId ? Api.call('visit_from_bill', { bill_id: billId }) : null, G.people()]);
+    if (v?.error || b?.error) return G.fail(app, (v || b).error, start);
+    S = fresh();
+    if (v) {
+      const x = v.data, ph = list => (list || []).map(p => ({ key: uid(), id: p.id, url: p.url, mine: p.mine }));
+      place = x.restaurant;
+      const s = k => x[k] == null ? '' : String(x[k]);
+      Object.assign(S, { id: x.id, visited_on: x.visited_on, dateSet: true, people: x.people.length > 1 && names.partner ? 'both' : x.people.includes('partner') && names.partner ? 'partner' : 'me', currency: x.currency || 'USD', subtotal: s('subtotal'), tax: s('tax'), tip: s('tip'), total: s('total'), bill_id: x.bill_id,
+        receipts: x.receipts.map(r => ({ key: uid(), path: r.path, url: r.url, status: 'done', saved: true })),
+        place: card({ rating: { me: rating(x.rating?.me), partner: rating(x.rating?.partner) }, photos: ph(x.photos.filter(p => !p.dish_id)) }),
+        dishes: x.dishes.map(d => card({ id: d.id, name: d.name, price: d.price ?? '', quantity: d.quantity || 1, rating: { me: rating(d.rating?.me), partner: rating(d.rating?.partner) }, photos: ph(d.photos) })) });
+    } else {
+      if (b) { bill = b.data; if (bill.existing_visit_id) { location.replace('/visit/' + bill.existing_visit_id); return; } }
+      const placeId = G.params.get('place') || bill?.restaurant_guess?.id;
+      place = placeId ? { id: placeId, name: bill?.restaurant_guess?.name || '' } : await choose(bill);
+      const { data, error } = await Api.call('place_get', { id: place.id });
+      if (error) return G.fail(app, error, start);
+      place = { id: data.id, name: data.name }; knownVisits = data.visits.map(x => x.id);
+    }
+    document.title = `${S.id ? 'Edit' : 'Log'} a visit to ${place.name} - Tab`;
+    const d = drafts().find(x => x.k === draftKey());
+    let notice = '';
+    if (d) {
+      const lost = restore(d);
+      notice = `<div class="note-box">${icon('history', 20)}<div><p>We kept what you entered before.${lost ? ` ${G.plural(lost, 'photo')} had not finished uploading, so add ${lost === 1 ? 'it' : 'them'} again.` : ''}</p><button type="button" class="link" data-startover>Start over</button></div></div>`;
+    }
+    if (bill && S.bill_id !== billId) useBill(billId, bill);
+    wire(); draw(notice); scrollTo(0, 0);
+  }
+  start();
+})();
+</script>
+</body>
+</html>

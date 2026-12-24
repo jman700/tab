@@ -43,7 +43,7 @@
   function dish(d, big) {
     const price = d.price != null ? '<span>' + escHtml(fmtCurrency(d.price, d.currency).replace(/\.00$/, '')) + '</span>' : '', again = G.againWords(d.rating);
     const head = '<div class="dish-top"><h3>' + escHtml(d.name) + '</h3>' + price + '</div>';
-    const by = ['me', 'partner'].map(w => names[w] && G.enteredBy(w, d.rating?.[w])).filter(Boolean).map((t, i, a) => '<span class="tiny">' + escHtml((a.length > 1 || true) && t.startsWith('Entered by you') ? names.partner + "'s rating entered by you" : 'Your rating entered by ' + names.partner) + '</span>').join('');
+    const by = ['me', 'partner'].filter(w => names[w] && d.rating?.[w]?.entered_by_other).map(w => '<span class="tiny">' + escHtml(w === 'me' ? 'Your rating entered by ' + (names.partner || 'someone else') : names.partner + "'s rating entered by you") + '</span>').join('');
     const notes = G.noteBy('me', d.rating?.me) + (names.partner ? G.noteBy('partner', d.rating?.partner) : '');
     if (big) return '<article class="dish-big"><div class="dish-pic"><img src="' + escHtml(d.photo_url) + '" alt="' + escHtml(d.name) + '">' + (again ? '<span class="tag">' + escHtml(again) + '</span>' : '') + '</div>' + head + G.scores(d.rating && { me: d.rating.me?.score, partner: d.rating.partner?.score }, 'mid') + notes + by + '</article>';
     return '<article class="dish">' + photoTile(d.photo_url, d.name) + '<div>' + head + G.scores(d.rating && { me: d.rating.me?.score, partner: d.rating.partner?.score }) + (again ? '<span class="again">' + escHtml(again) + '</span>' : '') + notes + by + '</div></article>';

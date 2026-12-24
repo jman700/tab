@@ -252,3 +252,5 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
   .dish .ph { width: 92px; height: 116px; }
   .duo { gap: 14px; } .title { font-size: 42px; }
 }
+.date-btn { min-height: 44px; padding: 0 4px; font-size: 15px; }
+.date-btn input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; }
