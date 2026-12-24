@@ -26,14 +26,16 @@ function attachUserSearch(nameInput, phoneInput) {
     dropdown.className = 'user-search-dropdown';
 
     results.forEach(u => {
-      const item = document.createElement('div');
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.tabIndex = -1; // reached with the arrow keys
       item.className = 'user-search-item';
       item.innerHTML =
         `<div class="user-search-name">${escHtml(u.name)}</div>` +
         `<div class="user-search-phone">${escHtml(Auth.formatPhone(u.phone))}</div>`;
 
-      item.addEventListener('mousedown', e => {
-        e.preventDefault();
+      item.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the field
+      item.addEventListener('click', () => {
         nameInput.value  = u.name;
         phoneInput.value = Auth.formatPhone(u.phone);
         removeDropdown();
@@ -82,6 +84,16 @@ function attachUserSearch(nameInput, phoneInput) {
 
   nameInput.addEventListener('blur',  () => setTimeout(removeDropdown, 160));
   phoneInput.addEventListener('blur', () => setTimeout(removeDropdown, 160));
-  nameInput.addEventListener('keydown',  e => { if (e.key === 'Escape') removeDropdown(); });
-  phoneInput.addEventListener('keydown', e => { if (e.key === 'Escape') removeDropdown(); });
+  function onKey(e) {
+    if (!dropdown) return;
+    const rows = [...dropdown.children], at = rows.findIndex(r => r.getAttribute('aria-selected') === 'true');
+    if (e.key === 'Escape') { e.stopPropagation(); removeDropdown(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = (at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+      rows.forEach((r, i) => r.setAttribute('aria-selected', String(i === next)));
+    } else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); e.stopImmediatePropagation(); rows[at].click(); }
+  }
+  nameInput.addEventListener('keydown', onKey);
+  phoneInput.addEventListener('keydown', onKey);
 }
