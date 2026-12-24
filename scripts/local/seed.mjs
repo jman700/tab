@@ -52,6 +52,9 @@ async function seedGuide(be) {
     await be.sql(`insert into tab.restaurants (city_id, name, cuisine, neighborhood, price_level, michelin, blurb, is_seed) values ($1, $2, $3, $4, $5, $6, $7, true) on conflict (city_id, lower(name)) where is_seed do nothing`, [orlando, name, cuisine, hood, price, michelin, blurb]);
     R[name] = (await one(`select id from tab.restaurants where city_id = $1 and lower(name) = lower($2) and is_seed`, [orlando, name])).id;
   }
+  await be.sql(`update tab.restaurants set address = '3201 Corrine Dr, Orlando, FL 32803' where id = $1`, [R.Domu]);
+  await be.sql(`insert into tab.restaurant_locations (restaurant_id, name, address, phone, is_seed) values ($1, 'Lake Nona', '100 Sample St, Orlando, FL 32827', '(407) 555-0100', true) on conflict do nothing`, [R.Domu]);
+  await be.sql(`insert into tab.restaurant_locations (restaurant_id, name, address, created_by) values ($1, 'Thornton Park', '200 Sample Blvd, Orlando, FL 32801', $2)`, [R.Domu, A]);
   R.Lola = (await one(`insert into tab.restaurants (city_id, name, cuisine, neighborhood, price_level, created_by) values ($1, 'Lola''s back porch', 'Supper club', 'College Park', 2, $2) returning id`, [orlando, A])).id;
   await be.sql(`insert into tab.wants (phone, restaurant_id) values ($1, $3), ($2, $3), ($1, $4), ($2, $5), ($1, $6)`, [A, S, R.Sorekara, R.Kadence, R['Papa Llama'], R.Capa]);
 
@@ -89,5 +92,9 @@ async function seedGuide(be) {
   await visit({ at: 'Camille', by: S, on: '2026-09-12', people: [S], money: [185, 12.03, 37, 234.03], colours: ['#33261c', '#b96f3b', '#dcc06b'],
     rating: { [S]: [10, 'The best meal of my year. Alex has to come.', true] },
     dishes: [['Tasting menu', 185, { [S]: [10, 'The duck course.', true] }, ['#513220', '#9c4a2c', '#e2a65a']]] });
+  await visit({ at: 'Domu', by: A, on: '2026-06-12', people: both, rating: { [A]: [9, 'Get the wings.', true], [S]: [8] }, dishes: [['Richie Rich ramen', 17, { [A]: [9], [S]: [8] }]] });
+  await visit({ at: 'Domu', by: A, on: '2026-10-20', people: both, rating: { [A]: [7, 'Louder than the first one.', true], [S]: [8] }, dishes: [['Domu wings', 14, { [A]: [9, null, true], [S]: [9, null, true] }]] });
+  await be.sql(`update tab.visits set at_first = true where restaurant_id = $1 and visited_on = '2026-06-12'`, [R.Domu]);
+  await be.sql(`update tab.visits set location_id = (select id from tab.restaurant_locations where restaurant_id = $1 and name = 'Lake Nona') where restaurant_id = $1 and visited_on = '2026-10-20'`, [R.Domu]);
   await visit({ at: 'Lola', by: A, on: '2026-07-04', people: [A], rating: { [A]: [8, 'Cash only, bring a chair.', true] }, dishes: [['Smoked ribs', 18, { [A]: [9] }]] });
 }

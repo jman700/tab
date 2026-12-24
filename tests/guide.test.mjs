@@ -51,7 +51,7 @@ async function makeBill(owner, guests = [], extra = {}) {
 }
 
 test('every op needs an account', async () => {
-  for (const op of ['guide_home', 'cities_list', 'city_add', 'cities_set', 'places_search', 'place_get', 'place_save', 'place_want', 'visit_get', 'visit_save', 'visit_delete', 'visit_from_bill', 'guide_upload', 'photo_add', 'photo_remove', 'tonight']) {
+  for (const op of ['guide_home', 'cities_list', 'city_add', 'cities_set', 'places_search', 'place_get', 'place_save', 'place_want', 'location_save', 'location_remove', 'visit_get', 'visit_save', 'visit_delete', 'visit_from_bill', 'guide_upload', 'photo_add', 'photo_remove', 'tonight']) {
     assert.equal((await t.api(null, op)).status, 401, op);
   }
 });

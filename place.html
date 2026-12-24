@@ -50,9 +50,19 @@
   }
   const visitWho = v => { const me = v.people.includes('me'), p = v.people.includes('partner') && names.partner; return me && p ? 'Both of you' : p ? names.partner : 'You'; };
 
+  const telOf = l => String(l.phone || '').replace(/[^\d+]/g, '');
+  const mapOf = l => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([P.name, l.address || [l.name, P.city?.name, P.city?.region].filter(Boolean).join(', ')].filter(Boolean).join(', '));
+  function place(l) {
+    const tel = telOf(l), n = escHtml(l.name);
+    return '<article class="loc"><div class="head"><h3>' + n + '</h3>' + (l.mine ? '<button type="button" class="round" data-loc="' + escHtml(l.id) + '" aria-label="Edit ' + n + '">' + icon('pencil', 18) + '</button>' : '') + '</div>' +
+      (l.closed ? '<p class="small muted">This location has closed.</p>' : l.address ? '<p class="small muted">' + escHtml(l.address) + '</p>' : '') + G.scores(l.scores) +
+      (l.closed ? '' : '<div class="loc-links"><a class="link" href="' + escHtml(mapOf(l)) + '" target="_blank" rel="noopener noreferrer" aria-label="Directions to ' + n + '">' + icon('navigation', 17) + 'Directions</a>' + (tel ? '<a class="link" href="tel:' + tel + '" aria-label="Call ' + n + '">' + icon('phone', 17) + 'Call</a>' : '') + '</div>') + '</article>';
+  }
+
   function draw() {
-    const web = P.website && G.safeUrl(P.website), tel = String(P.phone || '').replace(/[^\d+]/g, ''), share = '/share?place=' + encodeURIComponent(P.id);
-    const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([P.name, P.address || [P.neighborhood, P.city?.name, P.city?.region].filter(Boolean).join(', ')].filter(Boolean).join(', '));
+    const many = P.locations.length > 1;
+    const web = P.website && G.safeUrl(P.website), tel = many ? '' : telOf(P), share = '/share?place=' + encodeURIComponent(P.id);
+    const go = many ? '<a class="pill soft" href="#locations">' + icon('map-pin', 19) + P.locations.length + ' locations</a>' : '<a class="pill soft" href="' + escHtml(mapOf({ ...P, name: P.neighborhood })) + '" target="_blank" rel="noopener noreferrer">' + icon('navigation', 19) + 'Directions</a>';
     const pics = [...P.photos].sort((a, b) => (a.dish_id ? 1 : 0) - (b.dish_id ? 1 : 0)), shown = pics.slice(0, 3);
     const dishes = [...P.dishes], lead = dishes.findIndex(d => d.photo_url);
     if (lead > 0) dishes.unshift(...dishes.splice(lead, 1));
@@ -62,7 +72,7 @@
       photo: P.photo_url, name: P.name,
       top: G.back('/guide' + (P.city?.id ? '?city=' + P.city.id : ''), 'Back to guide') + '<a class="round" href="' + share + '" aria-label="Share ' + escHtml(P.name) + '">' + icon('share', 20) + '</a>',
       text: '<h1 class="' + G.sizeOf(P.name) + '">' + escHtml(P.name) + '</h1>' + (G.about(P) ? '<span>' + escHtml(G.about(P)) + '</span>' : '') + (G.award(P) ? '<span class="gold">' + G.award(P) + '</span>' : ''),
-    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a><a class="pill soft" href="' + escHtml(maps) + '" target="_blank" rel="noopener noreferrer">' + icon('navigation', 19) + 'Directions</a></div>' +
+    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a>' + go + '</div>' +
       '<div class="acts"><button type="button" class="fills" data-want="' + P.id + '" aria-pressed="' + !!P.want?.me + '">' + icon('bookmark', 19) + 'Want to try</button>' + (web ? '<a href="' + escHtml(web) + '" target="_blank" rel="noopener noreferrer">' + icon('globe', 19) + 'Website</a>' : '') + (tel ? '<a href="tel:' + tel + '">' + icon('phone', 19) + 'Call</a>' : '') + '</div>' +
       (P.blurb ? '<p class="serif">' + escHtml(P.blurb) + '</p>' : '') +
       (P.want?.partner && names.partner ? '<p class="small muted">' + escHtml(names.partner) + ' wants to try it.</p>' : '') +
@@ -70,8 +80,9 @@
       (dishes.length ? '<h2>What ' + (names.partner ? 'we' : 'you') + ' ordered</h2>' + dishes.map((d, i) => dish(d, i === 0 && d.photo_url)).join('') : '') +
       '<section class="stack" style="gap:14px"><div class="head"><h2>Photos</h2><button type="button" class="link" data-photo>' + icon('camera', 18) + 'Add photos</button></div>' +
       (pics.length ? '<div class="grid ' + (pics.length >= 3 ? 'lead' : '') + '">' + shown.map((p, i) => '<button type="button" data-view="' + i + '" aria-label="Open photo ' + (i + 1) + ' of ' + pics.length + '"><img src="' + escHtml(p.url) + '" alt="" loading="lazy">' + (i === 2 && pics.length > 3 ? '<span class="more">+' + (pics.length - 3) + '</span>' : '') + '</button>').join('') + '</div>' : '<p class="muted">No photos yet.</p>') + '<p class="small muted" data-up role="status" hidden></p></section>' +
-      (P.visits.length ? '<section><h2 style="margin-bottom:14px">Visits</h2>' + P.visits.map(v => '<a class="next" href="/visit/' + v.id + '"><span><b>' + escHtml(G.date(v.visited_on)) + '</b><span class="small">' + escHtml([visitWho(v), v.dishes_count && G.plural(v.dishes_count, 'dish', 'dishes'), v.has_receipt && 'receipt saved', v.bill_id && 'bill split'].filter(Boolean).join(', ')) + '</span></span>' + icon('chevron-right', 22) + '</a>').join('') + '</section>' : '') +
-      '<div>' + (P.address ? '<p class="small muted">' + escHtml(P.address) + '</p>' : '') + (P.mine ? '<button type="button" class="link" data-edit>' + icon('pencil', 16) + 'Edit this place</button>' : '') +
+      (P.visits.length ? '<section><h2 style="margin-bottom:14px">Visits</h2>' + P.visits.map(v => '<a class="next" href="/visit/' + v.id + '"><span><b>' + escHtml(G.date(v.visited_on)) + '</b><span class="small">' + escHtml([v.location, visitWho(v), v.dishes_count && G.plural(v.dishes_count, 'dish', 'dishes'), v.has_receipt && 'receipt saved', v.bill_id && 'bill split'].filter(Boolean).join(', ')) + '</span></span>' + icon('chevron-right', 22) + '</a>').join('') + '</section>' : '') +
+      (many ? '<section class="stack" id="locations" style="gap:14px"><div class="head"><h2>Locations</h2><button type="button" class="link" data-addloc>' + icon('plus', 18) + 'Add a location</button></div>' + P.locations.map(place).join('') + '</section>' : '') +
+      '<div>' + (many ? '' : (P.address ? '<p class="small muted">' + escHtml(P.address) + '</p>' : '') + '<div><button type="button" class="link" data-addloc>' + icon('map-pin', 16) + 'Add another location</button></div>') + (P.mine ? '<button type="button" class="link" data-edit>' + icon('pencil', 16) + 'Edit this place</button>' : '') +
       (src || P.checked_on ? '<p class="tiny">' + (src ? 'Details from <a href="' + escHtml(src) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">' + escHtml(new URL(src).hostname.replace(/^www\./, '')) + '</a>' : 'Details') + (P.checked_on ? (src ? ', checked ' : ' checked ') + escHtml(G.date(P.checked_on, true)) : '') + '.</p>' : '') + '</div></main>';
     P._pics = pics;
   }
@@ -100,6 +111,8 @@
       showToast('Photo removed'); await load(); return true;
     });
     if ('photo' in b.dataset) { const f = await G.pickPhotos('Photos of ' + P.name); if (f.length) addPhotos(f); }
+    if ('addloc' in b.dataset && await G.locationSheet({ place: P })) { showToast('Location added'); load(); }
+    if (b.dataset.loc) { const r = await G.locationSheet({ place: P, location: P.locations.find(l => l.id === b.dataset.loc) }); if (r) { showToast(r.removed ? 'Location removed' : 'Saved'); load(); } }
     if ('edit' in b.dataset && await G.placeSheet({ city: P.city, place: P })) { showToast('Saved'); load(); }
   });
   G.wireWants(app, (_, want) => { P.want.me = want; });

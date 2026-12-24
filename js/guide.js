@@ -22,7 +22,8 @@ const G = (() => {
   // ── Words ─────────────────────────────────────────────────
   const MICHELIN = { three: 'Michelin Three Stars', two: 'Michelin Two Stars', one: 'Michelin One Star', green: 'Michelin Green Star', bib: 'Bib Gourmand', recommended: 'Michelin Recommended' };
   const award = p => MICHELIN[p.michelin] || '';
-  const about = (p, hood = true) => [p.cuisine, hood && p.neighborhood, p.price_level && '$'.repeat(p.price_level)].filter(Boolean).join(', ');
+  const areas = p => p.more_locations ? [p.neighborhood, `${p.more_locations} more`].filter(Boolean).join(' and ') : p.neighborhood;
+  const about = (p, hood = true) => [p.cuisine, hood && areas(p), p.price_level && '$'.repeat(p.price_level)].filter(Boolean).join(', ');
   const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   // 'YYYY-MM-DD' is a calendar day, so it is read as local time (never UTC, which can show the day before).
   const day = ymd => { const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
@@ -215,7 +216,7 @@ const G = (() => {
   }
 
   // ── Add or edit a place ───────────────────────────────────
-  // Resolves to { id, name } when saved.
+  // Resolves to { id, name, location? } when saved. location = a new address of a place that was already in the guide.
   function placeSheet({ city, place = {}, name = '' }) {
     const v = k => escHtml(place[k] ?? '');
     const f = (k, label, opt = true, extra = '') => `<div class="f"><label for="ps-${k}">${label}${opt ? ' <i>optional</i>' : ''}</label><input class="g-input" id="ps-${k}" name="${k}" value="${k === 'name' && !place.id ? escHtml(name) : v(k)}" autocomplete="off" ${extra}></div>`;
@@ -240,12 +241,50 @@ const G = (() => {
           const { data, error } = await Api.call('place_save', { ...(place.id ? { id: place.id } : {}), city_id: city.id, price_level: price, ...a });
           btn.disabled = false;
           if (error) return say(errText(error));
-          close({ id: data.id, name: a.name });
+          close({ id: data.id, name: data.name || a.name, extra: data.new_location });
         });
         if (!place.id && !name) form.elements.name.focus();
+      },
+    }).then(async p => {
+      if (!p?.extra) return p;
+      const { extra, ...known } = p;
+      if (!await ask({ title: `${p.name} is already in your guide`, message: `Is ${extra.name} another location of it?`, yes: 'Add location', no: 'No' })) return known;
+      const { data, error } = await Api.call('location_save', { restaurant_id: p.id, ...extra });
+      if (error) { showToast(errText(error), 'error'); return known; }
+      showToast('Location added');
+      return { ...known, location: data.id };
+    });
+  }
+
+  // ── Add, edit or remove a location ────────────────────────
+  // Resolves to { id, name }, { removed: true }, or undefined when closed.
+  function locationSheet({ place, location = {} }) {
+    const f = (k, label, opt, extra) => `<div class="f"><label for="ls-${k}">${label}${opt ? ' <i>optional</i>' : ''}</label><input class="g-input" id="ls-${k}" name="${k}" value="${escHtml(location[k] ?? '')}" autocomplete="off" ${extra}></div>`;
+    return sheet({
+      title: location.id ? 'Edit this location' : 'Add a location',
+      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${location.id ? '' : `Another address of ${escHtml(place.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see locations you add.</p>${f('name', 'Area', false, 'maxlength="80" placeholder="Winter Park"')}${f('address', 'Address', true, 'maxlength="200"')}${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}<p class="f-err" role="alert" hidden></p><button class="pill wide">${location.id ? 'Save' : 'Add location'}</button>${location.id ? `<button type="button" class="link danger" data-rm style="align-self:center">${icon('trash-2', 18)}Remove this location</button>` : ''}</form>`,
+      mount: (d, close) => {
+        const form = $('form', d), err = $('.f-err', d), say = m => { err.textContent = m; err.hidden = false; };
+        form.addEventListener('submit', async e => {
+          e.preventDefault();
+          const a = Object.fromEntries(['name', 'address', 'phone'].map(k => [k, form.elements[k].value.trim()]));
+          if (!a.name) { say('Enter the area, such as the neighborhood or street.'); form.elements.name.focus(); return; }
+          const btn = $('.pill', form); btn.disabled = true;
+          const { data, error } = await Api.call('location_save', { ...(location.id ? { id: location.id } : { restaurant_id: place.id }), ...a });
+          btn.disabled = false;
+          if (error) return say(errText(error));
+          close({ id: data.id, name: a.name });
+        });
+        $('[data-rm]', d)?.addEventListener('click', async () => {
+          if (!await ask({ title: `Remove ${location.name}?`, message: 'Visits there are kept, but they no longer say which location it was.', yes: 'Remove', no: 'Keep it', danger: true })) return;
+          const { error } = await Api.call('location_remove', { id: location.id });
+          if (error) return say(errText(error));
+          close({ removed: true });
+        });
+        if (!location.id) form.elements.name.focus();
       },
     });
   }
 
-  return { $, $$, params, idFromPath, first, names, people, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet };
+  return { $, $$, params, idFromPath, first, names, people, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
 })();

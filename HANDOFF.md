@@ -16,7 +16,8 @@ sheet and the payment buttons on a real phone.
 - Local work never touches live data: `node scripts/dev-server.mjs 3000 --local`, then `/dev/login?as=5550100001&to=/guide`.
   Screenshots without opening a window: `scripts/local/shot.mjs`. Tests: `npm test`.
 - The local sample data includes Papa Llama, which has closed. The real list does not.
-- To change the Orlando list, edit `data/orlando.json`, then run `node scripts/build-seed.mjs`.
+- Restaurants can have several locations (`tab.restaurant_locations`, design in `docs/superpowers/specs/2026-12-23-restaurant-locations-design.md`).
+- To change the Orlando list, edit `data/orlando.json` or `data/orlando-locations.json`, then run `node scripts/build-seed.mjs`.
 
 ## Supabase
 - Project `xittuxwilxmzzawjdivd` (shared "JSE", Postgres 17), schema `tab`, private bucket `receipts` (signed links only).

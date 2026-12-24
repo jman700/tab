@@ -1,0 +1,16 @@
+[
+  {"restaurant":"Sushi Saint","name":"Winter Park","address":"957 W. Fairbanks Ave., Winter Park, FL 32789","phone":"(407) 451-9009","source_url":"https://www.sushisaint.com/winter-park","checked_on":"2026-12-23"},
+  {"restaurant":"Domu","name":"Dr. Phillips","address":"7600 Dr. Phillips Blvd., #14, Orlando, FL 32819","phone":"(407) 630-6163","source_url":"https://domufl.squarespace.com/locations","checked_on":"2026-12-23"},
+  {"restaurant":"Kabooki Sushi","name":"Dr. Phillips","address":"7705 Turkey Lake Rd., Orlando, FL 32819","phone":"(407) 776-2001","source_url":"https://www.kabookisushi.com/sand-lake/location","checked_on":"2026-12-23"},
+  {"restaurant":"Kai Asian Street Fare","name":"Oviedo","address":"888 City Walk Ln., Oviedo, FL 32765","phone":"(407) 542-1833","source_url":"https://www.kaistreetfare.com/hours-contact","checked_on":"2026-12-23"},
+  {"restaurant":"Twenty Pho Hour","name":"Kissimmee","address":"14944 E. Orange Lake Blvd., Kissimmee, FL 34747","phone":"(407) 778-1192","source_url":"https://twenty-pho-hour.com/locations/","checked_on":"2026-12-23"},
+  {"restaurant":"Mosonori","name":"Dr. Phillips","address":"7541 Sand Lake Rd., Suite A, Orlando, FL 32819","phone":"(407) 271-4018","source_url":"https://mosonori.com/locations/doctor-phillips","checked_on":"2026-12-23"},
+  {"restaurant":"Tabla","name":"Grand National Dr.","address":"5847 Grand National Dr., Orlando, FL 32819","phone":"(407) 248-9400","source_url":"https://tablacuisine.com/locations/orlando/","checked_on":"2026-12-23"},
+  {"restaurant":"Tabla","name":"Lake Nona","address":"9971 Tagore Pl., Suite 9, Orlando, FL 32827","phone":"(407) 743-2846","source_url":"https://tablacuisine.com/locations/lakenona/","checked_on":"2026-12-23"},
+  {"restaurant":"Tabla","name":"Oviedo","address":"945 City Plaza Way, Suite 1001, Oviedo, FL 32765","phone":"(321) 966-8069","source_url":"https://tablacuisine.com/locations/oviedo/","checked_on":"2026-12-23"},
+  {"restaurant":"Tabla","name":"Clermont","address":"2447 S. Hwy. 27, Clermont, FL 34711","phone":"(352) 638-4004","source_url":"https://tablacuisine.com/locations/clermont/","checked_on":"2026-12-23"},
+  {"restaurant":"Bosphorous Turkish Cuisine","name":"Winter Park","address":"108 S. Park Ave., Winter Park, FL 32789","phone":"(407) 644-8609","source_url":"https://www.bosphorousrestaurant.com/locations","checked_on":"2026-12-23"},
+  {"restaurant":"Bosphorous Turkish Cuisine","name":"Lake Nona","address":"6900 Tavistock Lakes Blvd., Orlando, FL 32827","phone":"(407) 313-2506","source_url":"https://www.bosphorousrestaurant.com/locations","checked_on":"2026-12-23"},
+  {"restaurant":"Bosphorous Turkish Cuisine","name":"Winter Garden","address":"16418 New Independence Pkwy., Winter Garden, FL 34787","phone":"(407) 554-2242","source_url":"https://www.bosphorousrestaurant.com/locations","checked_on":"2026-12-23"},
+  {"restaurant":"Seito Sushi","name":"Baldwin Park","address":"4898 New Broad St., Orlando, FL 32814","phone":"(407) 898-8801","source_url":"https://www.visitorlando.com/listing/seito-sushi-baldwin-park/53743/","checked_on":"2026-12-23"}
+]

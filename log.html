@@ -38,7 +38,7 @@
   const blank = () => ({ score: null, note: '', note_private: false, again: null, touched: false });
   const rating = r => r ? { score: r.score, note: r.note || '', note_private: !!r.note_private, again: r.again, by_other: r.entered_by_other, existing: true, touched: false } : blank();
   const card = (o = {}) => ({ key: uid(), rating: { me: blank(), partner: blank() }, photos: [], ...o });
-  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, receipts: [], removed: [], removedReceipts: [], place: card(), dishes: [] });
+  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, location: null, receipts: [], removed: [], removedReceipts: [], place: card(), dishes: [] });
   const cards = () => [S.place, ...S.dishes];
   const cardName = c => c === S.place ? place.name : c.name || 'A dish';
   const allPhotos = () => [...S.receipts, ...cards().flatMap(c => c.photos)];
@@ -143,6 +143,7 @@
       <main class="g-main" style="gap:20px"><h1 class="title ${place.name.length > 12 ? 'long' : ''}">How was ${escHtml(place.name)}?</h1>${notice}
       ${can.details ? '' : `<p class="muted">You can change your own ratings, notes and photos. The rest belongs to ${escHtml(p || 'the person who logged this visit')}.</p>`}
       ${p && can.people ? seg('people', S.people, [['both', 'Both of us'], ['me', 'Just me'], ['partner', 'Just ' + p]], 'Who was there') : ''}
+      <div data-where></div>
       <div class="btns">${can.details ? `<button type="button" class="pill soft" data-bill>${icon('receipt', 20)}From a bill</button>` : ''}<button type="button" class="pill soft" data-receipt>${icon('camera', 20)}Add receipt</button></div>
       <div data-receipts></div>
       <div data-rater></div>
@@ -150,7 +151,15 @@
       ${can.details ? `<button type="button" class="pill soft wide" data-dish>${icon('plus', 20)}Add a dish</button>
       <div data-totals></div>` : ''}
       <div class="save-bar"><p class="f-err" role="alert" data-err hidden style="margin-bottom:8px"></p><button type="button" class="pill wide" data-save>${S.id ? 'Save changes' : 'Save visit'}</button></div></main>`;
-    drawReceipts(); drawRater(); drawCards(); if (can.details) drawTotals();
+    drawWhere(); drawReceipts(); drawRater(); drawCards(); if (can.details) drawTotals();
+  }
+  // Which location: only asked when there is more than one. A closed one shows when this visit was there.
+  function drawWhere() {
+    const box = $('[data-where]'), list = place.locations.filter(l => !l.closed || l.id === S.location);
+    if (!list.some(l => l.id === S.location)) S.location = null;
+    box.hidden = !can.details;
+    box.innerHTML = list.length < 2 ? `<button type="button" class="link" data-addloc>${icon('map-pin', 17)}Was it at another location?</button>`
+      : `<div class="stack"><b style="font-weight:600" id="which">Which location?</b><div class="chips wrap" role="group" aria-labelledby="which">${list.map(l => `<button type="button" class="g-chip" data-at="${escHtml(l.id)}" aria-pressed="${l.id === S.location}">${escHtml(l.name)}</button>`).join('')}<button type="button" class="g-chip add" data-addloc>${icon('plus', 17)}Another one</button></div></div>`;
   }
   function drawRater() {
     const p = names.partner;
@@ -282,7 +291,7 @@
     return {
       ...(S.id ? { id: S.id } : {}),
       ...(can.people ? { people: who } : {}),
-      ...(can.details ? { restaurant_id: place.id, visited_on: S.visited_on, currency: S.currency,
+      ...(can.details ? { restaurant_id: place.id, ...(place.locations.length > 1 ? { location: S.location } : {}), visited_on: S.visited_on, currency: S.currency,
       subtotal: num(S.subtotal), tax: num(S.tax), tip: num(S.tip), total: num(S.total) ?? (parts().length ? added() : null), bill_id: S.bill_id } : {}),
       receipt_paths: S.receipts.filter(r => r.path).map(r => r.path), receipt_paths_remove: S.removedReceipts, rating: rate(S.place), photo_paths_add: add(S.place), photo_ids_remove: S.removed,
       dishes: S.dishes.map(d => ({ ...(d.id ? { id: d.id } : {}), name: d.name.trim(), price: num(d.price), quantity: Math.max(1, parseInt(d.quantity, 10) || 1), rating: rate(d), photo_paths_add: add(d) })),
@@ -384,6 +393,11 @@
         if (d.seg === 'people') { changed(); drawRater(); } else { drawRater(); $(`[data-seg="rater"][data-v="${d.v}"]`).focus(); }
         drawCards();
       }
+      else if (d.at) { S.location = S.location === d.at ? null : d.at; changed(); drawWhere(); $(`[data-at="${d.at}"]`).focus(); }
+      else if ('addloc' in d) {
+        const l = await G.locationSheet({ place });
+        if (l) { place.locations.push(l); S.location = l.id; changed(); drawWhere(); $(`[data-at="${l.id}"]`).focus(); }
+      }
       else if ('leave' in d) leave(S.id ? '/visit/' + S.id : '/place/' + place.id);
       else if ('save' in d) save();
       else if ('bill' in d) pickBill();
@@ -423,11 +437,11 @@
     S = fresh();
     if (v) {
       const x = v.data, ph = list => (list || []).map(p => ({ key: uid(), id: p.id, url: p.url, mine: p.mine }));
-      place = x.restaurant;
+      place = { ...x.restaurant, locations: x.locations };
       if (!x.can_edit) { location.replace('/visit/' + x.id); return; }
       can = { details: x.can_edit_details, people: x.can_edit_people, partner: x.can_rate_partner };
       const s = k => x[k] == null ? '' : String(x[k]);
-      Object.assign(S, { id: x.id, visited_on: x.visited_on, dateSet: true, people: x.people.length > 1 && names.partner ? 'both' : x.people.includes('partner') && names.partner ? 'partner' : 'me', currency: x.currency || 'USD', subtotal: s('subtotal'), tax: s('tax'), tip: s('tip'), total: s('total'), bill_id: x.bill_id,
+      Object.assign(S, { id: x.id, location: x.location, visited_on: x.visited_on, dateSet: true, people: x.people.length > 1 && names.partner ? 'both' : x.people.includes('partner') && names.partner ? 'partner' : 'me', currency: x.currency || 'USD', subtotal: s('subtotal'), tax: s('tax'), tip: s('tip'), total: s('total'), bill_id: x.bill_id,
         receipts: x.receipts.map(r => ({ key: uid(), path: r.path, url: r.url, status: 'done', saved: true, fixed: !r.can_remove })),
         place: card({ rating: { me: rating(x.rating?.me), partner: rating(x.rating?.partner) }, photos: ph(x.photos.filter(p => !p.dish_id)) }),
         dishes: x.dishes.map(d => card({ id: d.id, name: d.name, price: d.price ?? '', quantity: d.quantity || 1, rating: { me: rating(d.rating?.me), partner: rating(d.rating?.partner) }, photos: ph(d.photos) })) });
@@ -437,7 +451,8 @@
       place = placeId ? { id: placeId, name: bill?.restaurant_guess?.name || '' } : await choose(bill);
       const { data, error } = await Api.call('place_get', { id: place.id });
       if (error) return G.fail(app, error, start);
-      place = { id: data.id, name: data.name }; knownVisits = data.visits.map(x => x.id);
+      S.location = place.location || null; // a location just added from the first step
+      place = { id: data.id, name: data.name, locations: data.locations }; knownVisits = data.visits.map(x => x.id);
     }
     document.title = `${S.id ? 'Edit' : 'Log'} a visit to ${place.name} - Tab`;
     const d = drafts().find(x => x.k === draftKey());

@@ -130,6 +130,9 @@ textarea.g-input { padding: 12px 14px; min-height: 84px; resize: vertical; }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 3px 20px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .g-chip { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
+.chips.wrap { flex-wrap: wrap; margin: 0; padding: 0; overflow: visible; }
+.chips.wrap .g-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; }
+.g .g-chip.add { border-style: dashed; color: var(--accent-text); }
 select.g-chip { font-size: 16px; font-weight: 500; max-width: 210px; }
 .g .g-chip[aria-pressed="true"], .g-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 
@@ -168,6 +171,13 @@ select.g-chip { font-size: 16px; font-weight: 500; max-width: 210px; }
 .next { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 0; border-top: 1px solid var(--border-strong); }
 .next b { display: block; font-weight: 600; }
 .next .small { color: var(--text-muted); }
+
+/* Locations of one restaurant */
+#locations { scroll-margin-top: 20px; }
+.loc { border-top: 1px solid var(--border-strong); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.loc h3 { font-size: 25px; line-height: 1.05; }
+.loc .round { background: none; flex: none; }
+.loc-links { display: flex; gap: 22px; }
 
 /* Totals */
 .sum { display: flex; justify-content: space-between; gap: 12px; color: var(--text-2); }
