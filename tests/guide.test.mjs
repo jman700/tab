@@ -151,7 +151,7 @@ test('partner edits a visit they were not at: "partner" is the one who was', asy
   a = await good('alex', 'visit_get', { id });
   assert.deepEqual([a.people, a.rating.partner.score], [['me', 'partner'], 5]);
   // Alex cannot take Sam off now that Sam rated it; Sam can.
-  await good('alex', 'visit_save', { id, people: ['me'] });
+  assert.deepEqual((await good('alex', 'visit_save', { id, people: ['me'] })).kept, ['partner']);
   assert.deepEqual((await good('alex', 'visit_get', { id })).people, ['me', 'partner']);
   await good('sam', 'visit_save', { id, people: ['partner'] });
   a = await good('alex', 'visit_get', { id });
@@ -177,7 +177,7 @@ test('dishes left out are removed, unless the other person rated or photographed
   const { id } = await good('alex', 'visit_save', visit({ dishes: [dish('One', {}, { photo_paths_add: [mine] }), dish('Two'), dish('Three'), dish('Four', { partner: { score: 3 } })] }));
   const d = (await good('sam', 'visit_get', { id })).dishes, back = x => ({ id: x.id, name: x.name, price: 10, quantity: 1 });
   await good('sam', 'visit_save', { id, dishes: [back(d[0]), { ...back(d[1]), rating: { me: { score: 6 } } }, { ...back(d[2]), photo_paths_add: [theirs] }, back(d[3])] });
-  await good('alex', 'visit_save', { id, dishes: [dish('Five')] });
+  assert.deepEqual((await good('alex', 'visit_save', { id, dishes: [dish('Five')] })).kept.sort(), ['Three', 'Two']);
   assert.deepEqual((await good('alex', 'visit_get', { id })).dishes.map(x => x.name).sort(), ['Five', 'Three', 'Two']);
   assert.ok(!t.backend.files.has(mine)); assert.ok(t.backend.files.has(theirs));
   // Leaving dishes out of the request changes none; a dish id from another visit makes a new dish.
@@ -206,7 +206,7 @@ test('photos and receipts: only my own uploads or the linked bill; files are cle
   await good('sam', 'visit_save', { id, receipt_paths: [r1, sams], photo_ids_remove: [x.photos[0].id] });
   x = await good('alex', 'visit_get', { id });
   assert.equal(x.receipts.length, 2); assert.equal(x.photos.length, 1);
-  await good('alex', 'visit_save', { id, receipt_paths: [r1], photo_ids_remove: [x.photos[0].id], photo_paths_add: [p2] });
+  await good('alex', 'visit_save', { id, receipt_paths: [r1], receipt_paths_remove: [sams], photo_ids_remove: [x.photos[0].id], photo_paths_add: [p2] });
   assert.ok(!t.backend.files.has(sams)); assert.ok(!t.backend.files.has(p1));
   await good('alex', 'photo_add', { restaurant_id: shared, paths: [await upload('alex')] });
   const place = await good('sam', 'place_get', { id: shared });
@@ -371,4 +371,73 @@ test('a long history is read in full (more than 1000 rows)', async () => {
     insert into tab.ratings (visit_id, dish_id, phone, score, entered_by) select d.visit_id, d.id, $2, 6, $2 from d`, [shared, PHONES.alex]);
   const p = await good('sam', 'place_get', { id: shared });
   assert.equal(p.visits.length, 130); assert.ok(p.visits.every(x => x.dishes_count === 12)); assert.equal(p.dishes.length, 12);
+});
+
+test('receipts are only added, or removed by name, even when both save at once', async () => {
+  await fresh();
+  const bill = await makeBill('alex'), onBill = `${bill}/1.jpg`, first = await upload('alex', 'receipt');
+  const { id, kept } = await good('alex', 'visit_save', visit({ bill_id: bill, receipt_paths: [onBill, first] }));
+  assert.deepEqual(kept, []);
+  const paths = async () => (await good('alex', 'visit_get', { id })).receipts.map(r => r.path);
+  for (let i = 0; i < 4; i++) {
+    const [a, s] = [await upload('alex', 'receipt'), await upload('sam', 'receipt')];
+    await Promise.all([good('alex', 'visit_save', { id, receipt_paths: [a] }), good('sam', 'visit_save', { id, receipt_paths: [first, s] })]);
+    const now = await paths(); for (const p of [a, s, first, onBill]) assert.ok(now.includes(p));
+  }
+  assert.equal((await paths()).length, 10);
+  const foreign = await upload('pat', 'receipt');
+  await good('sam', 'visit_save', { id, receipt_paths: [], receipt_paths_remove: [first, onBill, foreign] });
+  assert.equal((await paths()).length, 8);
+  assert.ok(!t.backend.files.has(first)); assert.ok(t.backend.files.has(onBill)); assert.ok(t.backend.files.has(foreign));
+  // A former partner's receipt can be taken off, but its file is theirs.
+  await unlink();
+  const all = await paths(), prefix = p => p.split('/')[1], alexs = prefix(first);
+  await good('alex', 'visit_save', { id, receipt_paths_remove: all });
+  assert.deepEqual(await paths(), []);
+  for (const p of all) assert.equal(t.backend.files.has(p), prefix(p) !== alexs);
+});
+
+test('a write that fails part-way loses nothing stored, and trying again finishes the edit', async () => {
+  const from = t.backend.client.from, rpc = t.backend.client.rpc, log = console.error;
+  let writes = 0, failAt = 0;
+  const failing = () => { writes++; return writes === failAt ? { data: null, error: { code: 'TEST', message: 'made to fail' } } : null; };
+  t.backend.client.from = name => { const q = from(name), run = q.run.bind(q); q.run = async () => (q.op !== 'select' && failing()) || run(); return q; };
+  t.backend.client.rpc = async (...a) => failing() || rpc.call(t.backend.client, ...a);
+  try {
+    let done = false;
+    for (let k = 1; !done; k++) {
+      assert.ok(k < 40);
+      failAt = 0; await fresh();
+      const [p1, p2, p3, r1, r2] = await Promise.all([1, 2, 3, 4, 5].map(() => upload('alex'))), sams = await upload('sam');
+      const { id } = await good('alex', 'visit_save', visit({ rating: { me: { score: 9 } }, photo_paths_add: [p1], receipt_paths: [r1], dishes: [dish('Stay', { me: { score: 8 }, partner: { score: 3 } }), dish('Go', { me: { score: 2 } })] }));
+      const old = await good('sam', 'visit_get', { id });
+      await good('sam', 'visit_save', { id, rating: { me: { score: 4 } }, photo_paths_add: [sams] });
+      const pic = (await good('alex', 'visit_get', { id })).photos.find(p => p.mine).id;
+      const edit = {
+        id, tip: 5, people: ['me', 'partner'], rating: { me: { score: 7 } }, receipt_paths: [r2], receipt_paths_remove: [r1], photo_ids_remove: [pic],
+        dishes: [{ id: old.dishes[0].id, name: 'Stay', price: 1, quantity: 1, rating: { me: { score: null }, partner: { score: null } }, photo_paths_add: [p2] }, dish('New', { me: { score: 10 }, partner: { score: 6 } }, { photo_paths_add: [p3] })],
+      };
+      writes = 0; failAt = k; console.error = () => {};
+      const r = await call('alex', 'visit_save', edit);
+      console.error = log; failAt = 0;
+      done = r.status === 200 && writes < k; // every write has had its turn
+      const x = await good('alex', 'visit_get', { id });
+      // Whatever failed: Sam's side, both people, a score for Alex and every file behind a row are still there.
+      assert.deepEqual([x.people, x.rating.partner.score, x.photos.some(p => !p.mine)], [['me', 'partner'], 4, true], `write ${k}`);
+      assert.ok([7, 9].includes(x.rating.me.score)); assert.ok(x.dishes.some(d => d.name === 'Stay'));
+      assert.ok(x.receipts.length && x.receipts.every(f => f.url)); assert.ok([p2, p3, r2, sams].every(p => t.backend.files.has(p)));
+      const [{ n }] = await t.sql('select count(*)::int n from tab.guide_photos where visit_id = $1', [id]);
+      assert.equal(x.photos.length + x.dishes.flatMap(d => d.photos).length, n);
+      if (r.status !== 200) {
+        assert.equal(r.error.code, 'db_error');
+        const still = x.dishes.some(d => d.name === 'New' && d.rating.me?.score === 10);
+        if (!still) assert.ok(x.dishes.some(d => d.name === 'Go') && t.backend.files.has(p1) && x.receipts.some(f => f.path === r1), `write ${k} removed something before the new data was in`);
+        await good('alex', 'visit_save', edit);
+      }
+      const y = await good('alex', 'visit_get', { id });
+      assert.deepEqual(y.dishes.map(d => [d.name, d.rating.me?.score ?? null, d.rating.partner?.score ?? null, d.photos.length]), [['Stay', null, null, 1], ['New', 10, 6, 1]], `write ${k}`);
+      assert.deepEqual([y.tip, y.rating.me.score, y.receipts.map(f => f.path), y.photos.length], [5, 7, [r2], 1]);
+      assert.ok(t.backend.files.has(p2) && t.backend.files.has(p3) && !t.backend.files.has(r1));
+    }
+  } finally { t.backend.client.from = from; t.backend.client.rpc = rpc; console.error = log; }
 });
