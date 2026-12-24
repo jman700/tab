@@ -436,6 +436,7 @@ function describeActivity(a) {
     case 'expense_edited':  return `${who} edited "${d.description || 'an expense'}"`;
     case 'expense_deleted': return `${who} deleted "${d.description || 'an expense'}" (${d.amount || ''})`;
     case 'settled':         return `${who} recorded ${d.from || '?'} paying ${d.to || '?'} ${d.amount || ''}`;
+    case 'settlement_deleted': return `${who} deleted the payment of ${d.amount || ''} from ${d.from || '?'} to ${d.to || '?'}`;
     case 'member_added':    return `${who} added ${d.name || 'a member'}`;
     case 'member_removed':  return `${who} removed ${d.name || 'a member'}`;
     case 'bill_linked':     return `${who} moved bill "${d.name || ''}" into the group`;
