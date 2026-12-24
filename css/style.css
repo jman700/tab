@@ -1426,7 +1426,7 @@ cursor: pointer;
 .owner-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 16px;
 }
 
@@ -1615,3 +1615,8 @@ cursor: pointer;
 .dialog p { color: var(--text-2); margin-bottom: 18px; white-space: pre-line; }
 .dialog-actions { display: flex; gap: 10px; }
 .dialog-actions .btn { flex: 1; white-space: normal; }
+.qr-box { display: inline-block; padding: 16px; border-radius: 14px; background: #fff; } /* scanners need white in both themes */
+[data-icon] { display: inline-flex; flex: none; }
+/* The "font" shorthand resets this, and Cormorant's default old-style figures are hard to read in prices. */
+* { font-variant-numeric: lining-nums !important; }
+.owner-actions .btn { padding-inline: 12px; }

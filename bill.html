@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tab — Bill</title>
+  <title>Bill | Tab</title>
   <meta name="description" content="Claim your items and see your share of the bill." />
   <meta name="theme-color"        content="#B8872A" />
   <meta property="og:title" content="You're invited to split a bill on Tab" />
@@ -24,7 +24,7 @@
 
 <header class="header">
   <div class="header-inner">
-    <button class="btn btn-ghost btn-sm" id="back-btn">← Dashboard</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="back-btn" style="margin-left:-12px;"><span data-icon="chevron-left"></span><span id="back-label">Bills</span></button>
     <a href="/dashboard.html" class="brand">
       <svg width="16" height="19" viewBox="0 0 30 36" fill="none" aria-hidden="true">
         <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
@@ -32,114 +32,127 @@
       </svg>
       tab
     </a>
-    <button class="btn btn-secondary btn-sm" id="share-btn">Share</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="share-btn"><span data-icon="share" data-size="18"></span>Share</button>
   </div>
 </header>
 
+<!-- Shown instead of the bill when it cannot be loaded -->
+<main class="container page hidden" id="load-error">
+  <div class="error-state">
+    <div class="empty-icon" data-icon="circle-alert" data-size="38"></div>
+    <h1 style="font-size:32px;margin-bottom:8px;" id="load-error-title"></h1>
+    <p id="load-error-text"></p>
+    <div class="stack" style="margin-top:20px;">
+      <button type="button" class="btn btn-primary btn-full" id="retry-btn">Try again</button>
+      <a class="btn btn-secondary btn-full" id="load-error-home" href="/dashboard.html">Go to your bills</a>
+    </div>
+  </div>
+</main>
+
+<div id="bill-view">
 <div class="bill-hero" id="bill-hero">
-  <h1 id="bill-name">Loading…</h1>
-  <p id="bill-meta"></p>
+  <h1 id="bill-name">Loading</h1>
+  <p id="bill-meta">&nbsp;</p>
+  <a class="link hidden" id="keep-bill-link" href="/">Sign in to keep this bill in your list</a>
 </div>
 
-<main class="container page" id="main" style="padding-top:0;">
+<main class="container page" id="main" style="padding-top:0;padding-bottom:140px;">
 
-  <!-- Owner banner -->
-  <div class="owner-banner hidden" id="owner-banner">
-    You created this bill — only you can manage guests and close it.
-  </div>
+  <div class="owner-banner hidden" id="owner-banner"></div>
 
-  <!-- Owner quick actions (add guest / pass phone) -->
+  <!-- Owner quick actions -->
   <div class="owner-actions hidden" id="owner-actions">
-    <button class="btn btn-secondary btn-sm" id="add-guest-btn">+ Add Guest</button>
-    <button class="btn btn-secondary btn-sm" id="kiosk-btn">Pass Phone →</button>
-    <button class="btn btn-secondary btn-sm" id="edit-bill-btn">Edit Bill</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="add-guest-btn"><span data-icon="user-plus" data-size="18"></span>Add guest</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="kiosk-btn">Pass the phone</button>
+    <button type="button" class="btn btn-secondary btn-sm" id="edit-bill-btn"><span data-icon="pencil" data-size="16"></span>Edit</button>
   </div>
 
-  <!-- Kiosk claiming indicator -->
-  <div class="kiosk-indicator hidden" id="kiosk-indicator">
-    <span>Claiming for <strong id="kiosk-person-name">—</strong></span>
-    <button class="btn btn-sm btn-secondary" id="kiosk-done-btn">Done →</button>
+  <!-- Claiming for someone else -->
+  <div class="kiosk-indicator hidden" id="kiosk-indicator" role="status">
+    <span>Claiming for <strong id="kiosk-person-name"></strong></span>
+    <button type="button" class="btn btn-sm btn-primary" id="kiosk-done-btn">Done</button>
   </div>
 
-  <!-- Guests section -->
-  <div class="guests-section" id="guests-section">
-    <div class="guests-header">
-      <span class="label">Guests (<span id="guest-count">0</span>)</span>
-      <button class="btn btn-ghost btn-sm" id="toggle-guests-btn">Show</button>
-    </div>
-    <div id="guests-list" style="display:none;"></div>
+  <!-- Guests -->
+  <div class="guests-section">
+    <button type="button" class="guests-header" id="toggle-guests-btn" aria-expanded="false" aria-controls="guests-list">
+      <span>Guests (<span id="guest-count">0</span>)</span><span data-icon="chevron-down"></span>
+    </button>
+    <div id="guests-list" class="hidden"></div>
   </div>
 
-  <!-- Activity feed -->
-  <div class="guests-section" id="activity-section" style="margin-top:10px;">
-    <div class="guests-header">
-      <span class="label">Activity</span>
-      <button class="btn btn-ghost btn-sm" id="toggle-activity-btn">Show</button>
-    </div>
-    <div id="activity-list" style="display:none;"></div>
+  <!-- Activity -->
+  <div class="guests-section">
+    <button type="button" class="guests-header" id="toggle-activity-btn" aria-expanded="false" aria-controls="activity-list">
+      <span>Activity</span><span data-icon="chevron-down"></span>
+    </button>
+    <div id="activity-list" class="hidden"></div>
   </div>
 
-  <!-- Confirm banner -->
+  <!-- Confirm -->
   <div class="confirm-banner hidden" id="confirm-banner">
-    <p id="confirm-msg">Confirm your items before the bill is closed.</p>
-    <button class="btn btn-primary btn-sm" id="confirm-btn">Confirm</button>
+    <p id="confirm-msg"></p>
+    <button type="button" class="btn btn-primary btn-sm" id="confirm-btn">Confirm</button>
   </div>
 
-  <!-- All-claimed celebration -->
-  <div class="all-claimed-banner hidden" id="all-claimed-banner">
-    <div class="all-claimed-check">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-    </div>
+  <!-- Everything claimed -->
+  <div class="all-claimed-banner hidden" id="all-claimed-banner" style="margin:0 0 14px;">
+    <div class="all-claimed-check" data-icon="check"></div>
     <div>
-      <div style="font-size:14px;font-weight:600;color:var(--green);">All items claimed</div>
-      <div style="font-size:12px;color:var(--text-muted);">Every item has an owner — check the Summary to settle up.</div>
+      <div style="font-weight:600;color:var(--green);">All items claimed</div>
+      <div class="hint">Open the summary to settle up.</div>
     </div>
+  </div>
+
+  <!-- Finished bill -> restaurant guide -->
+  <div class="guide-card hidden" id="guide-card">
+    <h2 id="guide-title"></h2>
+    <p id="guide-text"></p>
+    <a class="btn btn-primary btn-full" id="guide-link"></a>
   </div>
 
   <!-- Items -->
   <div class="items-section mt-16">
-    <div class="section-head mb-12">
-      <h2 style="font-size:18px;">Items</h2>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <span class="text-muted" style="font-size:13px;" id="unclaimed-notice"></span>
-        <div class="toggle-group hidden" id="currency-toggle" style="font-size:12px;"></div>
+    <div class="section-head">
+      <h2>Items</h2>
+      <div class="toggle-group hidden" id="currency-toggle" role="group" aria-label="Show amounts in">
+        <button type="button" class="toggle-btn" id="btn-usd">USD</button>
+        <button type="button" class="toggle-btn" id="btn-orig"></button>
       </div>
     </div>
-    <p id="rate-note" class="hidden" style="font-size:11px;color:var(--text-muted);margin-top:-8px;margin-bottom:12px;"></p>
+    <p id="unclaimed-notice" class="hidden" style="font-weight:600;color:var(--accent-text);margin:-6px 0 12px;"></p>
+    <p id="rate-note" class="hint hidden" style="margin:-6px 0 12px;"></p>
     <div id="items-list">
-      <!-- Loading skeleton — replaced by renderItems() -->
-      <div class="bill-card-skeleton"><div class="skeleton" style="height:16px;width:45%;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div></div></div>
-      <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:16px;width:55%;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div></div></div>
-      <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:16px;width:38%;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div><div class="skeleton" style="height:44px;width:44px;border-radius:10px;"></div></div></div>
+      <div class="bill-card-skeleton"><div class="skeleton" style="height:22px;width:45%;margin-bottom:14px;"></div><div class="skeleton" style="height:44px;width:120px;border-radius:22px;"></div></div>
+      <div class="bill-card-skeleton mt-12"><div class="skeleton" style="height:22px;width:55%;margin-bottom:14px;"></div><div class="skeleton" style="height:44px;width:56px;border-radius:22px;"></div></div>
+      <div class="bill-card-skeleton mt-12"><div class="skeleton" style="height:22px;width:38%;margin-bottom:14px;"></div><div class="skeleton" style="height:44px;width:180px;border-radius:22px;"></div></div>
     </div>
   </div>
 
-  <!-- Owner: payer selector -->
-  <div id="payer-controls" class="hidden mt-16">
-    <div class="field" style="margin-bottom:4px;">
-      <label style="font-size:12px;margin-bottom:8px;">Bill Payers <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;">(who fronted the money)</span></label>
-      <div id="payer-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-      <div id="payer-validation"></div>
-      <button class="btn btn-secondary btn-sm" id="add-payer-btn" style="margin-top:8px;">+ Add payer</button>
-    </div>
-    <p style="font-size:12px;color:var(--text-muted);margin-bottom:0;">Guests see Venmo buttons — payments are routed to settle everything in the fewest transactions.</p>
+  <!-- Owner: who fronted the money -->
+  <div id="payer-controls" class="card hidden mt-16">
+    <h2 style="font-size:26px;">Who paid the restaurant</h2>
+    <p class="hint" style="margin:4px 0 14px;">Everyone else sees who to pay, in as few payments as possible.</p>
+    <div id="payer-list" class="stack"></div>
+    <div id="payer-validation" aria-live="polite"></div>
+    <button type="button" class="link mt-8" id="add-payer-btn"><span data-icon="plus" data-size="18"></span>Add someone who paid</button>
   </div>
 
-  <!-- Owner: close bill -->
-  <div id="owner-controls" class="hidden mt-12 mb-16" style="display:flex;flex-direction:column;gap:8px;">
-    <button class="btn btn-danger btn-full" id="close-bill-btn">Close Bill</button>
-    <button class="btn btn-secondary btn-full" id="move-to-group-btn">Move to Group…</button>
-    <button class="btn btn-ghost btn-full" id="delete-bill-btn" style="color:var(--red);">Delete Bill</button>
+  <!-- Owner: close, move, delete -->
+  <div id="owner-controls" class="stack hidden mt-16 mb-16">
+    <button type="button" class="btn btn-primary btn-full btn-lg" id="close-bill-btn">Close bill</button>
+    <button type="button" class="btn btn-secondary btn-full" id="move-to-group-btn">Move to a group</button>
+    <button type="button" class="btn btn-ghost btn-full" data-act="deleteBill" style="color:var(--red);">Delete bill</button>
   </div>
 
-  <!-- Closed bill notice -->
-  <div class="card hidden mt-16 mb-16" id="closed-notice" style="text-align:center;padding:24px;">
-    <div style="font-size:24px;margin-bottom:8px;">✓</div>
-    <h3 style="font-family:var(--font-display);font-weight:500;margin-bottom:4px;">Bill Closed</h3>
-    <p class="text-muted" style="font-size:14px;">This bill has been finalized.</p>
-    <div class="hidden mt-12" id="reopen-wrap" style="display:flex;flex-direction:column;gap:8px;">
-      <button class="btn btn-secondary btn-full" id="reopen-bill-btn">Reopen Bill</button>
-      <button class="btn btn-ghost btn-full" id="delete-closed-btn" style="color:var(--red);">Delete Bill</button>
+  <!-- Closed / finalized -->
+  <div class="card hidden mt-16 mb-16" id="closed-notice" style="text-align:center;">
+    <div id="closed-icon" style="display:flex;justify-content:center;color:var(--green);margin-bottom:8px;"></div>
+    <h2 id="closed-title"></h2>
+    <p class="text-muted" id="closed-text" style="margin-top:4px;"></p>
+    <div class="stack hidden mt-16" id="reopen-wrap">
+      <button type="button" class="btn btn-secondary btn-full" id="reopen-bill-btn">Reopen bill</button>
+      <button type="button" class="btn btn-ghost btn-full" data-act="deleteBill" style="color:var(--red);">Delete bill</button>
     </div>
   </div>
 
@@ -149,194 +162,149 @@
 <div class="bill-footer">
   <div class="bill-footer-inner">
     <div>
-      <span class="footer-label" id="footer-label">Your Total</span>
+      <span class="footer-label" id="footer-label">Your total</span>
       <span class="footer-amount" id="my-total">$0</span>
     </div>
     <div style="display:flex;gap:8px;">
-      <button class="btn btn-secondary" id="receipt-btn">Receipt</button>
-      <button class="btn btn-primary"   id="summary-btn">Summary</button>
+      <button type="button" class="btn btn-secondary" id="receipt-btn" aria-label="Receipt" style="padding:10px 14px;"><span data-icon="receipt"></span></button>
+      <button type="button" class="btn btn-primary" id="summary-btn">Summary</button>
     </div>
   </div>
 </div>
+</div><!-- /bill-view -->
 
-<!-- Receipt Sheet -->
+<!-- Receipt sheet -->
 <div class="sheet-backdrop" id="receipt-backdrop" style="display:none;"></div>
 <div class="sheet" id="receipt-sheet" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-    <h2 style="margin:0;">Receipt</h2>
-    <button class="btn btn-primary btn-sm" id="save-receipt-btn">Save / Share</button>
+  <div class="sheet-head">
+    <h2>Receipt</h2>
+    <button type="button" class="btn btn-primary btn-sm" id="save-receipt-btn"><span data-icon="download" data-size="18"></span>Save or share</button>
   </div>
   <div class="receipt-tabs-row hidden" id="receipt-tabs-row">
     <div class="toggle-group">
-      <button class="toggle-btn active" id="tab-digital">Digital</button>
-      <button class="toggle-btn" id="tab-photos">Photos (<span id="photo-tab-count">0</span>)</button>
+      <button type="button" class="toggle-btn active" id="tab-digital">Digital</button>
+      <button type="button" class="toggle-btn" id="tab-photos">Photos (<span id="photo-tab-count">0</span>)</button>
     </div>
   </div>
-  <div id="receipt-canvas-wrap" style="overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:center;background:#FDFBF6;border-radius:10px;padding:8px;max-height:56vh;"></div>
-  <div id="receipt-photos-wrap" style="display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;max-height:56vh;padding:4px 0;"></div>
-  <button class="btn btn-ghost btn-full mt-16" id="close-receipt-btn">Done</button>
+  <div id="receipt-canvas-wrap" class="panel" style="overflow-y:auto;text-align:center;padding:8px;max-height:56vh;"></div>
+  <div id="receipt-photos-wrap" class="hidden" style="overflow-y:auto;max-height:56vh;padding:4px 0;"></div>
+  <button type="button" class="btn btn-secondary btn-full mt-16" data-close-sheet="receipt">Done</button>
 </div>
 
-<!-- Summary Sheet -->
+<!-- Summary sheet -->
 <div class="sheet-backdrop" id="summary-backdrop" style="display:none;"></div>
 <div class="sheet" id="summary-sheet" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-    <h2 style="margin:0;">Bill Summary</h2>
-    <button class="btn btn-secondary btn-sm hidden" id="save-breakdown-btn" style="font-size:12px;padding:5px 11px;display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>Save</button>
+  <div class="sheet-head" style="margin-bottom:4px;">
+    <h2>Summary</h2>
+    <button type="button" class="btn btn-secondary btn-sm hidden" id="save-breakdown-btn"><span data-icon="download" data-size="18"></span>Save</button>
   </div>
-  <p class="sheet-meta" id="summary-meta"></p>
-  <!-- Tabs -->
-  <div class="toggle-group" style="margin-bottom:14px;">
-    <button class="toggle-btn active" id="summary-tab-overview">Overview</button>
-    <button class="toggle-btn" id="summary-tab-breakdown">Breakdown</button>
+  <p class="sheet-meta" id="summary-meta" style="margin-bottom:14px;"></p>
+  <div class="toggle-group" style="display:flex;margin-bottom:18px;">
+    <button type="button" class="toggle-btn active" id="summary-tab-overview" style="flex:1;">Overview</button>
+    <button type="button" class="toggle-btn" id="summary-tab-breakdown" style="flex:1;">Breakdown</button>
   </div>
-  <!-- Overview panel -->
   <div id="summary-overview-panel">
     <div id="summary-list"></div>
     <hr class="summary-divider" />
     <div id="summary-totals"></div>
     <div id="payment-breakdown"></div>
-    <div id="venmo-pay-wrap"></div>
+    <div id="pay-wrap"></div>
   </div>
-  <!-- Breakdown panel -->
-  <div id="summary-breakdown-panel" style="display:none;">
-    <div id="breakdown-list"></div>
-  </div>
-  <button class="btn btn-primary btn-full mt-16" id="close-summary-btn">Done</button>
+  <div id="summary-breakdown-panel" class="hidden"><div id="breakdown-list"></div></div>
+  <button type="button" class="btn btn-secondary btn-full mt-16" data-close-sheet="summary">Done</button>
 </div>
 
-<!-- Move to Group Sheet -->
+<!-- Move to group sheet -->
 <div class="sheet-backdrop" id="move-group-backdrop" style="display:none;"></div>
 <div class="sheet" id="move-group-sheet" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;">Move to Group</h2>
-    <button class="btn btn-ghost btn-sm" id="close-move-group-btn">✕</button>
+  <div class="sheet-head">
+    <h2>Move to a group</h2>
+    <button type="button" class="btn-icon" data-close-sheet="move-group" aria-label="Close"><span data-icon="x"></span></button>
   </div>
   <div id="move-group-step-pick">
-    <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">Select a group to attach this bill to.</p>
+    <p class="hint" style="margin-bottom:14px;">Pick the group this bill belongs to.</p>
     <div id="move-group-list" style="margin-bottom:16px;"></div>
-    <button class="btn btn-ghost btn-full" id="remove-from-group-btn" style="display:none;color:var(--text-muted);">Remove from current group</button>
+    <button type="button" class="btn btn-ghost btn-full hidden" id="remove-from-group-btn">Take it out of its group</button>
   </div>
-  <div id="move-group-step-participants" style="display:none;">
-    <p style="font-size:14px;color:var(--text-muted);margin-bottom:4px;" id="move-group-step-label">Who was part of this bill?</p>
-    <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">Select the group members who participated. Unselected members won't be included in balance calculations for this bill.</p>
-    <div id="move-group-members-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
-    <button class="btn btn-primary btn-full" id="move-group-confirm-btn">Confirm →</button>
-    <button class="btn btn-ghost btn-full mt-8" id="move-group-back-btn" style="color:var(--text-muted);">← Back</button>
+  <div id="move-group-step-participants" class="hidden">
+    <h3 id="move-group-step-label" style="margin-bottom:4px;">Who was part of this bill?</h3>
+    <p class="hint" style="margin-bottom:14px;">Anyone left out is not counted for this bill.</p>
+    <div id="move-group-members-list" class="stack" style="margin-bottom:16px;"></div>
+    <button type="button" class="btn btn-primary btn-full" id="move-group-confirm-btn">Move bill</button>
+    <button type="button" class="btn btn-ghost btn-full mt-8" id="move-group-back-btn"><span data-icon="chevron-left"></span>Back</button>
   </div>
 </div>
 
-<!-- Kiosk Overlay (pass-the-phone fullscreen picker) -->
-<div class="kiosk-overlay" id="kiosk-overlay" style="display:none;">
+<!-- Pass the phone -->
+<div class="kiosk-overlay hidden" id="kiosk-overlay" role="dialog" aria-modal="true" aria-labelledby="kiosk-title" tabindex="-1">
   <div class="kiosk-inner">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-      <h2>Who's claiming?</h2>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-secondary btn-sm" id="kiosk-qr-btn">Show QR</button>
-        <button class="btn btn-ghost btn-sm" id="kiosk-exit-btn">Exit</button>
-      </div>
+    <div style="display:flex;justify-content:flex-end;gap:6px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="kiosk-qr-btn"><span data-icon="qr-code" data-size="18"></span><span id="kiosk-qr-label">Show QR code</span></button>
+      <button type="button" class="btn btn-ghost btn-sm" id="kiosk-exit-btn">Exit</button>
     </div>
-    <p style="font-size:14px;color:var(--text-muted);">Tap your name, claim your items, then tap Done.</p>
-    <div id="kiosk-qr-wrap" style="display:none;text-align:center;padding:24px 0;">
-      <div id="kiosk-qr" style="display:inline-block;background:#fff;padding:16px;border-radius:12px;border:1px solid var(--border);"></div>
-      <p style="font-size:14px;color:var(--text-muted);margin-top:12px;">Scan to open this bill on your own phone.</p>
+    <h2 id="kiosk-title" style="font-size:38px;margin:10px 0 4px;">Who is claiming?</h2>
+    <p class="text-muted">Tap your name, claim your items, then tap Done.</p>
+    <div id="kiosk-qr-wrap" class="hidden" style="text-align:center;padding:24px 0;">
+      <div id="kiosk-qr" class="qr-box"></div>
+      <p class="text-muted mt-12">Scan to open this bill on your own phone.</p>
     </div>
     <div class="kiosk-grid" id="kiosk-grid"></div>
   </div>
 </div>
 
-<!-- Add Guest Sheet -->
+<!-- Add guests sheet -->
 <div class="sheet-backdrop" id="add-guest-backdrop" style="display:none;"></div>
 <div class="sheet" id="add-guest-sheet" style="display:none;">
   <div class="sheet-handle"></div>
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <h2 style="margin:0;">Add Guests</h2>
-    <button class="btn btn-ghost btn-sm" id="close-add-guest-btn">✕</button>
+  <div class="sheet-head">
+    <h2>Add guests</h2>
+    <button type="button" class="btn-icon" data-close-sheet="add-guest" aria-label="Close"><span data-icon="x"></span></button>
   </div>
-
-  <button class="btn btn-secondary btn-full mb-8 hidden" id="import-group-btn">
-    Select from group members
-  </button>
-  <div id="group-member-picker" style="display:none;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
-    <div id="group-member-picker-list" style="max-height:200px;overflow-y:auto;"></div>
-    <div style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);background:var(--surface-2);">
-      <button class="btn btn-primary btn-sm" id="confirm-group-pick-btn" style="flex:1;">Add Selected</button>
-      <button class="btn btn-ghost btn-sm" id="cancel-group-pick-btn" style="flex:1;">Cancel</button>
+  <button type="button" class="btn btn-secondary btn-full mb-8 hidden" id="import-group-btn">Choose from the group</button>
+  <div id="group-member-picker" class="hidden mb-12">
+    <div id="group-member-picker-list" class="stack" style="max-height:220px;overflow-y:auto;"></div>
+    <div style="display:flex;gap:8px;padding-top:10px;">
+      <button type="button" class="btn btn-primary btn-sm" id="confirm-group-pick-btn" style="flex:1;">Add selected</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="cancel-group-pick-btn" style="flex:1;">Cancel</button>
     </div>
   </div>
-  <button class="btn btn-secondary btn-full mb-12 hidden" id="import-contacts-btn">
-    Import from Contacts
-  </button>
+  <button type="button" class="btn btn-secondary btn-full mb-12 hidden" id="import-contacts-btn">Choose from contacts</button>
 
-  <div style="display:flex;gap:8px;margin-bottom:4px;">
-    <input class="input" id="new-guest-name"  type="text" placeholder="Name" style="flex:1;" />
-    <input class="input" id="new-guest-phone" type="tel"  placeholder="+1 555 000 0000" style="flex:1;" />
-    <button class="btn btn-secondary btn-sm" id="add-one-btn" style="flex-shrink:0;padding:11px 14px;">+</button>
-  </div>
-  <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
-    Phone optional — without it the guest can only claim in kiosk mode (no seamless login later).
-  </p>
-
-  <div id="pending-guest-list" style="margin-bottom:16px;min-height:48px;"></div>
-
-  <button class="btn btn-primary btn-full" id="save-guests-btn">Add to Bill</button>
-  <button class="btn btn-ghost btn-full mt-8" id="cancel-add-guest-btn">Cancel</button>
+  <form id="new-guest-form" class="stack" style="margin-bottom:8px;" autocomplete="off">
+    <div class="field"><label for="new-guest-name">Name</label><input class="input" id="new-guest-name" type="text" maxlength="120" /></div>
+    <div class="field"><label for="new-guest-phone">Phone (optional)</label><input class="input" id="new-guest-phone" type="tel" inputmode="tel" /></div>
+    <button type="submit" class="link"><span data-icon="plus" data-size="18"></span>Add another</button>
+  </form>
+  <p class="hint">With a phone number, the bill shows up in their list when they sign in. Without one, they can still pick their name from the link.</p>
+  <div id="pending-guest-list" style="margin:8px 0 16px;"></div>
+  <button type="button" class="btn btn-primary btn-full" id="save-guests-btn">Add to bill</button>
 </div>
 
-<!-- Zero-login claim picker (guests arriving from a share link) -->
-<div id="claim-picker-overlay" style="display:none;position:fixed;inset:0;z-index:400;background:var(--bg);overflow-y:auto;padding:32px 24px calc(32px + env(safe-area-inset-bottom, 0px));">
-  <div style="max-width:420px;margin:0 auto;">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-      <svg width="18" height="22" viewBox="0 0 30 36" fill="none" aria-hidden="true" style="color:var(--accent);">
+<!-- Name picker for someone who opens the link without an account -->
+<div id="claim-picker-overlay" class="kiosk-overlay hidden">
+  <main style="max-width:420px;margin:0 auto;">
+    <span class="brand">
+      <svg width="18" height="22" viewBox="0 0 30 36" fill="none" aria-hidden="true">
         <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
         <path d="M7 12h16M7 18h16M7 24h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
-      <span style="font-weight:700;font-size:17px;">tab</span>
-    </div>
-    <h1 style="margin:14px 0 4px;" id="picker-bill-name">You're invited</h1>
-    <p style="font-size:14px;color:var(--text-muted);margin-bottom:22px;">Tap your name to claim what you ordered — no sign-up needed.</p>
-    <div id="picker-guest-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:20px;"></div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
-      <div style="flex:1;height:1px;background:var(--border);"></div>
-      <span style="font-size:12px;color:var(--text-muted);">not on the list?</span>
-      <div style="flex:1;height:1px;background:var(--border);"></div>
-    </div>
-    <div style="display:flex;gap:8px;">
-      <input class="input" id="picker-new-name" type="text" placeholder="Your name" style="flex:1;" />
-      <button class="btn btn-primary" id="picker-new-btn" style="flex-shrink:0;">Join</button>
-    </div>
-    <p style="font-size:12px;color:var(--text-muted);margin-top:14px;">
-      Have an account already? <a href="/" id="picker-login-link" style="color:var(--accent-text);text-decoration:underline;">Sign in with your phone</a> to keep this bill on your dashboard.
-    </p>
-  </div>
-</div>
-
-<!-- Cover Modal -->
-<div class="sheet-backdrop" id="cover-modal-backdrop" style="display:none;z-index:300;"></div>
-<div id="cover-modal" style="display:none;position:fixed;inset:0;z-index:301;align-items:center;justify-content:center;padding:24px;">
-  <div style="background:var(--surface);border-radius:var(--radius-lg);padding:24px;width:100%;max-width:380px;box-shadow:var(--shadow-lg);">
-    <h3 style="margin:0 0 6px;font-size:17px;">Who's covering <span id="cover-modal-name"></span>?</h3>
-    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Their full bill share will be added to the covering guest's total.</p>
-    <div id="cover-guest-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;"></div>
-    <button class="btn btn-ghost btn-full" onclick="closeCoverModal()">Cancel</button>
-  </div>
-</div>
-
-<!-- Joint Entry Modal -->
-<div class="sheet-backdrop" id="joint-modal-backdrop" style="display:none;z-index:300;"></div>
-<div id="joint-modal" style="display:none;position:fixed;inset:0;z-index:301;align-items:center;justify-content:center;padding:24px;">
-  <div style="background:var(--surface);border-radius:var(--radius-lg);padding:24px;width:100%;max-width:380px;box-shadow:var(--shadow-lg);">
-    <h3 style="margin:0 0 6px;font-size:17px;">Party Name</h3>
-    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">Enter how you'd like to appear on the bill</p>
-    <input class="input" id="joint-name-input" type="text" placeholder="e.g. Antonio &amp; Maria" style="margin-bottom:12px;" />
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-primary" style="flex:1;" onclick="saveJointEntry()">Save</button>
-      <button class="btn btn-ghost" style="flex:1;" onclick="cancelJointForm()">Cancel</button>
-    </div>
-  </div>
+      tab
+    </span>
+    <h1 style="margin:18px 0 8px;" id="picker-bill-name">You are invited</h1>
+    <p class="text-muted" style="margin-bottom:20px;" id="picker-intro">Tap your name to claim what you ordered. No sign-in needed.</p>
+    <div id="picker-guest-list" class="stack" style="margin-bottom:24px;"></div>
+    <form id="picker-form" class="field">
+      <label for="picker-new-name">Not on the list? Add your name</label>
+      <div style="display:flex;gap:8px;">
+        <input class="input" id="picker-new-name" type="text" maxlength="100" autocomplete="name" />
+        <button type="submit" class="btn btn-primary" id="picker-new-btn">Join</button>
+      </div>
+    </form>
+    <a href="/" class="link mt-16" id="picker-login-link">Have an account? Sign in to keep this bill in your list</a>
+  </main>
 </div>
 
 <script src="/js/vendor/supabase-2.58.0.js"></script>
@@ -349,2042 +317,983 @@
 <script src="/js/user-search.js"></script>
 <script src="/js/groups.js"></script>
 <script>
-  // Zero-login claiming: a guest arriving from a share link picks their name
-  // instead of hitting the login wall. Existing sessions skip the picker.
-  const user = Auth.getUser();
+  // An account, or the bill-only session of someone who picked their name from the link; null = show the picker.
+  const user      = Auth.getUser();
+  const signedIn  = Auth.isSignedIn();
+  const billId    = getBillIdFromUrl();
+  const adminView = new URLSearchParams(window.location.search).get('admin') === '1';
 
   // ── State ────────────────────────────────────────────────
-  let bill     = null;
-  let items    = [];
-  let guests   = [];
-  let claims   = [];
-  let isOwner  = false;
-  let myGuest  = null;
-  let guestsVisible  = false;
-  let billCurrency   = 'USD';
-  let showConverted  = true;
-  let exchangeRate   = null;
-  let kioskGuest     = null;
-  let jointFormOpen  = null;   // guest id whose +1 form is open
-  let pendingGuests  = [];
-  let payers         = []; // [{phone, amount}] from bills.payers JSONB
-  let payerProfiles  = {}; // phone → {name, venmo_handle}
+  let bill = null, items = [], guests = [], claims = [];
+  let isOwner = false, myGuest = null, kioskGuest = null;
+  let billCurrency = 'USD', exchangeRate = null, showConverted = true;
+  let payers = [];          // saved: [{ phone, amount }]
+  let payerRows = [];       // what the owner is editing; a new row is saved once a person is chosen
+  let payerProfiles = {};   // phone -> { name, venmo_handle, payment_methods }
+  let pendingGuests = [];
+  let shares = null;        // getBillShares in the bill's currency
+  let usdShares = null;     // the same in dollars, when there is a rate
 
-  function display(amount) {
-    if (showConverted && exchangeRate) return fmtCurrency((amount || 0) * exchangeRate, 'USD');
-    return fmtCurrency(amount, billCurrency);
+  const open_     = id => $(id).classList.contains('visible');
+  const toggle    = (id, on) => $(id).classList.toggle('hidden', !on);
+  const locked    = () => bill.status === 'closed' || bill.group_finalized;
+  const inUsd     = () => showConverted && !!exchangeRate;
+  const view      = () => inUsd() ? usdShares : shares;                                   // whose numbers are on screen
+  const shown     = n => fmtCurrency(n, inUsd() ? 'USD' : billCurrency);                  // a number from view()
+  const display   = n => shown((n || 0) * (inUsd() ? exchangeRate : 1));                  // a number in the bill's currency
+  const activePhone = () => (kioskGuest || user).phone;
+  const guestByPhone = phone => guests.find(g => g.phone === phone);
+  const nameOf    = phone => guestByPhone(phone)?.name || payerProfiles[phone]?.name || 'Someone';
+  const colorOf   = phone => getPersonColor(Math.max(0, guests.findIndex(g => g.phone === phone)));
+  const avatar    = (name, color, cls = 'avatar') => `<span class="${cls} person" style="--c:${color}" aria-hidden="true">${escHtml(getInitials(name))}</span>`;
+  const plural    = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+  // Replace a list without losing keyboard focus: focusable things in it carry a data-key.
+  function setList(id, html) {
+    const el = $(id), key = el.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    el.innerHTML = html;
+    if (key) el.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   }
 
-  const billId   = getBillIdFromUrl();
-  const adminView = new URLSearchParams(window.location.search).get('admin') === '1';
-  if (!billId) navigateTo('/dashboard.html');
-
-  // ── Init ─────────────────────────────────────────────────
+  // ── Start ────────────────────────────────────────────────
   async function init() {
-    await loadAll();
+    // Joined without signing in, then signed in: bring those claims into the account.
+    const before = signedIn && Auth.getBillSession(billId);
+    if (before) {
+      const { error } = await Api.call('guest_merge', { bill_id: billId, bill_token: before.token });
+      if (!error || error.status >= 400 && error.status < 500) Api.setBillSession(billId, null);
+    }
+    const { data, error } = await Api.call('bill_load', { id: billId });
+    if (error) return showLoadError(error);
+    apply(data);
+    toggle('load-error', false); toggle('bill-view', true);
     if (!adminView) await ensureJoined();
     render();
-    setupCurrencyToggle();
-    setupItemEdit();
+    loadRate();
     subscribeRealtime();
   }
 
-  // ── Zero-login claim picker ───────────────────────────────
+  function showLoadError(error) {
+    // A session for another bill, or none that counts here: pick a name again.
+    if (['wrong_bill', 'needs_account'].includes(error.code)) { Api.setBillSession(billId, null); return guestPickerFlow(); }
+    const gone = error.code === 'bill_not_found' || error.code === 'bad_request';
+    setText('load-error-title', gone ? 'This bill is not here' : 'The bill did not load');
+    setText('load-error-text', gone ? 'The link may be incomplete, or the bill was deleted by the person who made it.'
+      : error.code === 'network' ? 'You seem to be offline. Check your connection and try again.' : 'Something went wrong on our side. Try again in a moment.');
+    toggle('retry-btn', !gone);
+    toggle('load-error-home', signedIn);
+    toggle('bill-view', false); toggle('load-error', true);
+  }
+  $('retry-btn').addEventListener('click', () => location.reload());
+
+  // ── One way to be up to date ─────────────────────────────
+  // Used by realtime pings, coming back to the page, coming back online and after a failed change.
+  // An answer that was on its way while something was changed here is thrown away and asked again.
+  let loading = null, again = false, writing = 0, changes = 0, stale = false;
+  function refresh() {
+    if (!bill) return;
+    if (loading) { again = true; return loading; }
+    loading = (async () => {
+      do {
+        again = false;
+        const at = changes;
+        const { data, error } = await Api.call('bill_load', { id: billId });
+        if (error) { if (error.code === 'bill_not_found') showLoadError(error); return; } // offline: keep what is on screen
+        if (writing) { stale = true; return; }
+        if (at !== changes) { again = true; continue; }
+        apply(data); render();
+      } while (again);
+    })().finally(() => { loading = null; });
+    return loading;
+  }
+  const refreshSoon = debounce(refresh, 120);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('online', refresh);
+  window.addEventListener('pageshow', e => { if (e.persisted) { guideAsked = false; refresh(); } });
+
+  // One way to change something: show it at once, save it, put it back if saving failed.
+  async function change({ op, args, now, undo, fail }) {
+    writing++; changes++;
+    if (now) { now(); render(); }
+    const r = await Api.call(op, args);
+    writing--; changes++;
+    if (r.error) {
+      if (undo) { undo(); render(); }
+      const why = r.error.code === 'network' ? 'You seem to be offline.' : ['bill_closed', 'group_closed', 'conflict', 'forbidden'].includes(r.error.code) ? r.error.message : 'Try again.';
+      showToast(`${fail}. ${why}`, 'error', 5000);
+    }
+    if (!writing && (r.error || stale)) { stale = false; refresh(); }
+    return r;
+  }
+
+  function apply(data) {
+    const was = bill;
+    bill = data.bill; items = data.items || []; guests = data.guests || []; claims = data.claims || [];
+    for (const p of Object.values(data.profiles || {})) payerProfiles[p.phone] = p;
+    billCurrency = bill.currency || 'USD';
+    isOwner = (signedIn && bill.created_by_phone === user.phone) || adminView;
+    myGuest = guestByPhone(user.phone) || null;
+    if (kioskGuest) { kioskGuest = guests.find(g => g.id === kioskGuest.id) || null; if (!kioskGuest) showToast('That guest was removed from the bill'); }
+
+    const saved = (Array.isArray(bill.payers) ? bill.payers : []).filter(p => p?.phone);
+    payers = saved.length ? saved : [{ phone: bill.paid_by_phone || bill.created_by_phone, amount: null }];
+    const editing = $('payer-list').contains(document.activeElement) || payerRows.some(p => !p.phone);
+    if (!editing) payerRows = payers.map(p => ({ ...p }));
+
+    if (was && was.status !== bill.status) showToast(bill.status === 'closed' ? 'The bill was closed' : 'The bill was reopened');
+    if (was && was.currency !== bill.currency) { exchangeRate = null; loadRate(); }
+  }
+
+  async function ensureJoined() {
+    if (!myGuest && locked()) return;
+    const had = !!myGuest;
+    const join = Api.call('bill_join', { id: billId, name: user.name, fingerprint: Auth.getFingerprint() });
+    if (had) return; // already on the bill: the server only notes this device
+    const { data } = await join;
+    if (!data?.guest) return;
+    if (!guests.some(g => g.id === data.guest.id)) guests.push(data.guest);
+    myGuest = data.guest;
+    if (data.created) logActivity({ billId, verb: 'joined' });
+  }
+
+  // ── Name picker (link opened without an account) ─────────
   async function guestPickerFlow() {
-    // Before you pick a name the server shows only the bill name and guest names (no phone numbers).
-    const peek = await Api.pub('bill_peek', { id: billId });
-    if (peek.error || !peek.data) { window.location.href = '/'; return; }
-    const pickBill   = peek.data.bill;
-    const pickGuests = peek.data.guests || [];
-
-    setText('picker-bill-name', pickBill.name);
-    document.title = `Tab — ${pickBill.name}`;
-
-    setHTML('picker-guest-list', pickGuests.map((g, i) => {
-      const color = getPersonColor(i);
-      return `
-        <button class="btn btn-secondary btn-full picker-guest-btn" data-guest-id="${escHtml(g.id)}"
-                style="display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:12px 16px;">
-          <span style="width:34px;height:34px;border-radius:50%;background:${color}22;color:${color};border:1.5px solid ${color}44;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">${getInitials(g.name)}</span>
-          <span style="font-size:15px;">${escHtml(g.name)}</span>
-        </button>`;
-    }).join('') || '<p style="font-size:14px;color:var(--text-muted);">No guests yet — add your name below to join.</p>');
-
-    $('claim-picker-overlay').style.display = 'block';
+    const { data, error } = await Api.pub('bill_peek', { id: billId });
+    if (error) return showLoadError(error);
+    const closed = data.bill.status === 'closed';
+    setText('picker-bill-name', data.bill.name);
+    document.title = `${data.bill.name} | Tab`;
+    if (closed) setText('picker-intro', 'This bill is closed. Tap your name to see what you owe.');
+    toggle('picker-form', !closed);
+    setHTML('picker-guest-list', (data.guests || []).map((g, i) => `
+      <button type="button" class="btn btn-secondary btn-full" data-guest-id="${escHtml(g.id)}" style="justify-content:flex-start;min-height:60px;border-radius:30px;padding:8px 20px 8px 10px;white-space:normal;text-align:left;">
+        ${avatar(g.name, getPersonColor(i))}
+        <span style="flex:1;">${escHtml(g.name)}</span>${g.is_owner ? '<span class="hint">Signs in</span>' : ''}
+      </button>`).join(''));
+    toggle('claim-picker-overlay', true);
     document.body.style.overflow = 'hidden';
 
-    $$('.picker-guest-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        const { data, error } = await Api.pub('session_pick', { bill_id: billId, guest_id: btn.dataset.guestId });
-        if (error || !data?.token) { btn.disabled = false; return showToast('Could not continue — try again', 'error'); }
-        Auth.setUser(data.user.name, data.user.phone);
-        Api.setToken(data.token);
-        location.reload();
-      });
-    });
-
-    $('picker-new-btn').addEventListener('click', () => {
-      const name = $('picker-new-name').value.trim();
-      if (!name) return showToast('Enter your name', 'error');
-      const placeholder = '@guest_' + (crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10));
-      Auth.setUser(name, placeholder);
+    const enter = async (btn, op, args) => {
+      btn.disabled = true;
+      const r = await Api.pub(op, { bill_id: billId, ...args });
+      btn.disabled = false;
+      if (r.error?.code === 'owner_must_sign_in') return Auth.goSignIn();
+      if (r.error) return showToast(r.error.message || 'Could not continue. Try again.', 'error', 5000);
+      Api.setBillSession(billId, r.data);
       location.reload();
+    };
+    $('picker-guest-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-guest-id]');
+      if (!b) return;
+      if (data.guests.find(g => g.id === b.dataset.guestId)?.is_owner) return Auth.goSignIn();
+      enter(b, 'session_pick', { guest_id: b.dataset.guestId });
     });
-    $('picker-new-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('picker-new-btn').click(); });
-    $('picker-login-link').addEventListener('click', () => {
-      sessionStorage.setItem('tab_return_url', Auth.returnUrl());
-    });
-  }
-
-  function setupItemEdit() {
-    $('items-list').addEventListener('click', e => {
-      const el = e.target.closest('[data-editable]');
-      if (!el || bill.status === 'closed') return;
-
-      const field  = el.dataset.editable;
-      const itemId = el.dataset.itemId;
-      const item   = items.find(i => i.id === itemId);
-      if (!item) return;
-
-      // Owners edit anything; guests can edit the note on items they claimed
-      const activePhone = kioskGuest ? kioskGuest.phone : user.phone;
-      const iClaimedIt  = claims.some(c => c.item_id === itemId && c.guest_phone === activePhone);
-      if (!isOwner && !(field === 'note' && iClaimedIt)) return;
-
-      const input = document.createElement('input');
-      input.type        = 'text';
-      input.className   = field === 'name' ? 'item-edit-input item-edit-name' : 'item-edit-input item-edit-note';
-      input.value       = field === 'name' ? item.name : (item.note || '');
-      input.placeholder = field === 'name' ? 'Item name' : 'Note (optional)';
-      el.replaceWith(input);
-      input.focus();
-      input.select();
-
-      let committed = false;
-      async function commit() {
-        if (committed) return;
-        committed = true;
-        const newVal   = input.value.trim();
-        const saveVal  = newVal || (field === 'name' ? 'Unnamed Item' : null);
-        item[field]    = saveVal;
-        renderItems();
-        const { error } = await Api.call('item_edit', { item_id: itemId, field, value: saveVal });
-        if (error) showToast('Could not save — try again', 'error');
-      }
-
-      input.addEventListener('blur', commit);
-      input.addEventListener('keydown', e => {
-        if (e.key === 'Enter')  { e.preventDefault(); commit(); }
-        if (e.key === 'Escape') { committed = true; renderItems(); }
-      });
+    $('picker-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = $('picker-new-name').value.trim();
+      if (!name) { $('picker-new-name').focus(); return showToast('Type your name first', 'error'); }
+      enter($('picker-new-btn'), 'session_guest', { name });
     });
   }
+  for (const id of ['picker-login-link', 'keep-bill-link']) $(id).addEventListener('click', e => { e.preventDefault(); Auth.goSignIn(); });
 
-  function setupCurrencyToggle() {
-    billCurrency = bill.currency || 'USD';
+  // ── Currency ─────────────────────────────────────────────
+  async function loadRate() {
+    toggle('currency-toggle', false); toggle('rate-note', false);
     if (billCurrency === 'USD') return;
-
-    const toggleEl = $('currency-toggle');
-    toggleEl.innerHTML = `
-      <button class="toggle-btn active" id="btn-usd">USD</button>
-      <button class="toggle-btn" id="btn-orig">${billCurrency}</button>
-    `;
-    show(toggleEl);
-
-    $('btn-usd').addEventListener('click', () => {
-      if (!exchangeRate) return showToast('Exchange rate unavailable — try again shortly', 'error');
-      showConverted = true;
-      $('btn-usd').classList.add('active');
-      $('btn-orig').classList.remove('active');
-      show($('rate-note'));
-      renderItems(); renderMyTotal(); renderGuests();
-    });
-
-    $('btn-orig').addEventListener('click', () => {
-      showConverted = false;
-      $('btn-orig').classList.add('active');
-      $('btn-usd').classList.remove('active');
-      hide($('rate-note'));
-      renderItems(); renderMyTotal(); renderGuests();
-    });
-
-    getExchangeRate(billCurrency, 'USD').then(rate => {
-      exchangeRate = rate;
-      if (rate) {
-        setText('rate-note', `1 ${billCurrency} = ${fmtCurrency(rate, 'USD')} · Frankfurter / ECB`);
-        if (showConverted) {
-          show($('rate-note'));
-          renderItems(); renderMyTotal(); renderGuests();
-        }
-        if ($('summary-sheet').classList.contains('visible')) renderSummary();
-      }
-    });
-  }
-
-  async function loadAll() {
-    const { data: loaded, error: loadErr } = await Api.call('bill_load', { id: billId });
-    if (loadErr || !loaded?.bill) { navigateTo('/dashboard.html'); return; }
-
-    bill   = loaded.bill;
-    items  = loaded.items  || [];
-    guests = loaded.guests || [];
-    claims = loaded.claims || [];
-
-    // Load payers — new JSONB column, fall back to legacy paid_by_phone
-    if (Array.isArray(bill.payers) && bill.payers.length > 0) {
-      payers = bill.payers;
-    } else if (bill.paid_by_phone) {
-      payers = [{ phone: bill.paid_by_phone, amount: null }];
-    } else {
-      payers = [{ phone: bill.created_by_phone, amount: null }];
+    exchangeRate = await getExchangeRate(billCurrency, 'USD');
+    toggle('rate-note', true);
+    if (exchangeRate) {
+      setText('btn-orig', billCurrency);
+      toggle('currency-toggle', true);
     }
-    // Payment profiles of the payers come with the bill (server only reveals people on this bill)
-    for (const p of Object.values(loaded.profiles || {})) payerProfiles[p.phone] = p;
-
-    isOwner = bill.created_by_phone === user.phone || adminView;
-    myGuest = guests.find(g => g.phone === user.phone) || null;
-
-    document.title = `Tab — ${bill.name}`;
-    setText('bill-name', bill.name);
-    setText('bill-meta', `${formatDate(bill.created_at)} · ${guests.length} guest${guests.length !== 1 ? 's' : ''}`);
+    render();
   }
+  $('btn-usd').addEventListener('click',  () => { showConverted = true;  render(); });
+  $('btn-orig').addEventListener('click', () => { showConverted = false; render(); });
 
-  // ── Auto-join as guest ────────────────────────────────────
-  async function ensureJoined() {
-    if (myGuest) {
-      // Already on the bill — just let the server note this device (fire and forget).
-      Api.call('bill_join', { id: billId, name: user.name, fingerprint: Auth.getFingerprint() });
-      return;
-    }
-
-    if (bill.status === 'closed') return;
-
-    // The server adds you as a guest (and recovers cleanly if two tabs join at once).
-    const { data: joined, error } = await Api.call('bill_join', { id: billId, name: user.name, fingerprint: Auth.getFingerprint() });
-    if (error || !joined?.guest) return;
-
-    if (!guests.some(g => g.id === joined.guest.id)) guests.push(joined.guest);
-    myGuest = joined.guest;
-    if (joined.created) logActivity({ billId, verb: 'joined' });
-  }
-
-  // ── Render ────────────────────────────────────────────────
+  // ── Render: always the whole page from the state ─────────
   function render() {
-    renderHeader();
-    renderGuests();
-    renderItems();
-    renderConfirmBanner();
-    renderMyTotal();
-    if (bill.status === 'closed') {
-      show($('closed-notice'));
-      hide($('owner-controls'));
-      hide($('owner-actions'));
-      hide($('payer-controls'));
-      if (isOwner) show($('reopen-wrap'));
-    } else if (isOwner) {
-      show($('owner-controls'));
-      show($('owner-actions'));
-      renderPayerSection();
-    }
-  }
+    shares    = getBillShares(claims, items, guests, bill);
+    usdShares = exchangeRate ? getBillShares(claims, items, guests, bill, exchangeRate) : null;
+    const closed = bill.status === 'closed', lock = locked();
 
-  function renderHeader() {
-    if (bill?.group_id) $('back-btn').textContent = '← Group';
-    if (adminView) {
-      const banner = $('owner-banner');
-      banner.textContent = `Admin view — viewing as ${bill.created_by_phone}. Changes you make will affect this bill.`;
-      banner.style.background = 'var(--accent)';
-      banner.style.color = '#fff';
-      show(banner);
-    } else if (isOwner) {
-      show($('owner-banner'));
+    document.title = `${bill.name} | Tab`;
+    setText('bill-name', bill.name);
+    setText('bill-meta', `${formatDate(bill.created_at)}, ${plural(guests.length, 'guest')}`);
+    setText('back-label', bill.group_id ? 'Group' : 'Bills');
+    $('back-btn').style.visibility = signedIn ? '' : 'hidden';
+    toggle('keep-bill-link', !signedIn);
+    toggle('owner-banner', isOwner && (adminView || !lock));
+    setText('owner-banner', adminView ? `Admin view of a bill by ${bill.created_by_name}. What you change here changes their bill.` : 'You made this bill. Only you can manage guests and close it.');
+    toggle('owner-actions', isOwner && !lock);
+    toggle('owner-controls', isOwner && !lock);
+    toggle('payer-controls', isOwner && !lock);
+
+    toggle('closed-notice', lock);
+    if (lock) {
+      $('closed-icon').innerHTML = icon(closed ? 'circle-check' : 'lock', 32);
+      setText('closed-title', closed ? 'Bill closed' : 'Group finalized');
+      setText('closed-text', bill.group_finalized ? 'Its group is finalized, so nothing on this bill can change. Reopen the group first.' : 'Claims are locked.');
+      toggle('reopen-wrap', isOwner && !bill.group_finalized);
     }
-    setText('guest-count', guests.length);
-    setText('bill-meta', `${formatDate(bill.created_at)} · ${guests.length} guest${guests.length !== 1 ? 's' : ''}`);
+    toggle('kiosk-indicator', !!kioskGuest);
+    if (kioskGuest) setText('kiosk-person-name', kioskGuest.name);
+
+    renderGuests(); renderItems(); renderConfirmBanner();
+    const mine = view().owes[activePhone()] || 0;
+    setText('my-total', shown(mine));
+    setText('footer-label', kioskGuest ? `${kioskGuest.name}'s total` : 'Your total');
+    $('btn-usd').classList.toggle('active', inUsd()); $('btn-orig').classList.toggle('active', !inUsd());
+    $('btn-usd').setAttribute('aria-pressed', inUsd()); $('btn-orig').setAttribute('aria-pressed', !inUsd());
+    if (billCurrency !== 'USD') setText('rate-note', exchangeRate ? `1 ${billCurrency} = ${Number(exchangeRate.toPrecision(4))} USD, European Central Bank rate` : `There is no dollar rate for ${billCurrency} right now, so amounts are in ${billCurrency}.`);
+
+    const editingPayer = $('payer-list').contains(document.activeElement);
+    if (isOwner && !lock) editingPayer ? checkPayers() : renderPayers();
+    renderGuideCard();
+    if (open_('summary-sheet')) { renderSummary(); renderBreakdown(); }
+    if (!$('kiosk-overlay').classList.contains('hidden')) renderKioskGrid();
   }
 
   function renderGuests() {
-    const list = $('guests-list');
-    if (!guests.length) {
-      list.innerHTML = '<div style="padding:12px 16px;font-size:14px;color:var(--text-muted);">No guests yet.</div>';
-      return;
-    }
-
-    list.innerHTML = guests.map((g, i) => {
-      const color        = getPersonColor(i);
-      const isMe         = g.phone === user.phone;
-      const myShare      = getPersonShare(g.phone, claims, items, guests, bill);
-      const ownerTag     = bill.created_by_phone === g.phone
-        ? '<span class="badge badge-setup" style="font-size:10px;">Owner</span>' : '';
-      const paidBtn      = isOwner && !isMe
-        ? `<button class="paid-toggle ${g.has_paid ? 'paid' : ''}" onclick="togglePaid('${g.id}', ${!g.has_paid})">${g.has_paid ? '✓ Paid' : 'Mark Paid'}</button>` : '';
-      const removeBtn    = isOwner && !isMe
-        ? `<button class="btn-icon" title="Remove guest" onclick="removeGuest('${g.id}', '${escHtml(g.name)}')">×</button>` : '';
-      const confirmedDot = g.has_confirmed
-        ? `<span style="font-size:10px;color:var(--green);">✓ confirmed</span>` : '';
-      const claimForBtn  = isOwner && bill.status !== 'closed'
-        ? `<button class="claim-for-btn" onclick="setClaimFor('${g.id}')">Claim for</button>` : '';
-      const isSynthetic  = g.phone && g.phone.startsWith('@');
-      const phoneDisplay = isSynthetic ? 'Kiosk only' : Auth.formatPhone(g.phone);
-
-      const isJointActive      = (g.headcount || 1) >= 2;
-      const canManagePartner   = (isMe || isOwner) && bill.status !== 'closed';
-      const partnerControl = canManagePartner
-        ? isJointActive
-          ? `<button class="claim-for-btn" onclick="resetJointEntry('${g.id}','${g.phone}')">Party of 2 ✕</button>`
-          : `<button class="claim-for-btn" onclick="openJointForm('${g.id}')">+1 Partner</button>`
-        : '';
-
-      const isCovered      = !!g.covered_by_phone;
-      const coveringGuest  = isCovered ? guests.find(x => x.phone === g.covered_by_phone) : null;
-      const coverControl   = isOwner && bill.status !== 'closed'
-        ? isCovered
-          ? `<button class="claim-for-btn" style="color:var(--green);border-color:var(--green);" onclick="removeCover('${g.id}')">Covered ✕</button>`
-          : `<button class="claim-for-btn" onclick="openCoverModal('${g.id}')">Cover tab</button>`
-        : '';
-
-      const pills = [paidBtn, claimForBtn, partnerControl, coverControl].filter(Boolean).join('');
-
-      const subLine = isCovered
-        ? `<span style="color:var(--green);">Covered by ${escHtml(coveringGuest?.name || '—')}</span>`
-        : `${phoneDisplay}${confirmedDot ? ' ' + confirmedDot : ''}`;
+    setText('guest-count', guests.length);
+    const v = view(), edit = !locked();
+    setList('guests-list', guests.map(g => {
+      const isMe = g.phone === user.phone, party = (g.headcount || 1) >= 2, cover = g.covered_by_phone && guestByPhone(g.covered_by_phone);
+      const pill = (act, label, cls = '', ic = '') => `<button type="button" class="claim-for-btn ${cls}" data-act="${act}" data-id="${g.id}" data-key="${act}-${g.id}">${ic ? icon(ic, 16) : ''}${label}</button>`;
+      const pills = [
+        isOwner && !isMe ? `<button type="button" class="paid-toggle ${g.has_paid ? 'paid' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="paid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : 'Mark paid'}</button>` : '',
+        isOwner && edit && !isMe ? pill('claimFor', 'Claim for them') : '',
+        (isMe || isOwner) && edit ? (party ? pill('unparty', 'Party of 2', 'on', 'x') : pill('party', 'Party of 2')) : '',
+        isOwner && edit ? (cover ? pill('uncover', 'Covered', 'on', 'x') : pill('cover', isMe ? 'Someone covers me' : 'Someone covers them')) : '',
+      ].join('');
+      const bits = [g.phone === bill.created_by_phone ? 'Made this bill' : '', isOwner && !g.phone.startsWith('@') ? escHtml(Auth.formatPhone(g.phone)) : '', g.has_confirmed ? 'Confirmed' : '', cover ? `Covered by ${escHtml(cover.name)}` : ''].filter(Boolean);
       return `
-        <div class="guest-row" id="guest-${g.id}">
+        <div class="guest-row">
           <div class="guest-row-header">
-            <div class="guest-avatar" style="background:${color}22;color:${color};border:1.5px solid ${color}44;">${getInitials(g.name)}</div>
-            <div class="guest-name">${escHtml(g.name)}${isMe ? ' <span style="color:var(--text-muted);font-size:12px;">(you)</span>' : ''} ${ownerTag}</div>
-            <div class="guest-amount">
-              ${isCovered ? `<span style="font-size:12px;color:var(--green);">—</span>` : display(myShare)}
-              ${removeBtn}
+            ${avatar(g.name, colorOf(g.phone))}
+            <div class="guest-name">${escHtml(g.name)}${isMe ? ' <span class="hint">(you)</span>' : ''}</div>
+            <div class="guest-amount">${shown(v.owes[g.phone] || 0)}
+              ${isOwner && edit && g.phone !== bill.created_by_phone ? `<button type="button" class="btn-icon" data-act="removeGuest" data-id="${g.id}" data-key="rm-${g.id}" aria-label="Remove ${escHtml(g.name)}">${icon('x', 18)}</button>` : ''}
             </div>
           </div>
-          <div class="guest-row-sub">${subLine}</div>
+          ${bits.length ? `<div class="guest-row-sub">${bits.join(', ')}</div>` : ''}
           ${pills ? `<div class="guest-row-pills">${pills}</div>` : ''}
-        </div>
-      `;
-    }).join('');
+        </div>`;
+    }).join('') || '<p class="hint" style="padding:0 20px 16px;">No guests yet.</p>');
   }
 
-  let itemsRerenderQueued = false;
   function renderItems() {
-    const list = $('items-list');
+    // Leave a name or note that is being typed alone; saving or cancelling it renders again.
+    if (document.activeElement?.classList.contains('item-edit-input')) return;
+    const me = activePhone(), v = view(), lock = locked();
+    const order = Object.fromEntries(guests.map((g, i) => [g.phone, i]));
 
-    // Don't clobber an in-progress name/note edit — realtime claim events
-    // from other guests would otherwise destroy the input mid-keystroke.
-    if (document.activeElement?.classList?.contains('item-edit-input')) {
-      itemsRerenderQueued = true;
-      return;
-    }
-    itemsRerenderQueued = false;
-
-    if (!items.length) {
-      list.innerHTML = '<div class="empty"><p>No items found.</p></div>';
-      return;
-    }
-
-    let unclaimedCount = 0;
-    let unclaimedValue = 0;
-
-    const activePhone = kioskGuest ? kioskGuest.phone : user.phone;
-
-    list.innerHTML = items.map(item => {
-      let myItemShare = 0;
-
-      const chips = Array.from({ length: item.quantity }, (_, unitIdx) => {
-        const unitClaims = claims
-          .filter(c => c.item_id === item.id && c.unit_index === unitIdx)
-          .sort((a, b) => {
-            const ai = guests.findIndex(g => g.phone === a.guest_phone);
-            const bi = guests.findIndex(g => g.phone === b.guest_phone);
-            return ai - bi;
-          });
-        const isEmpty    = unitClaims.length === 0;
-        const isMine     = unitClaims.some(c => c.guest_phone === activePhone);
-
-        const effectivePrice    = item.price - (item.discount || 0);
-        if (isEmpty) { unclaimedCount++; unclaimedValue += effectivePrice; }
-        const totalUnitHeads    = unitClaims.reduce((sum, x) => {
-          const g = guests.find(gg => gg.phone === x.guest_phone);
-          return sum + (g?.headcount || 1);
-        }, 0);
-        const myGuestHeadcount  = (myGuest?.headcount || 1);
-        if (isMine) myItemShare += effectivePrice * myGuestHeadcount / Math.max(1, totalUnitHeads);
-
-
-        const avatars = unitClaims.map(c => {
-          const g     = guests.find(x => x.phone === c.guest_phone);
-          const gIdx  = guests.findIndex(x => x.phone === c.guest_phone);
-          const color = getPersonColor(gIdx >= 0 ? gIdx : 0);
-          return `<div class="chip-avatar" style="background:${color}22;color:${color};border:1.5px solid ${color};">${getInitials(g ? g.name : '?')}</div>`;
-        }).join('');
-
-        const splitLabel   = unitClaims.length > 1 ? `<span class="chip-split">÷${unitClaims.length}</span>` : '';
-        const claimedStyle = !isEmpty ? 'border-style:solid;background:var(--surface-2);' : '';
-        const canClaim     = bill.status !== 'closed';
-
-        return `
-          <button
-            class="chip ${isEmpty ? '' : 'claimed'}"
-            style="${claimedStyle}"
-            ${canClaim ? `onclick="toggleClaim('${item.id}', ${unitIdx})"` : 'disabled'}
-            title="${isEmpty ? 'Claim this item' : isMine ? 'Unclaim' : 'Join split'}"
-          >
-            ${isEmpty ? '<span style="color:var(--border-strong);font-size:20px;line-height:1;">+</span>' : avatars}
-            ${splitLabel}
-          </button>
-        `;
+    setList('items-list', items.map(item => {
+      let iClaimed = false;
+      const chips = Array.from({ length: item.quantity }, (_, u) => {
+        const who = claims.filter(c => c.item_id === item.id && c.unit_index === u).sort((a, b) => (order[a.guest_phone] ?? 99) - (order[b.guest_phone] ?? 99));
+        const mine = who.some(c => c.guest_phone === me);
+        iClaimed ||= mine;
+        const label = `${item.name}${item.quantity > 1 ? `, ${u + 1} of ${item.quantity}` : ''}: ${who.length ? 'claimed by ' + who.map(c => nameOf(c.guest_phone)).join(', ') : 'not claimed'}`;
+        return `<button type="button" class="chip ${who.length ? 'claimed' : ''}" data-act="claim" data-item="${item.id}" data-unit="${u}" data-key="c-${item.id}-${u}" aria-pressed="${mine}" aria-label="${escHtml(label)}" ${lock ? 'disabled' : ''}>
+          ${who.length ? `<span style="display:flex;">${who.map(c => avatar(nameOf(c.guest_phone), colorOf(c.guest_phone), 'chip-avatar')).join('')}</span>` : icon('plus', 20)}
+          ${who.length > 1 ? `<span>Split ${who.length} ways</span>` : ''}
+        </button>`;
       }).join('');
-
-      const hasMine = myItemShare > 0;
-      const canEdit = isOwner && bill.status !== 'closed';
-      const iClaimedThis = claims.some(c => c.item_id === item.id && c.guest_phone === activePhone);
-      const canEditNote  = (isOwner || iClaimedThis) && bill.status !== 'closed';
-      const nameHtml = canEdit
-        ? `<div class="item-claim-name item-editable" data-editable="name" data-item-id="${item.id}">${escHtml(item.name)}</div>`
-        : `<div class="item-claim-name">${escHtml(item.name)}</div>`;
-      const noteHtml = canEditNote
-        ? (item.note
-            ? `<div class="item-claim-note item-editable" data-editable="note" data-item-id="${item.id}">${escHtml(item.note)}</div>`
-            : `<div class="item-add-note" data-editable="note" data-item-id="${item.id}">+ Add note</div>`)
-        : (item.note ? `<div class="item-claim-note">${escHtml(item.note)}</div>` : '');
-
+      const line = (v.lines[me] || []).find(l => l.item.id === item.id);
+      const editable = (field, html, cls) => `<button type="button" class="item-edit ${cls}" data-act="editItem" data-field="${field}" data-id="${item.id}" data-key="${field}-${item.id}">${html}${icon('pencil', 15)}</button>`;
+      const name = isOwner && !lock ? editable('name', escHtml(item.name), 'item-claim-name') : `<div class="item-claim-name">${escHtml(item.name)}</div>`;
+      const note = (isOwner || iClaimed) && !lock ? editable('note', item.note ? escHtml(item.note) : 'Add a note', item.note ? 'item-claim-note' : 'item-add-note') : item.note ? `<div class="item-claim-note">${escHtml(item.note)}</div>` : '';
       return `
-        <div class="item-claim-row ${hasMine ? 'has-mine' : ''}" id="item-${item.id}">
+        <div class="item-claim-row ${iClaimed ? 'has-mine' : ''}">
           <div class="item-claim-top">
-            <div>
-              ${nameHtml}
-              ${noteHtml}
-            </div>
-            <div class="item-claim-price">
-              ${(item.discount || 0) > 0
-                ? `<span style="text-decoration:line-through;color:var(--text-muted);font-size:12px;">${display(item.price)}</span> ${display(item.price - item.discount)}`
-                : display(item.price)} <span>/ each</span>
-            </div>
+            <div>${name}${note}</div>
+            <div class="item-claim-price">${item.discount > 0 ? `<s>${display(item.price)}</s> ` : ''}${display(item.price - (item.discount || 0))}${item.quantity > 1 ? '<small>each</small>' : ''}</div>
           </div>
           <div class="claim-chips">${chips}</div>
-          ${hasMine ? `<div class="item-my-share">Your share: ${display(myItemShare)}</div>` : ''}
-        </div>
-      `;
-    }).join('');
+          ${line ? `<div class="item-my-share">${kioskGuest ? escHtml(kioskGuest.name) + "'s part" : 'Your part'}: ${shown(line.amount)}</div>` : ''}
+        </div>`;
+    }).join('') || '<div class="empty"><p>No items on this bill.</p></div>');
 
-    const notice = $('unclaimed-notice');
-    if (notice) {
-      if (unclaimedCount > 0) {
-        notice.textContent = `${unclaimedCount} unclaimed · ${display(unclaimedValue)}`;
-        notice.style.color = 'var(--accent)';
-        notice.style.fontWeight = '600';
-      } else {
-        notice.textContent = '';
-      }
-    }
-
-    // Celebration banner when every unit has an owner
-    const banner = $('all-claimed-banner');
-    if (banner) {
-      const totalUnits = items.reduce((s, i) => s + i.quantity, 0);
-      if (totalUnits > 0 && unclaimedCount === 0 && bill.status !== 'closed') show(banner);
-      else hide(banner);
-    }
+    toggle('unclaimed-notice', !v.allClaimed && v.units > 0);
+    setText('unclaimed-notice', `${plural(v.unclaimedUnits, 'item')} not claimed yet, ${shown(v.unclaimed)} with tax and tip`);
+    toggle('all-claimed-banner', v.allClaimed && !lock);
   }
 
   function renderConfirmBanner() {
-    if (bill.status === 'closed' || !myGuest) return;
-    const myClaimsCount = claims.filter(c => c.guest_phone === user.phone).length;
-    if (myClaimsCount === 0) return;
+    const on = !locked() && !!myGuest && claims.some(c => c.guest_phone === user.phone);
+    toggle('confirm-banner', on);
+    if (!on) return;
+    $('confirm-banner').classList.toggle('confirmed', !!myGuest.has_confirmed);
+    setText('confirm-msg', myGuest.has_confirmed ? 'You confirmed your items.' : 'Done claiming? Confirm your items.');
+    toggle('confirm-btn', !myGuest.has_confirmed);
+  }
 
-    const banner = $('confirm-banner');
-    show(banner);
+  // ── Finished bill -> restaurant guide (accounts only) ────
+  let guideAsked = false;
+  async function renderGuideCard() {
+    if (!signedIn || adminView || !(myGuest || isOwner) || !(bill.status === 'closed' || shares.allClaimed)) return toggle('guide-card', false);
+    if (!guideAsked) {
+      guideAsked = true;
+      const { data } = await Api.call('visit_from_bill', { bill_id: billId });
+      const visit = data?.existing_visit_id;
+      setText('guide-title', visit ? 'This meal is in your guide' : 'Add this meal to your guide');
+      setText('guide-text', visit ? 'Your ratings, photos and notes are there.' : 'The dishes, prices and receipt come across. You just add ratings.');
+      $('guide-link').href = visit ? `/visit/${encodeURIComponent(visit)}` : `/log?bill=${encodeURIComponent(billId)}`;
+      $('guide-link').innerHTML = icon('utensils') + (visit ? 'In your guide' : 'Save to your guide');
+    }
+    if ($('guide-link').textContent) toggle('guide-card', true);
+  }
 
-    if (myGuest.has_confirmed) {
-      banner.classList.add('confirmed');
-      setText('confirm-msg', '✓ You\'ve confirmed your items.');
-      hide($('confirm-btn'));
+  // ── Actions: <button data-act="name" data-...> ───────────
+  const ACTS = {
+    claim: d => toggleClaim(d.item, Number(d.unit)),
+    editItem: (d, el) => editItem(d.id, d.field, el),
+    paid: d => togglePaid(d.id),
+    claimFor: d => claimFor(d.id),
+    removeGuest: d => removeGuest(d.id),
+    party: d => makeParty(d.id),
+    unparty: d => endParty(d.id),
+    cover: d => chooseCover(d.id),
+    uncover: d => setCover(d.id, null),
+    removePayer: d => { payerRows.splice(Number(d.i), 1); renderPayers(); savePayers(); },
+    removePending: d => { pendingGuests.splice(Number(d.i), 1); renderPendingGuests(); },
+    copy: d => copyToClipboard(d.text, 'Copied'),
+    deleteBill: () => deleteBill(),
+    pickGroup: d => showParticipantStep(d.id, d.name),
+  };
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (el && !el.disabled) ACTS[el.dataset.act]?.(el.dataset, el);
+    const sheet = e.target.closest('[data-close-sheet]')?.dataset.closeSheet || (e.target.classList.contains('sheet-backdrop') && e.target.id.replace(/-backdrop$/, ''));
+    if (sheet) closeSheet(`${sheet}-backdrop`, `${sheet}-sheet`);
+  });
+
+  // ── Claims ───────────────────────────────────────────────
+  const busyUnits = new Set(); // a unit being saved ignores more taps
+  async function toggleClaim(itemId, unit) {
+    if (locked()) return;
+    if (!kioskGuest && !myGuest) { await ensureJoined(); if (!myGuest) return showToast('Could not add you to this bill. Try again.', 'error'); }
+    const phone = activePhone(), key = `${itemId}-${unit}-${phone}`, item = items.find(i => i.id === itemId)?.name;
+    if (busyUnits.has(key)) return;
+    busyUnits.add(key);
+    const isIt = c => c.item_id === itemId && c.unit_index === unit && c.guest_phone === phone;
+    const had = claims.find(isIt);
+    if (had) {
+      const { error } = await change({ op: 'claim_remove', args: { claim_id: had.id }, fail: 'Your item is still claimed',
+        now: () => { claims = claims.filter(c => !isIt(c)); }, undo: () => { if (!claims.some(isIt)) claims.push(had); } });
+      if (!error) logActivity({ billId, verb: 'unclaimed', detail: { item } });
     } else {
-      banner.classList.remove('confirmed');
-      setText('confirm-msg', 'Confirm your items before the bill is closed.');
-      show($('confirm-btn'));
+      const { data, error } = await change({ op: 'claim_add', args: { bill_id: billId, item_id: itemId, unit_index: unit, guest_phone: phone }, fail: 'Could not claim that',
+        now: () => { claims.push({ id: 'new', item_id: itemId, unit_index: unit, guest_phone: phone }); }, undo: () => { claims = claims.filter(c => !(isIt(c) && c.id === 'new')); } });
+      if (!error) { claims = claims.map(c => isIt(c) ? data : c); logActivity({ billId, verb: 'claimed', detail: { item } }); }
     }
+    busyUnits.delete(key);
   }
 
-  function renderMyTotal() {
-    const activePhone = kioskGuest ? kioskGuest.phone : user.phone;
-    const total = getPersonShare(activePhone, claims, items, guests, bill);
-    const el    = $('my-total');
-    if (el) {
-      el.textContent = display(total);
-      el.style.color = total > 0 ? 'var(--accent)' : 'var(--text-muted)';
-    }
-    setText('footer-label', kioskGuest ? `${kioskGuest.name}'s Total` : 'Your Total');
-  }
+  // ── Item name and note ───────────────────────────────────
+  function editItem(id, field, el) {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = field === 'name' ? 200 : 500;
+    input.className = `item-edit-input item-edit-${field}`;
+    input.value = item[field] || '';
+    input.setAttribute('aria-label', field === 'name' ? 'Item name' : `Note for ${item.name}`);
+    el.replaceWith(input);
+    input.focus(); input.select();
 
-  // ── Joint Entry ───────────────────────────────────────────
-  // ── Cover Modal ───────────────────────────────────────────
-  let _coverTargetId = null;
-
-  function openCoverModal(guestId) {
-    _coverTargetId = guestId;
-    const target = guests.find(g => g.id === guestId);
-    setText('cover-modal-name', target?.name || 'this guest');
-
-    // A guest who is covering someone can't themselves be covered (no chains —
-    // the middle guest's absorbed shares would be silently lost).
-    if (target && guests.some(g => g.covered_by_phone === target.phone)) {
-      showToast(`${target.name} is covering someone else — remove that first`, 'error');
-      return;
-    }
-
-    $('cover-guest-list').innerHTML = guests
-      .filter(g => g.id !== guestId && !g.covered_by_phone)
-      .map(g => `<button class="btn btn-secondary btn-full" onclick="setCover('${guestId}','${escHtml(g.phone)}')">${escHtml(g.name)}</button>`)
-      .join('');
-
-    const backdrop = $('cover-modal-backdrop');
-    const modal    = $('cover-modal');
-    backdrop.style.display = 'block';
-    modal.style.display    = 'flex';
-    requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('visible')));
-  }
-
-  function closeCoverModal() {
-    _coverTargetId = null;
-    const backdrop = $('cover-modal-backdrop');
-    const modal    = $('cover-modal');
-    backdrop.classList.remove('visible');
-    setTimeout(() => { backdrop.style.display = 'none'; modal.style.display = 'none'; }, 300);
-  }
-
-  async function setCover(coveredId, coveringPhone) {
-    const { error } = await Api.call('guest_update', { guest_id: coveredId, patch: { covered_by_phone: coveringPhone } });
-    if (error) { showToast('Could not save — try again', 'error'); return; }
-    const idx = guests.findIndex(g => g.id === coveredId);
-    if (idx >= 0) guests[idx].covered_by_phone = coveringPhone;
-    closeCoverModal();
-    renderGuests();
-    renderSummary();
-  }
-
-  async function removeCover(coveredId) {
-    const { error } = await Api.call('guest_update', { guest_id: coveredId, patch: { covered_by_phone: null } });
-    if (error) { showToast('Could not remove — try again', 'error'); return; }
-    const idx = guests.findIndex(g => g.id === coveredId);
-    if (idx >= 0) guests[idx].covered_by_phone = null;
-    renderGuests();
-    renderSummary();
-  }
-
-  function openJointForm(guestId) {
-    jointFormOpen = guestId;
-    const g     = guests.find(x => x.id === guestId);
-    const input = document.getElementById('joint-name-input');
-    if (input) input.value = g ? `${g.name} & ` : '';
-    const backdrop = $('joint-modal-backdrop');
-    const modal    = $('joint-modal');
-    backdrop.style.display = 'block';
-    modal.style.display    = 'flex';
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        backdrop.classList.add('visible');
-        if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
-      });
+    let finished = false;
+    const finish = async save => {
+      if (finished) return;
+      finished = true;
+      const value = input.value.trim() || (field === 'name' ? 'Unnamed Item' : null), old = item[field];
+      input.classList.remove('item-edit-input'); // lets renderItems replace it
+      if (!save || value === old) return render();
+      const put = v => () => { const it = items.find(i => i.id === id); if (it) it[field] = v; };
+      await change({ op: 'item_edit', args: { item_id: id, field, value }, fail: 'The change was not saved', now: put(value), undo: put(old) });
+    };
+    input.addEventListener('blur', () => finish(true));
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      if (e.key === 'Escape') finish(false);
     });
   }
 
-  function cancelJointForm() {
-    jointFormOpen = null;
-    const backdrop = $('joint-modal-backdrop');
-    const modal    = $('joint-modal');
-    backdrop.classList.remove('visible');
-    setTimeout(() => {
-      backdrop.style.display = 'none';
-      modal.style.display    = 'none';
-    }, 300);
+  // ── Guests ───────────────────────────────────────────────
+  function patchGuest(id, patch, fail) {
+    const g = guests.find(x => x.id === id);
+    if (!g) return { error: true };
+    const old = Object.fromEntries(Object.keys(patch).map(k => [k, g[k]]));
+    const put = v => () => { const x = guests.find(y => y.id === id); if (x) Object.assign(x, v); };
+    return change({ op: 'guest_update', args: { guest_id: id, patch }, fail, now: put(patch), undo: put(old) });
+  }
+  const togglePaid = id => patchGuest(id, { has_paid: !guests.find(g => g.id === id)?.has_paid }, 'Could not change that');
+  const setCover   = (id, phone) => patchGuest(id, { covered_by_phone: phone }, 'Could not change who pays');
+  $('confirm-btn').addEventListener('click', () => myGuest && patchGuest(myGuest.id, { has_confirmed: true }, 'Could not confirm'));
+
+  async function chooseCover(id) {
+    const g = guests.find(x => x.id === id);
+    const covering = guests.filter(x => x.covered_by_phone === g.phone);
+    if (covering.length) return showToast(`${g.name} is covering ${covering[0].name}. Undo that first.`, 'error', 5000);
+    const options = guests.filter(x => x.id !== id && !x.covered_by_phone);
+    if (!options.length) return showToast('Add another guest first', 'error');
+    const d = openDialog(`
+      <h2>Who is covering ${escHtml(g.name)}?</h2>
+      <p>Their share is added to that person's total.</p>
+      <div class="stack">${options.map(o => `<button type="button" class="btn btn-secondary btn-full" data-pick="${escHtml(o.phone)}" style="white-space:normal;">${escHtml(o.name)}</button>`).join('')}
+        <button type="button" class="btn btn-ghost btn-full" data-close>Cancel</button></div>`);
+    d.el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) d.close(b.dataset.pick); });
+    const phone = await d.done;
+    if (phone) setCover(id, phone);
   }
 
-  async function saveJointEntry() {
-    const guestId = jointFormOpen;
-    if (!guestId) return;
-    const input = document.getElementById('joint-name-input');
-    const name  = input ? input.value.trim() : '';
-    if (!name) { showToast('Enter a name for your party', 'error'); return; }
-
-    const { error } = await Api.call('guest_update', { guest_id: guestId, patch: { name, headcount: 2 } });
-
-    if (error) { showToast('Could not save — try again', 'error'); return; }
-
-    const idx = guests.findIndex(g => g.id === guestId);
-    if (idx >= 0) { guests[idx].name = name; guests[idx].headcount = 2; }
-    cancelJointForm();
-    renderGuests();
-    renderItems();
-    renderSummary();
+  async function makeParty(id) {
+    const g = guests.find(x => x.id === id);
+    const d = openDialog(`
+      <h2>Party of 2</h2>
+      <p>Two people sharing one total. They count as two when an item or an equal tip is split.</p>
+      <form class="stack">
+        <div class="field"><label for="party-name">Name on the bill</label><input class="input" id="party-name" type="text" maxlength="120" value="${escHtml(g.name)} &amp; " autofocus /></div>
+        <div class="dialog-actions"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+      </form>`);
+    const input = d.el.querySelector('input');
+    input.setSelectionRange(input.value.length, input.value.length);
+    d.el.querySelector('form').addEventListener('submit', e => { e.preventDefault(); d.close(input.value.trim().replace(/\s*&$/, '') || g.name); });
+    const name = await d.done;
+    if (name) patchGuest(id, { name, headcount: 2 }, 'The party was not saved');
+  }
+  function endParty(id) {
+    const g = guests.find(x => x.id === id);
+    patchGuest(id, { name: g.name.split(' & ')[0].trim() || g.name, headcount: 1 }, 'Could not change that');
   }
 
-  async function resetJointEntry(guestId, guestPhone) {
-    const g            = guests.find(x => x.id === guestId);
-    const originalName = guestPhone === user.phone
-      ? user.name
-      : (g?.name || '').split(' & ')[0] || g?.name || '';
-
-    const { error } = await Api.call('guest_update', { guest_id: guestId, patch: { name: originalName, headcount: 1 } });
-
-    if (error) { showToast('Could not reset — try again', 'error'); return; }
-
-    const idx = guests.findIndex(x => x.id === guestId);
-    if (idx >= 0) { guests[idx].name = originalName; guests[idx].headcount = 1; }
-    renderGuests();
-    renderItems();
-    renderSummary();
+  async function removeGuest(id) {
+    const g = guests.find(x => x.id === id);
+    if (!g || !(await confirmDialog({ title: `Remove ${g.name}?`, message: 'What they claimed goes back to unclaimed.', confirmLabel: 'Remove', danger: true }))) return;
+    const { error } = await change({ op: 'guest_remove', args: { guest_id: id }, fail: `${g.name} was not removed` });
+    if (error) return;
+    showToast(`${g.name} removed`);
+    logActivity({ billId, verb: 'guest_removed', detail: { name: g.name } });
+    refresh();
   }
 
-  // ── Claim Toggle ──────────────────────────────────────────
-  // A unit with an in-flight write ignores further taps — prevents the
-  // double-tap race where a pending optimistic row got "deleted" with a
-  // non-UUID id and the DB ended up out of sync with the UI.
-  const pendingClaimUnits = new Set();
-
-  async function toggleClaim(itemId, unitIdx) {
-    if (bill.status === 'closed') return;
-
-    const claimPhone = kioskGuest ? kioskGuest.phone : user.phone;
-    if (!kioskGuest && !myGuest) return showToast('You must join the bill first', 'error');
-
-    const unitKey = `${itemId}-${unitIdx}-${claimPhone}`;
-    if (pendingClaimUnits.has(unitKey)) return;
-
-    const existing = claims.find(
-      c => c.item_id === itemId && c.unit_index === unitIdx && c.guest_phone === claimPhone
-    );
-
-    pendingClaimUnits.add(unitKey);
-    try {
-      if (existing) {
-        claims = claims.filter(c => c.id !== existing.id);
-        renderItems();
-        renderMyTotal();
-        renderConfirmBanner();
-        await Api.call('claim_remove', { claim_id: existing.id });
-        logActivity({ billId, verb: 'unclaimed', detail: { item: items.find(i => i.id === itemId)?.name } });
-      } else {
-        const tmpId    = (crypto.randomUUID ? crypto.randomUUID() : `tmp_${Date.now()}_${Math.random()}`);
-        const newClaim = { id: tmpId, bill_id: billId, item_id: itemId, unit_index: unitIdx, guest_phone: claimPhone };
-        claims.push(newClaim);
-        renderItems();
-        renderMyTotal();
-        renderConfirmBanner();
-
-        const { data: saved, error } = await Api.call('claim_add', {
-          bill_id:     billId,
-          item_id:     itemId,
-          unit_index:  unitIdx,
-          guest_phone: claimPhone,
-        });
-
-        if (error) {
-          claims = claims.filter(c => c.id !== tmpId);
-          renderItems();
-          renderMyTotal();
-          showToast('Could not claim item — try again', 'error');
-        } else {
-          claims = claims.map(c => c.id === tmpId ? saved : c);
-          logActivity({ billId, verb: 'claimed', detail: { item: items.find(i => i.id === itemId)?.name } });
-        }
-      }
-    } finally {
-      pendingClaimUnits.delete(unitKey);
-    }
+  // ── Bill: close, reopen, delete, share ───────────────────
+  async function setStatus(status) {
+    const old = bill.status;
+    const { error } = await change({ op: 'bill_status', args: { id: billId, status }, fail: status === 'closed' ? 'The bill was not closed' : 'The bill was not reopened',
+      now: () => { bill.status = status; if (status === 'closed') kioskGuest = null; }, undo: () => { bill.status = old; } });
+    if (error) return;
+    showToast(status === 'closed' ? 'Bill closed' : 'Bill reopened', 'success');
+    logActivity({ billId, verb: status === 'closed' ? 'closed' : 'reopened', detail: { what: 'the bill' } });
   }
-
-  // ── QR table mode ─────────────────────────────────────────
-  let qrRendered = false;
-  $('kiosk-qr-btn').addEventListener('click', () => {
-    const wrap = $('kiosk-qr-wrap');
-    const showing = wrap.style.display !== 'none';
-    wrap.style.display = showing ? 'none' : 'block';
-    $('kiosk-grid').style.display = showing ? '' : 'none';
-    $('kiosk-qr-btn').textContent = showing ? 'Show QR' : 'Show Names';
-    if (!showing && !qrRendered && typeof qrcode === 'function') {
-      const qr = qrcode(0, 'M');
-      qr.addData(`${window.location.origin}/bill/${billId}`);
-      qr.make();
-      $('kiosk-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0 });
-      qrRendered = true;
-    }
-  });
-
-  // ── Activity feed ─────────────────────────────────────────
-  let activityVisible = false;
-  $('toggle-activity-btn').addEventListener('click', async () => {
-    activityVisible = !activityVisible;
-    $('activity-list').style.display = activityVisible ? '' : 'none';
-    $('toggle-activity-btn').textContent = activityVisible ? 'Hide' : 'Show';
-    if (!activityVisible) return;
-    setHTML('activity-list', '<div style="padding:12px 16px;font-size:13px;color:var(--text-muted);">Loading…</div>');
-    const { data } = await Api.call('activity_list', { bill_id: billId });
-    const rows = data || [];
-    setHTML('activity-list', rows.length === 0
-      ? '<div style="padding:12px 16px;font-size:13px;color:var(--text-muted);">No activity recorded yet.</div>'
-      : rows.map(a => `
-          <div style="display:flex;justify-content:space-between;gap:10px;padding:8px 16px;border-bottom:1px solid var(--border);">
-            <span style="font-size:13px;color:var(--text-2);">${escHtml(describeActivity(a))}</span>
-            <span style="font-size:11px;color:var(--text-muted);flex-shrink:0;">${timeAgo(a.created_at)}</span>
-          </div>`).join(''));
-  });
-
-  // ── Confirm Items ─────────────────────────────────────────
-  $('confirm-btn').addEventListener('click', async () => {
-    if (!myGuest) return;
-    const { error } = await Api.call('guest_update', { guest_id: myGuest.id, patch: { has_confirmed: true } });
-    if (error) return showToast('Could not confirm — try again', 'error');
-    myGuest          = { ...myGuest, has_confirmed: true };
-    guests           = guests.map(g => g.id === myGuest.id ? myGuest : g);
-    renderConfirmBanner();
-    renderGuests();
-    showToast('Items confirmed!', 'success');
-  });
-
-  // ── Owner: toggle paid ────────────────────────────────────
-  async function togglePaid(guestId, paid) {
-    const { error } = await Api.call('guest_update', { guest_id: guestId, patch: { has_paid: paid } });
-    if (error) return showToast('Could not update — try again', 'error');
-    guests = guests.map(g => g.id === guestId ? { ...g, has_paid: paid } : g);
-    renderGuests();
-    if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
-    showToast(paid ? 'Marked as paid' : 'Marked as unpaid');
-  }
-
-  // ── Owner: remove guest ───────────────────────────────────
-  async function removeGuest(guestId, name) {
-    if (!isOwner) return;
-    if (!(await confirmDialog({ title: `Remove ${name}?`, message: 'Their claims will be cleared from this bill.', confirmLabel: 'Remove', danger: true }))) return;
-
-    const g = guests.find(x => x.id === guestId);
-    if (!g) return;
-
-    claims = claims.filter(c => c.guest_phone !== g.phone);
-    guests = guests.filter(x => x.id !== guestId);
-    // Anyone this guest was covering falls back to paying their own share
-    guests = guests.map(x => x.covered_by_phone === g.phone ? { ...x, covered_by_phone: null } : x);
-
-    // Server clears their claims, removes them and un-covers anyone they were covering.
-    await Api.call('guest_remove', { guest_id: guestId });
-
-    renderGuests();
-    renderItems();
-    renderMyTotal();
-    setText('guest-count', guests.length);
-    showToast(`${name} removed`);
-    logActivity({ billId, verb: 'guest_removed', detail: { name } });
-  }
-
-  // ── Owner: reopen bill ────────────────────────────────────
-  $('reopen-bill-btn').addEventListener('click', async () => {
-    if (!isOwner) return;
-    if (!(await confirmDialog({ title: 'Reopen this bill?', message: 'Guests will be able to change their claims again.', confirmLabel: 'Reopen' }))) return;
-    const { error } = await Api.call('bill_status', { id: billId, status: 'active' });
-    if (error) return showToast('Could not reopen — try again', 'error');
-    bill = { ...bill, status: 'active', closed_at: null };
-    logActivity({ billId, verb: 'reopened', detail: { what: 'the bill' } });
-    hide($('closed-notice'));
-    show($('owner-controls'));
-    show($('owner-actions'));
-    renderItems();
-    showToast('Bill reopened', 'success');
-  });
-
-  // ── Owner: delete bill ────────────────────────────────────
-  async function deleteBill() {
-    if (!isOwner) return;
-    if (!(await confirmDialog({ title: `Delete "${bill.name}"?`, message: 'This cannot be undone — all items, guests, and claims will be removed.', confirmLabel: 'Delete Bill', danger: true }))) return;
-    const { error } = await Api.call('bill_delete', { id: billId });
-    if (error) return showToast('Could not delete — try again', 'error');
-    navigateTo('/dashboard.html');
-  }
-  $('delete-bill-btn').addEventListener('click',   deleteBill);
-  $('delete-closed-btn').addEventListener('click', deleteBill);
-
-  // ── Owner: close bill ─────────────────────────────────────
   $('close-bill-btn').addEventListener('click', async () => {
-    if (!isOwner) return;
-    if (!(await confirmDialog({ title: 'Close this bill?', message: 'Claims will be locked. You can reopen it later if needed.', confirmLabel: 'Close Bill' }))) return;
-
-    const { error } = await Api.call('bill_status', { id: billId, status: 'closed' });
-
-    if (error) return showToast('Could not close bill — try again', 'error');
-
-    bill = { ...bill, status: 'closed' };
-    logActivity({ billId, verb: 'closed' });
-    show($('closed-notice'));
-    hide($('owner-controls'));
-    renderItems();
-    showToast('Bill closed', 'success');
+    const left = shares.unclaimedUnits ? `${plural(shares.unclaimedUnits, 'item is', 'items are')} still not claimed. ` : '';
+    if (await confirmDialog({ title: 'Close this bill?', message: `${left}Nobody can change claims after that. You can reopen it.`, confirmLabel: 'Close bill' })) setStatus('closed');
   });
-
-  // ── Share ─────────────────────────────────────────────────
+  $('reopen-bill-btn').addEventListener('click', async () => {
+    if (await confirmDialog({ title: 'Reopen this bill?', message: 'Guests can change their claims again.', confirmLabel: 'Reopen' })) setStatus('active');
+  });
+  async function deleteBill() {
+    if (!(await confirmDialog({ title: `Delete "${bill.name}"?`, message: 'Its items, guests, claims and receipt photos are deleted for everyone. This cannot be undone.', confirmLabel: 'Delete bill', danger: true }))) return;
+    const { error } = await change({ op: 'bill_delete', args: { id: billId }, fail: 'The bill was not deleted' });
+    if (!error) navigateTo('/dashboard.html');
+  }
   $('share-btn').addEventListener('click', async () => {
-    const url = window.location.href;
+    const url = `${location.origin}/bill/${billId}`;
     if (navigator.share) {
-      try {
-        await navigator.share({ title: bill.name, text: `Join ${bill.name} on Tab — claim your items`, url });
-        return;
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-      }
+      try { await navigator.share({ title: bill?.name || 'Tab', text: `Claim your items on ${bill?.name || 'this bill'}`, url }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
     }
     copyToClipboard(url);
   });
+  $('back-btn').addEventListener('click', () => navigateTo(bill?.group_id ? `/group.html?id=${encodeURIComponent(bill.group_id)}` : '/dashboard.html'));
+  $('edit-bill-btn').addEventListener('click', () => navigateTo(`/setup/${billId}`));
 
-  // ── Guests toggle ─────────────────────────────────────────
-  $('toggle-guests-btn').addEventListener('click', () => {
-    guestsVisible = !guestsVisible;
-    $('guests-list').style.display = guestsVisible ? 'block' : 'none';
-    setText('toggle-guests-btn', guestsVisible ? 'Hide' : 'Show');
-  });
-
-  $('back-btn').addEventListener('click', () => {
-    // Preserve group context: a bill viewed from its group goes back there
-    if (bill?.group_id) navigateTo(`/group.html?id=${encodeURIComponent(bill.group_id)}`);
-    else navigateTo('/dashboard.html');
-  });
-
-  // ── Kiosk + Add-Guest listeners ───────────────────────────
-  $('kiosk-btn').addEventListener('click',       openKioskMode);
-  $('edit-bill-btn').addEventListener('click',  () => navigateTo(`/setup/${billId}`));
-  $('kiosk-exit-btn').addEventListener('click',  exitKioskMode);
-  $('kiosk-done-btn').addEventListener('click',  exitKioskGuest);
-  $('add-guest-btn').addEventListener('click',   openAddGuestSheet);
-  $('close-add-guest-btn').addEventListener('click',  () => closeSheet('add-guest-backdrop', 'add-guest-sheet'));
-  $('cancel-add-guest-btn').addEventListener('click', () => closeSheet('add-guest-backdrop', 'add-guest-sheet'));
-  $('add-guest-backdrop').addEventListener('click',   () => closeSheet('add-guest-backdrop', 'add-guest-sheet'));
-  $('joint-modal-backdrop').addEventListener('click', cancelJointForm);
-  $('cover-modal-backdrop').addEventListener('click', closeCoverModal);
-  $('import-contacts-btn').addEventListener('click',  importContacts);
-  $('add-one-btn').addEventListener('click',     addOnePending);
-  $('save-guests-btn').addEventListener('click', saveGuests);
-  $('new-guest-name').addEventListener('keydown',  e => { if (e.key === 'Enter') $('new-guest-phone').focus(); });
-  $('new-guest-phone').addEventListener('keydown', e => { if (e.key === 'Enter') addOnePending(); });
-
-  // User search autocomplete for Add Guests sheet
-  attachUserSearch($('new-guest-name'), $('new-guest-phone'));
-
-  $('import-group-btn').addEventListener('click', async () => {
-    const btn = $('import-group-btn');
-    btn.disabled = true;
-    btn.textContent = 'Loading…';
-    try {
-      const { data: groupMembers, error } = await Groups.getMembers(bill.group_id);
-      if (error || !groupMembers) { showToast('Could not load group members', 'error'); return; }
-      const existingPhones = new Set([
-        ...guests.map(g => g.phone),
-        ...pendingGuests.map(g => g.phone),
-        user.phone,
-      ].filter(Boolean));
-      const eligible = groupMembers.filter(m => m.phone && !existingPhones.has(m.phone));
-      if (eligible.length === 0) {
-        showToast('All group members are already on the bill', 'success');
-        return;
-      }
-      setHTML('group-member-picker-list', eligible.map(m => `
-        <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);">
-          <input type="checkbox" class="group-pick-cb" data-name="${escHtml(m.display_name)}" data-phone="${escHtml(m.phone)}" checked style="width:16px;height:16px;flex-shrink:0;" />
-          <div>
-            <div style="font-size:14px;font-weight:500;">${escHtml(m.display_name)}</div>
-            <div style="font-size:12px;color:var(--text-muted);">${escHtml(Auth.formatPhone(m.phone))}</div>
-          </div>
-        </label>
-      `).join(''));
-      hide(btn);
-      $('group-member-picker').style.display = '';
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Select from group members';
-    }
-  });
-
-  $('confirm-group-pick-btn').addEventListener('click', () => {
-    const checked = [...$$('#group-member-picker-list .group-pick-cb:checked')];
-    checked.forEach(cb => pendingGuests.push({ name: cb.dataset.name, phone: cb.dataset.phone }));
-    $('group-member-picker').style.display = 'none';
-    show($('import-group-btn'));
-    renderPendingGuests();
-    if (checked.length) showToast(`${checked.length} member${checked.length !== 1 ? 's' : ''} added`, 'success');
-  });
-
-  $('cancel-group-pick-btn').addEventListener('click', () => {
-    $('group-member-picker').style.display = 'none';
-    show($('import-group-btn'));
-  });
-
-  // ── Receipt Sheet ─────────────────────────────────────────
-  function showDigitalTab() {
-    $('tab-digital').classList.add('active');
-    $('tab-photos').classList.remove('active');
-    show($('receipt-canvas-wrap'));
-    $('receipt-photos-wrap').style.display = 'none';
-    show($('save-receipt-btn'));
+  // ── Guests and activity: open and close ──────────────────
+  function expand(btn, list, on = $(btn).getAttribute('aria-expanded') !== 'true') {
+    $(btn).setAttribute('aria-expanded', on);
+    toggle(list, on);
+    return on;
   }
-  function showPhotosTab() {
-    $('tab-photos').classList.add('active');
-    $('tab-digital').classList.remove('active');
-    hide($('receipt-canvas-wrap'));
-    $('receipt-photos-wrap').style.display = 'block';
-    hide($('save-receipt-btn'));
+  $('toggle-guests-btn').addEventListener('click', () => expand('toggle-guests-btn', 'guests-list'));
+  $('toggle-activity-btn').addEventListener('click', async () => {
+    if (!expand('toggle-activity-btn', 'activity-list')) return;
+    const say = t => setHTML('activity-list', `<p class="hint" style="padding:0 20px 16px;">${t}</p>`);
+    say('Loading');
+    const { data, error } = await Api.call('activity_list', { bill_id: billId });
+    if (error) return say(error.code === 'forbidden' ? 'Only people on this bill can see its activity.' : 'Activity did not load. Close and open this to try again.');
+    if (!data.length) return say('Nothing yet.');
+    setHTML('activity-list', data.map(a => `
+      <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 20px;">
+        <span style="overflow-wrap:anywhere;min-width:0;">${escHtml(describeActivity(a))}</span><span class="hint" style="flex:none;">${timeAgo(a.created_at)}</span>
+      </div>`).join('') + '<div style="height:10px;"></div>');
+  });
+
+  // ── Who paid ─────────────────────────────────────────────
+  function renderPayers() {
+    const people = [...guests.map(g => [g.phone, g.name]), ...payerRows.filter(p => p.phone && !guestByPhone(p.phone)).map(p => [p.phone, nameOf(p.phone)])];
+    const taken = payerRows.map(p => p.phone);
+    setList('payer-list', payerRows.map((p, i) => `
+      <div style="display:flex;gap:8px;align-items:center;">
+        <select class="input" style="flex:1.4;min-width:0;" data-payer="${i}" data-key="payer-${i}" aria-label="Person who paid">
+          ${p.phone ? '' : '<option value="" selected disabled>Who paid?</option>'}
+          ${people.map(([ph, n]) => `<option value="${escHtml(ph)}" ${ph === p.phone ? 'selected' : taken.includes(ph) ? 'disabled' : ''}>${escHtml(n)}</option>`).join('')}
+        </select>
+        <input class="input" style="flex:1;min-width:0;" type="number" inputmode="decimal" min="0" step="0.01" placeholder="${payerRows.length > 1 ? 'Amount' : 'All of it'}" value="${p.amount ?? ''}" data-amount="${i}" data-key="amount-${i}" aria-label="Amount paid in ${escHtml(billCurrency)}" />
+        ${payerRows.length > 1 ? `<button type="button" class="btn-icon" data-act="removePayer" data-i="${i}" aria-label="Remove ${escHtml(p.phone ? nameOf(p.phone) : 'this row')}">${icon('x', 18)}</button>` : ''}
+      </div>`).join(''));
+    toggle('add-payer-btn', payerRows.length < guests.length && payerRows.every(p => p.phone));
+    checkPayers();
   }
 
-  $('receipt-btn').addEventListener('click', () => {
-    // Build digital canvas
-    $('receipt-canvas-wrap').innerHTML = '';
-    $('receipt-canvas-wrap').appendChild(buildReceiptCanvas());
-
-    // Load uploaded photos if any
-    const photoUrls = bill.receipt_urls || [];
-    if (photoUrls.length > 0) {
-      setText('photo-tab-count', photoUrls.length);
-      $('receipt-photos-wrap').innerHTML = photoUrls.map(url =>
-        `<img class="receipt-photo-img" src="${escHtml(url)}" alt="Receipt photo" loading="lazy" />`
-      ).join('');
-      show($('receipt-tabs-row'));
-    } else {
-      hide($('receipt-tabs-row'));
-    }
-
-    showDigitalTab();
-    openSheet('receipt-backdrop', 'receipt-sheet');
-  });
-
-  $('tab-digital').addEventListener('click', showDigitalTab);
-  $('tab-photos').addEventListener('click',  showPhotosTab);
-
-  $('close-receipt-btn').addEventListener('click',  () => closeSheet('receipt-backdrop', 'receipt-sheet'));
-  $('receipt-backdrop').addEventListener('click',   () => closeSheet('receipt-backdrop', 'receipt-sheet'));
-  $('save-receipt-btn').addEventListener('click', () => {
-    const canvas = $('receipt-canvas-wrap').querySelector('canvas');
-    if (!canvas) return;
-    const fileName = `${bill.name.replace(/[^a-z0-9]/gi, '-').toLowerCase()}-receipt.png`;
-    canvas.toBlob(async blob => {
-      const file = new File([blob], fileName, { type: 'image/png' });
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: `${bill.name} Receipt` }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      const url = URL.createObjectURL(blob);
-      const a   = document.createElement('a');
-      a.href = url; a.download = fileName; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, 'image/png');
-  });
-
-  function buildReceiptCanvas() {
-    const converting  = showConverted && exchangeRate;
-    const currency    = converting ? 'USD' : (bill.currency || 'USD');
-    const conv        = n => converting ? (n || 0) * exchangeRate : (n || 0);
-    const subtotal    = items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const itemDiscSum = items.reduce((s, i) => s + (i.discount || 0) * i.quantity, 0);
-    const billDisc    = bill.discount_amount || 0;
-    const taxLines    = getBillTaxLines(bill);
-    const totalTax    = taxLines.reduce((s, t) => s + t.amount, 0);
-    const tip         = subtotal * ((bill.tip_percentage || 0) / 100);
-    const money       = n => fmtCurrency(conv(n), currency);
-
-    const W   = 360;
-    const P   = 24;
-    const IW  = W - P * 2;
-    const DPR = 2;
-
-    // Pre-calculate canvas height
-    let h = P;
-    h += 28 + 12 + 2 + 12;
-    h += 20 + 18 + 12 + 2 + 12;
-    h += 16 + 8 + 1 + 8;
-    items.forEach(item => { h += 22; if (item.note) h += 16; if ((item.discount || 0) > 0) h += 16; });
-    h += 8 + 1 + 12;
-    h += 20;
-    if (itemDiscSum > 0) h += 20;
-    if (billDisc > 0) h += 20;
-    taxLines.forEach(() => { h += 20; });
-    if (tip > 0) h += 20;
-    h += 10 + 2 + 8 + 26 + 2 + 16;
-    if (currency !== 'USD') h += 16;
-    h += 16 + P;
-
-    const canvas  = document.createElement('canvas');
-    canvas.width  = W * DPR;
-    canvas.height = h * DPR;
-    canvas.style.width    = '100%';
-    canvas.style.maxWidth = W + 'px';
-    const ctx = canvas.getContext('2d');
-    ctx.scale(DPR, DPR);
-
-    // Palette
-    const INK = '#1C1208', MUTED = '#8A7A6A', ACCENT = '#B8872A', LINE = '#D4C9B8';
-    ctx.fillStyle = '#FDFBF6';
-    ctx.fillRect(0, 0, W, h);
-
-    const sans = (sz, bold) => `${bold ? '600 ' : ''}${sz}px -apple-system, BlinkMacSystemFont, sans-serif`;
-    const mono = sz => `${sz}px "Courier New", Courier, monospace`;
-
-    function draw(text, x, y_, font, color, align = 'left') {
-      ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
-      ctx.fillText(String(text), x, y_);
-    }
-    function trunc(text, maxW, font) {
-      ctx.font = font;
-      if (ctx.measureText(text).width <= maxW) return text;
-      let t = text;
-      while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-      return t + '…';
-    }
-    const thickLine = y_ => { ctx.fillStyle = ACCENT; ctx.fillRect(P, y_, IW, 2); };
-    const thinLine  = y_ => { ctx.fillStyle = LINE;   ctx.fillRect(P, y_, IW, 1); };
-
-    let y = P;
-
-    // Brand
-    draw('tab', P, y + 20, sans(20, true), ACCENT);
-    draw('receipt', W - P, y + 20, sans(10, false), MUTED, 'right');
-    y += 28;
-
-    y += 12; thickLine(y); y += 2 + 12;
-
-    // Bill name + date
-    draw(bill.name, W / 2, y + 15, sans(13, true), INK, 'center');    y += 20;
-    draw(formatDate(bill.created_at), W / 2, y + 13, sans(11, false), MUTED, 'center'); y += 18;
-
-    y += 12; thickLine(y); y += 2 + 12;
-
-    // Column headers
-    draw('ITEM',   P,               y + 12, mono(9), MUTED);
-    draw('QTY',    P + IW * 0.70,   y + 12, mono(9), MUTED, 'right');
-    draw('AMOUNT', W - P,           y + 12, mono(9), MUTED, 'right');
-    y += 16;
-    y += 8; thinLine(y); y += 1 + 8;
-
-    // Items
-    const nFont = mono(11), nMaxW = IW * 0.58;
-    items.forEach(item => {
-      const lineAmt = (item.price - (item.discount || 0)) * item.quantity;
-      draw(trunc(item.name, nMaxW, nFont), P,             y + 15, nFont,    INK);
-      draw(String(item.quantity),          P + IW * 0.70, y + 15, mono(11), INK, 'right');
-      draw(money(lineAmt),                 W - P,         y + 15, mono(11), INK, 'right');
-      y += 22;
-      if (item.note) {
-        draw(trunc(`  ${item.note}`, IW * 0.88, mono(9)), P, y + 12, mono(9), MUTED);
-        y += 16;
-      }
-      if ((item.discount || 0) > 0) {
-        draw(`  −${money(item.discount)} disc`, P, y + 12, mono(9), MUTED);
-        y += 16;
-      }
-    });
-
-    y += 8; thinLine(y); y += 1 + 12;
-
-    // Subtotals
-    const totRow = (label, val, y_, color = INK) => {
-      draw(label,      P,     y_ + 14, mono(11), MUTED);
-      draw(money(val), W - P, y_ + 14, mono(11), color, 'right');
-    };
-    totRow('Subtotal', subtotal, y); y += 20;
-    if (itemDiscSum > 0) { totRow('Item discounts', -itemDiscSum, y, MUTED); y += 20; }
-    if (billDisc > 0)    { totRow('Discount',       -billDisc,    y, MUTED); y += 20; }
-    taxLines.forEach(t => { totRow(t.label, t.amount, y); y += 20; });
-    if (tip > 0) { totRow(`Tip (${bill.tip_percentage}%)`, tip, y); y += 20; }
-
-    y += 10; thickLine(y); y += 2 + 8;
-    const canvasTotal = subtotal - itemDiscSum - billDisc + totalTax + tip;
-    draw('TOTAL',                    P,     y + 20, sans(14, true), ACCENT);
-    draw(fmtCurrency(conv(canvasTotal), currency), W - P, y + 20, sans(14, true), ACCENT, 'right');
-    y += 26;
-    thickLine(y); y += 2 + 16;
-
-    if (converting) {
-      draw(`Converted to USD · 1 ${bill.currency} = ${fmtCurrency(exchangeRate, 'USD')}`, W / 2, y + 12, sans(10, false), MUTED, 'center');
-      y += 16;
-    } else if (currency !== 'USD') {
-      draw(`All amounts in ${currency}`, W / 2, y + 12, sans(10, false), MUTED, 'center');
-      y += 16;
-    }
-    draw('Generated by Tab', W / 2, y + 12, sans(10, false), MUTED, 'center');
-
-    return canvas;
-  }
-
-  // ── Bill Payer ────────────────────────────────────────────
-  function renderPayerSection() {
-    const list = $('payer-list');
-    list.innerHTML = payers.map((p, i) => {
-      const guestOpts = guests.map(g =>
-        `<option value="${escHtml(g.phone)}" ${g.phone === p.phone ? 'selected' : ''}>${escHtml(g.name)}</option>`
-      ).join('');
-      return `
-        <div style="display:flex;gap:8px;align-items:center;">
-          <select class="input" style="flex:1;font-size:14px;padding:9px 12px;" onchange="updatePayerPhone(${i}, this.value)">${guestOpts}</select>
-          <input class="input" type="number" min="0" step="0.01" placeholder="Amount paid"
-            value="${p.amount != null ? p.amount : ''}"
-            style="width:130px;font-size:14px;"
-            onchange="updatePayerAmount(${i}, this.value)" />
-          <button class="btn-icon" onclick="removePayer(${i})">×</button>
-        </div>`;
-    }).join('');
-
-    // Validation: payer totals vs bill total
-    const subtotal   = items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const itemDisc   = items.reduce((s, i) => s + (i.discount || 0) * i.quantity, 0);
-    const totalTax   = getBillTotalTax(bill);
-    const tip        = subtotal * ((bill.tip_percentage || 0) / 100);
-    const billTotal  = subtotal - itemDisc - (bill.discount_amount || 0) + totalTax + tip;
-    const payerTotal = payers.reduce((s, p) => s + (p.amount || 0), 0);
-    const allSet     = payers.length > 0 && payers.every(p => p.amount != null && p.amount > 0);
-
-    const validationEl = $('payer-validation');
-
-    if (allSet) {
-      const diff = payerTotal - billTotal;
-      const absDiff = Math.abs(diff);
-      if (absDiff < 0.01) {
-        validationEl.innerHTML = `<div style="margin-top:8px;font-size:12px;color:var(--green);display:flex;align-items:center;gap:6px;">✓ Payer amounts match the bill total (${fmtFull(billTotal)})</div>`;
-      } else {
-        const direction = diff > 0 ? 'over' : 'short';
-        validationEl.innerHTML = `
-          <div style="margin-top:8px;padding:10px 12px;background:rgba(220,53,69,0.08);border:1px solid rgba(220,53,69,0.3);border-radius:var(--radius);font-size:12px;">
-            <div style="font-weight:600;color:var(--red);margin-bottom:4px;">Amounts don't match — ${fmtFull(absDiff)} ${direction}</div>
-            <div style="color:var(--text-muted);">Payer total: <strong style="color:var(--text);">${fmtFull(payerTotal)}</strong> · Bill total: <strong style="color:var(--text);">${fmtFull(billTotal)}</strong></div>
-            <div style="color:var(--text-muted);margin-top:4px;">Adjust the amounts above, or use <strong style="color:var(--text);">Edit Bill</strong> to change tip, tax, or item prices.</div>
-          </div>`;
-      }
-    } else {
-      validationEl.innerHTML = '';
-    }
-
-    show($('payer-controls'));
-  }
-
-  $('add-payer-btn').addEventListener('click', async () => {
-    payers.push({ phone: guests[0]?.phone || '', amount: null });
-    renderPayerSection();
-    await savePayers();
-  });
-
-  async function updatePayerPhone(idx, phone) {
-    payers[idx].phone = phone;
-    if (phone && !payerProfiles[phone]) {
-      const { data: ps } = await Api.call('bill_profiles', { id: billId, phones: [phone] });
-      if (ps?.[phone]) payerProfiles[phone] = ps[phone];
-    }
-    await savePayers();
-  }
-
-  async function updatePayerAmount(idx, val) {
-    payers[idx].amount = val !== '' ? parseFloat(val) : null;
-    await savePayers();
-  }
-
-  async function removePayer(idx) {
-    payers.splice(idx, 1);
-    renderPayerSection();
-    await savePayers();
+  // Compares what is typed right now with the bill.
+  function checkPayers() {
+    const sum = payerRows.reduce((s, p) => s + (p.amount || 0), 0), money = n => fmtCurrency(n, billCurrency);
+    const left = Math.round((shares.total - sum) * 100) / 100, blanks = payerRows.filter(p => p.amount == null).length;
+    let html = '';
+    if (left < 0) html = `<div class="warn mt-12">${icon('triangle-alert')}<span>That is ${money(-left)} more than the bill. The bill is ${money(shares.total)}.</span></div>`;
+    else if (!blanks && left > 0) html = `<div class="warn mt-12">${icon('triangle-alert')}<span>That is ${money(left)} less than the bill. The bill is ${money(shares.total)}.</span></div>`;
+    else if (!blanks) html = `<p class="mt-12" style="display:flex;align-items:center;gap:6px;color:var(--green);font-weight:600;">${icon('check', 18)}Matches the bill</p>`;
+    else if (payerRows.length > 1 && payerRows.every(p => p.phone)) html = `<p class="hint mt-12">${blanks > 1 ? 'Amounts left empty share' : 'The empty amount counts as'} the remaining ${money(left)}.</p>`;
+    setHTML('payer-validation', html);
   }
 
   async function savePayers() {
-    const { error } = await Api.call('bill_payers', { id: billId, payers });
-    if (error) { showToast('Could not save payers', 'error'); return; }
-    if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
+    const rows = payerRows.filter(p => p.phone);
+    if (!rows.length) return;
+    const old = payers;
+    const { error } = await change({ op: 'bill_payers', args: { id: billId, payers: rows }, fail: 'Who paid was not saved', now: () => { payers = rows.map(p => ({ ...p })); }, undo: () => { payers = old; } });
+    if (error) return;
+    const missing = rows.map(p => p.phone).filter(p => !payerProfiles[p] && !p.startsWith('@'));
+    if (missing.length) { const { data } = await Api.call('bill_profiles', { id: billId, phones: missing }); Object.assign(payerProfiles, data || {}); }
   }
-
-  // ── Debt Settlement ───────────────────────────────────────
-  // Returns [{from, to, amount}] — minimum transactions to zero all balances.
-  function settleDebts() {
-    const paid = {};
-    for (const p of payers) {
-      if (p.phone && p.amount > 0) paid[p.phone] = (paid[p.phone] || 0) + p.amount;
-    }
-    if (Object.keys(paid).length === 0) return [];
-
-    // Include payers who aren't guest rows (e.g. removed from the list after
-    // fronting money) — otherwise their credit vanishes and the whole
-    // "Who pays who" plan silently comes up empty.
-    const phoneSet = new Set(guests.map(g => g.phone));
-    for (const ph of Object.keys(paid)) phoneSet.add(ph);
-    const balances = [...phoneSet].map(phone => ({
-      phone,
-      net: (paid[phone] || 0) - getPersonShare(phone, claims, items, guests, bill),
-    })).filter(b => Math.abs(b.net) > 0.005);
-
-    const creditors = balances.filter(b => b.net > 0).map(b => ({ ...b })).sort((a, b) => b.net - a.net);
-    const debtors   = balances.filter(b => b.net < 0).map(b => ({ ...b })).sort((a, b) => a.net - b.net);
-
-    const payments = [];
-    let ci = 0, di = 0;
-    while (ci < creditors.length && di < debtors.length) {
-      const amt = Math.min(creditors[ci].net, -debtors[di].net);
-      payments.push({ from: debtors[di].phone, to: creditors[ci].phone, amount: amt });
-      creditors[ci].net -= amt;
-      debtors[di].net   += amt;
-      if (creditors[ci].net < 0.005) ci++;
-      if (-debtors[di].net < 0.005) di++;
-    }
-    return payments;
-  }
-
-  // ── Summary Sheet ─────────────────────────────────────────
-  $('summary-btn').addEventListener('click', () => {
-    // Always open on Overview tab
-    switchSummaryTab('overview');
-    renderSummary();
-    openSheet('summary-backdrop', 'summary-sheet');
+  $('add-payer-btn').addEventListener('click', () => {
+    payerRows.push({ phone: '', amount: null });
+    renderPayers();
+    $('payer-list').querySelector(`[data-payer="${payerRows.length - 1}"]`).focus();
   });
-  $('close-summary-btn').addEventListener('click', () => closeSheet('summary-backdrop', 'summary-sheet'));
-  $('summary-backdrop').addEventListener('click',  () => closeSheet('summary-backdrop', 'summary-sheet'));
-
-  $('summary-tab-overview').addEventListener('click', () => switchSummaryTab('overview'));
-  $('summary-tab-breakdown').addEventListener('click', () => { switchSummaryTab('breakdown'); renderBreakdown(); });
-
-  $('save-breakdown-btn').addEventListener('click', () => {
-    const canvas = buildBreakdownCanvas();
-    const fileName = `${bill.name.replace(/[^a-z0-9]/gi, '-').toLowerCase()}-breakdown.png`;
-    canvas.toBlob(async blob => {
-      if (navigator.share && navigator.canShare?.({ files: [new File([blob], fileName, { type: 'image/png' })] })) {
-        try { await navigator.share({ files: [new File([blob], fileName, { type: 'image/png' })], title: bill.name }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = fileName; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, 'image/png');
+  $('payer-list').addEventListener('input', e => {
+    const i = e.target.dataset.amount;
+    if (i === undefined) return;
+    payerRows[i].amount = e.target.value === '' ? null : Math.max(0, toNum(e.target.value));
+    checkPayers();
+  });
+  $('payer-list').addEventListener('change', e => {
+    if (e.target.dataset.payer !== undefined) { payerRows[e.target.dataset.payer].phone = e.target.value; renderPayers(); }
+    savePayers();
   });
 
-  function switchSummaryTab(tab) {
-    const isBreakdown = tab === 'breakdown';
-    $('summary-tab-overview').classList.toggle('active', !isBreakdown);
-    $('summary-tab-breakdown').classList.toggle('active', isBreakdown);
-    $('summary-overview-panel').style.display  = isBreakdown ? 'none' : '';
-    $('summary-breakdown-panel').style.display = isBreakdown ? '' : 'none';
-    if (isBreakdown) show($('save-breakdown-btn')); else hide($('save-breakdown-btn'));
+  // Everyone's payments in as few transfers as possible: [{ from, to, amount }] in `v`'s currency.
+  // Payers without an amount share what is left of the bill.
+  function settleDebts(v) {
+    const scale = currencyScale(v === usdShares ? 'USD' : billCurrency), k = v === usdShares ? exchangeRate : 1;
+    const known = payers.reduce((s, p) => s + (p.amount || 0) * k, 0), blanks = payers.filter(p => p.amount == null).length;
+    const paid = splitExact(payers.map(p => p.amount == null ? Math.max(0, v.total - known) / blanks : p.amount * k), scale);
+    const net = {};
+    payers.forEach((p, i) => { net[p.phone] = (net[p.phone] || 0) + Math.round(paid[i] * scale); });
+    for (const [phone, owes] of Object.entries(v.owes)) net[phone] = (net[phone] || 0) - Math.round(owes * scale);
+    const list = Object.entries(net).map(([phone, n]) => ({ phone, n }));
+    const up = list.filter(b => b.n > 0).sort((a, b) => b.n - a.n), down = list.filter(b => b.n < 0).sort((a, b) => a.n - b.n);
+    const out = [];
+    for (let c = 0, d = 0; c < up.length && d < down.length;) {
+      const n = Math.min(up[c].n, -down[d].n);
+      out.push({ from: down[d].phone, to: up[c].phone, amount: n / scale });
+      up[c].n -= n; down[d].n += n;
+      if (!up[c].n) c++;
+      if (!down[d].n) d++;
+    }
+    return out;
   }
+
+  // ── Summary ──────────────────────────────────────────────
+  $('summary-btn').addEventListener('click', () => { if (!bill) return; summaryTab(false); renderSummary(); renderBreakdown(); openSheet('summary-backdrop', 'summary-sheet'); });
+  function summaryTab(breakdown) {
+    $('summary-tab-overview').classList.toggle('active', !breakdown); $('summary-tab-overview').setAttribute('aria-pressed', !breakdown);
+    $('summary-tab-breakdown').classList.toggle('active', breakdown); $('summary-tab-breakdown').setAttribute('aria-pressed', breakdown);
+    toggle('summary-overview-panel', !breakdown); toggle('summary-breakdown-panel', breakdown); toggle('save-breakdown-btn', breakdown);
+  }
+  $('summary-tab-overview').addEventListener('click', () => summaryTab(false));
+  $('summary-tab-breakdown').addEventListener('click', () => summaryTab(true));
 
   function renderSummary() {
-    const subtotal    = items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const itemDiscSum = items.reduce((s, i) => s + (i.discount || 0) * i.quantity, 0);
-    const billDisc    = bill.discount_amount || 0;
-    const taxLines    = getBillTaxLines(bill);
-    const totalTax    = taxLines.reduce((s, t) => s + t.amount, 0);
-    const tip         = subtotal * ((bill.tip_percentage || 0) / 100);
-    const computed    = subtotal - itemDiscSum - billDisc + totalTax + tip;
+    // Dollars first when there is a rate (that is what people pay each other), the bill's own currency below.
+    const v = usdShares || shares, cur = usdShares ? 'USD' : billCurrency, k = usdShares ? exchangeRate : 1;
+    const big = n => fmtCurrency(n, cur), local = n => usdShares ? `<small>${fmtCurrency(n, billCurrency)}</small>` : '';
+    const t = getBillTotals(items, bill);
+    setText('summary-meta', `${bill.name}, ${big(v.total)} in total`);
 
-    // All-claimed check
-    const totalUnits   = items.reduce((s, i) => s + i.quantity, 0);
-    const claimedSlots = new Set(claims.map(c => `${c.item_id}-${c.unit_index}`)).size;
-    const allClaimed   = totalUnits > 0 && claimedSlots >= totalUnits;
-
-    const metaTotal = (billCurrency !== 'USD' && exchangeRate)
-      ? fmtCurrency(computed * exchangeRate, 'USD')
-      : fmtCurrency(computed, billCurrency);
-    setText('summary-meta', `${bill.name} · ${metaTotal} total`);
-
-    const showDual = billCurrency !== 'USD' && !!exchangeRate;
-
-    const summaryList = guests.map((g, i) => {
-      const share     = getPersonShare(g.phone, claims, items, guests, bill);
-      const color     = getPersonColor(i);
-      const pct       = computed > 0 ? (share / computed * 100) : 0;
-      const isMe      = g.phone === user.phone;
-      const isPayer      = payers.some(p => p.phone === g.phone);
-      const isCovered    = !!g.covered_by_phone;
-      const coveringName = isCovered ? (guests.find(x => x.phone === g.covered_by_phone)?.name || '—') : null;
-      const usdAmt    = showDual ? fmtCurrency(share * exchangeRate, 'USD') : display(share);
-      const localLine = showDual
-        ? `<div style="font-size:10px;color:var(--text-muted);margin-top:1px;">${fmtCurrency(share, billCurrency)}</div>`
-        : '';
-      const paidBadge = isPayer
-        ? `<div style="margin-top:4px;"><span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--accent-light);color:var(--accent);border:1px solid rgba(184,135,42,0.35);">Paid bill</span></div>`
-        : isCovered
-        ? `<div style="margin-top:4px;"><span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;background:rgba(74,198,103,0.15);color:var(--green);border:1px solid rgba(74,198,103,0.35);">Covered by ${escHtml(coveringName)}</span></div>`
-        : g.has_paid
-        ? `<div style="font-size:11px;color:var(--green);margin-top:3px;">✓ Paid</div>`
-        : '';
-      const markPaidBtn = isOwner && !isMe && !isPayer && !isCovered && share > 0
-        ? `<button class="paid-toggle ${g.has_paid ? 'paid' : ''}" onclick="togglePaid('${g.id}', ${!g.has_paid})" style="margin-top:6px;font-size:11px;padding:2px 8px;">${g.has_paid ? '✓ Paid' : 'Mark paid'}</button>`
-        : '';
-      const remindLink = isOwner && !isMe && !isPayer && !isCovered && !g.has_paid && share > 0
-        ? `<a href="${escHtml(smsReminderLink(`Hey ${g.name.split(' ')[0]}! Friendly reminder — you owe ${usdAmt} for "${bill.name}". Claim & pay here: ${window.location.origin}/bill/${billId}`))}" style="display:inline-block;margin-top:4px;font-size:11px;color:var(--accent-text);text-decoration:underline;">Remind</a>`
-        : '';
+    const people = guests.map(g => {
+      const owes = v.owes[g.phone] || 0, isMe = g.phone === user.phone, isPayer = payers.some(p => p.phone === g.phone);
+      const cover = g.covered_by_phone && guestByPhone(g.covered_by_phone), pct = v.total > 0 ? owes / v.total * 100 : 0;
+      const state = cover ? `Covered by ${escHtml(cover.name)}` : isPayer ? 'Paid the restaurant' : g.has_paid ? 'Paid' : `${pct.toFixed(0)}% of the bill`;
+      const chase = isOwner && !isMe && !isPayer && !cover && owes > 0;
+      const text = `Hi ${g.name.split(' ')[0]}, your part of "${bill.name}" is ${big(owes)}. Claim and pay here: ${location.origin}/bill/${billId}`;
       return `
-        <div class="summary-row" style="${(g.has_paid && !isPayer) || isCovered ? 'opacity:0.6;' : ''}">
-          <div class="summary-avatar" style="background:${color}22;color:${color};border:2px solid ${color}44;">
-            ${getInitials(g.name)}
-          </div>
+        <div class="summary-row" style="--c:${colorOf(g.phone)};">
+          ${avatar(g.name, colorOf(g.phone))}
           <div class="summary-info">
-            <div class="summary-name">${escHtml(g.name)}${isMe ? ' <span style="color:var(--text-muted);font-weight:400;font-size:12px;">(you)</span>' : ''}</div>
-            <div class="summary-pct">${pct.toFixed(1)}% of total</div>
-            <div class="summary-bar">
-              <div class="summary-bar-fill" style="width:${pct}%;background:${color};"></div>
-            </div>
+            <div class="summary-name">${escHtml(g.name)}${isMe ? ' <span class="hint">(you)</span>' : ''}</div>
+            <div class="summary-pct"${g.has_paid && !isPayer && !cover ? ' style="color:var(--green);font-weight:600;"' : ''}>${state}</div>
+            <div class="bar mt-4"><i style="width:${Math.min(100, Math.max(0, pct))}%;"></i></div>
           </div>
-          <div class="summary-amount" style="color:${color};text-align:right;">
-            ${usdAmt}
-            ${localLine}
-            ${paidBadge}
-            ${markPaidBtn}
-            ${remindLink}
-          </div>
+          <div class="summary-amount person-ink">${big(owes)}${local(shares.owes[g.phone] || 0)}</div>
         </div>
-      `;
+        ${chase ? `<div class="summary-actions">
+          ${g.has_paid ? '' : `<a class="claim-for-btn" href="${escHtml(smsReminderLink(text))}">${icon('message-circle', 16)}Remind</a>`}
+          <button type="button" class="paid-toggle ${g.has_paid ? 'paid' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="spaid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : 'Mark paid'}</button>
+        </div>` : ''}`;
     }).join('');
+    const missing = v.unclaimedUnits ? `
+      <div class="summary-row panel">
+        <div class="summary-info"><div class="summary-name">Not claimed yet</div><div class="summary-pct">${plural(v.unclaimedUnits, 'item')}, with their part of tax and tip</div></div>
+        <div class="summary-amount">${big(v.unclaimed)}${local(shares.unclaimed)}</div>
+      </div>` : '';
+    setList('summary-list', people + missing);
 
-    // Unclaimed money row — make missing claims impossible to miss
-    let unclaimedRow = '';
-    if (!allClaimed && totalUnits > 0) {
-      let unclaimedUnits = 0, unclaimedRaw = 0;
-      const claimedKeys = new Set(claims.map(c => `${c.item_id}-${c.unit_index}`));
-      for (const it of items) {
-        for (let u = 0; u < it.quantity; u++) {
-          if (!claimedKeys.has(`${it.id}-${u}`)) {
-            unclaimedUnits++;
-            unclaimedRaw += it.price - (it.discount || 0);
-          }
-        }
-      }
-      const unclaimedAmt = showDual ? fmtCurrency(unclaimedRaw * exchangeRate, 'USD') : display(unclaimedRaw);
-      unclaimedRow = `
-        <div class="summary-row" style="background:rgba(184,135,42,0.07);border:1px dashed rgba(184,135,42,0.45);border-radius:var(--radius-sm);padding:10px 12px;margin-top:2px;">
-          <div class="summary-avatar" style="background:var(--accent-light);color:var(--accent);border:2px dashed rgba(184,135,42,0.45);font-size:15px;">?</div>
-          <div class="summary-info">
-            <div class="summary-name" style="color:var(--accent);">Unclaimed</div>
-            <div class="summary-pct">${unclaimedUnits} item${unclaimedUnits !== 1 ? 's' : ''} still need${unclaimedUnits === 1 ? 's' : ''} an owner</div>
-          </div>
-          <div class="summary-amount" style="color:var(--accent);text-align:right;">${unclaimedAmt}</div>
-        </div>`;
-    }
-
-    setHTML('summary-list', summaryList + unclaimedRow);
-
-    const dualAmt = amount => {
-      if (!showDual) return display(amount);
-      const local = fmtCurrency(amount, billCurrency);
-      const usd   = fmtCurrency(amount * exchangeRate, 'USD');
-      return `${usd} <span style="font-size:10px;color:var(--text-muted);">(${local})</span>`;
-    };
-
-    const allClaimedBanner = allClaimed && isOwner
-      ? `<div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:8px;">
-           <span style="font-size:16px;color:var(--text-muted);">✓</span>
-           <div>
-             <div style="font-size:13px;font-weight:600;color:var(--text);">All items claimed</div>
-             <div style="font-size:12px;color:var(--text-muted);">Every item on this bill has been claimed.</div>
-           </div>
-         </div>`
-      : '';
-
+    const row = (label, n, minus = '') => `<div class="summary-total-row"><span class="key">${escHtml(label)}</span><span>${minus}${big(n * k)}${usdShares ? ` <span class="hint">${fmtCurrency(n, billCurrency)}</span>` : ''}</span></div>`;
     setHTML('summary-totals', `
-      ${allClaimedBanner}
-      <div class="summary-total-row"><span class="key">Subtotal</span><span>${dualAmt(subtotal)}</span></div>
-      ${itemDiscSum > 0 ? `<div class="summary-total-row" style="color:var(--text-muted);"><span class="key">Item discounts</span><span>−${dualAmt(itemDiscSum)}</span></div>` : ''}
-      ${billDisc > 0 ? `<div class="summary-total-row" style="color:var(--text-muted);"><span class="key">Discount</span><span>−${dualAmt(billDisc)}</span></div>` : ''}
-      ${taxLines.map(t => `<div class="summary-total-row"><span class="key">${escHtml(t.label)}</span><span>${dualAmt(t.amount)}</span></div>`).join('')}
-      ${bill.tax_included ? `<div class="summary-total-row" style="color:var(--text-muted);font-size:12px;"><span class="key">Tax</span><span>included</span></div>` : ''}
-      ${tip > 0 ? `<div class="summary-total-row"><span class="key">Tip (${bill.tip_percentage}%)</span><span>${dualAmt(tip)}</span></div>` : ''}
-      <div class="summary-final">
-        <span class="key">Total</span>
-        <span class="val">${dualAmt(computed)}</span>
-      </div>
-    `);
+      ${row('Subtotal', t.subtotal)}
+      ${t.itemDiscount > 0 ? row('Item discounts', t.itemDiscount, '-') : ''}
+      ${t.discount > 0 ? row('Discount', t.discount, '-') : ''}
+      ${t.taxLines.map(x => row(x.label, x.amount)).join('')}
+      ${bill.tax_included ? '<div class="summary-total-row"><span class="key">Tax</span><span class="hint">In the prices</span></div>' : ''}
+      ${t.tip > 0 ? row(tipLabel(t, bill), t.tip) : ''}
+      <div class="summary-final"><span class="key">Total</span><span style="text-align:right;"><span class="val">${big(v.total)}</span>${usdShares ? `<br><span class="hint">${fmtCurrency(shares.total, billCurrency)}</span>` : ''}</span></div>`);
 
-    // ── Payment breakdown — visible to everyone ───────────────
-    const isNonUSD = billCurrency !== 'USD';
-    const hasAmountsForBreakdown = payers.length > 0 && payers.every(p => p.amount != null && p.amount > 0);
-    if (hasAmountsForBreakdown) {
-      const settlements = settleDebts();
-      if (settlements.length > 0) {
-        const rows = settlements.map(p => {
-          const fromIdx   = guests.findIndex(g => g.phone === p.from);
-          const toIdx     = guests.findIndex(g => g.phone === p.to);
-          const fromName  = fromIdx >= 0 ? guests[fromIdx].name : (payerProfiles[p.from]?.name || Auth.formatPhone(p.from));
-          const toName    = toIdx   >= 0 ? guests[toIdx].name   : (payerProfiles[p.to]?.name   || Auth.formatPhone(p.to));
-          const fromColor = getPersonColor(fromIdx >= 0 ? fromIdx : 0);
-          const toColor   = getPersonColor(toIdx   >= 0 ? toIdx   : 0);
-          const toProfile = payerProfiles[p.to];
-          const toMethods = [...(Array.isArray(toProfile?.payment_methods) ? toProfile.payment_methods : [])];
-          if (toProfile?.venmo_handle && !toMethods.some(m => m.type === 'venmo')) {
-            toMethods.unshift({ type: 'venmo', handle: toProfile.venmo_handle });
-          }
-          const activeMethods = toMethods.filter(m => m.handle?.trim());
-          const amtStr    = display(p.amount);
-          const usdAmt    = isNonUSD && exchangeRate ? (p.amount * exchangeRate).toFixed(2)
-                          : !isNonUSD                ? p.amount.toFixed(2) : null;
-          const methodBadges = activeMethods.map(m => {
-            const cfg  = PAYMENT_METHODS_CONFIG[m.type] || { label: m.type, color: 'var(--accent)' };
-            const hdl  = paymentDisplayHandle(m.type, paymentNormalizeHandle(m.type, m.handle));
-            const link = paymentDeepLink(m.type, paymentNormalizeHandle(m.type, m.handle), usdAmt, bill.name);
-            return link
-              ? `<a href="${escHtml(link)}" style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px;background:${escHtml(cfg.color)}22;color:${escHtml(cfg.color)};border:1px solid ${escHtml(cfg.color)}44;text-decoration:none;flex-shrink:0;">${escHtml(cfg.label)}</a>`
-              : `<span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px;background:${escHtml(cfg.color)}22;color:${escHtml(cfg.color)};border:1px solid ${escHtml(cfg.color)}44;flex-shrink:0;" title="${escHtml(hdl)}">${escHtml(cfg.label)}</span>`;
-          }).join('');
-          return `
-            <div style="padding:10px 0;border-bottom:1px solid var(--border);">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <div style="width:28px;height:28px;border-radius:50%;background:${fromColor}22;color:${fromColor};border:1.5px solid ${fromColor}44;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;">${getInitials(fromName)}</div>
-                <span style="font-size:13px;font-weight:500;color:${fromColor};flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(fromName)}</span>
-                <span style="font-size:13px;font-weight:600;color:var(--text);flex-shrink:0;">${amtStr}</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;margin-top:6px;padding-left:36px;flex-wrap:wrap;">
-                <span style="font-size:11px;color:var(--text-muted);">pays →</span>
-                <div style="width:24px;height:24px;border-radius:50%;background:${toColor}22;color:${toColor};border:1.5px solid ${toColor}44;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;flex-shrink:0;">${getInitials(toName)}</div>
-                <span style="font-size:13px;font-weight:500;color:${toColor};flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(toName)}</span>
-                ${methodBadges}
-              </div>
-            </div>`;
-        }).join('');
-        setHTML('payment-breakdown', `
-          <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:16px;">
-            <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;">Who pays who</div>
-            ${rows}
-          </div>`);
-      } else {
-        setHTML('payment-breakdown', '');
-      }
-    } else {
-      setHTML('payment-breakdown', '');
-    }
+    renderPayments(v, big);
+  }
 
-    // Payment instructions — who does the current user owe, and how much?
-    const myShare     = getPersonShare(user.phone, claims, items, guests, bill);
-    const amIAPayer   = payers.some(p => p.phone === user.phone);
-    const hasAmounts  = payers.length > 0 && payers.every(p => p.amount != null && p.amount > 0);
-    const venmoNote   = encodeURIComponent(bill.name);
+  function methodsOf(phone) {
+    const p = payerProfiles[phone], list = Array.isArray(p?.payment_methods) ? [...p.payment_methods] : [];
+    if (p?.venmo_handle && !list.some(m => m.type === 'venmo')) list.unshift({ type: 'venmo', handle: p.venmo_handle });
+    return list.filter(m => m.handle?.trim());
+  }
 
-    function paymentCard(toPhone, rawAmount) {
-      const profile = payerProfiles[toPhone];
-      const toName  = profile?.name || guests.find(g => g.phone === toPhone)?.name || 'payer';
-      const usdAmt  = isNonUSD && exchangeRate ? (rawAmount * exchangeRate).toFixed(2)
-                    : !isNonUSD                ? rawAmount.toFixed(2)
-                    : null;
-
-      // Merge payment_methods + legacy venmo_handle, dedup by type
-      const methods = [...(Array.isArray(profile?.payment_methods) ? profile.payment_methods : [])];
-      if (profile?.venmo_handle && !methods.some(m => m.type === 'venmo')) {
-        methods.unshift({ type: 'venmo', handle: profile.venmo_handle });
-      }
-      const activeMethods = methods.filter(m => m.handle?.trim());
-
-      const amtDisplay = display(rawAmount);
-      const header = `<p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;">
-        You owe <strong style="color:var(--text);">${escHtml(toName)}</strong>
-        <strong style="color:var(--accent);"> ${amtDisplay}</strong>
-      </p>`;
-
-      if (!activeMethods.length) {
-        return `<div style="padding:14px;background:var(--surface-2);border-radius:var(--radius);margin-bottom:10px;">
-          ${header}
-          <p style="font-size:12px;color:var(--text-muted);">Ask ${escHtml(toName)} how they'd like to be paid.</p>
+  function renderPayments(v, big) {
+    const plan = settleDebts(v), mine = plan.filter(p => p.from === user.phone);
+    const others = payers.length > 1 || payers[0]?.amount != null; // one person paid it all: the list above already says it
+    setHTML('payment-breakdown', others && plan.length ? `
+      <h3 class="mt-24" style="margin-bottom:8px;">Who pays who</h3>
+      ${plan.map(p => {
+        const paid = guestByPhone(p.from)?.has_paid;
+        return `<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border);">
+          <span style="flex:1;min-width:0;overflow-wrap:anywhere;"><strong>${escHtml(nameOf(p.from))}</strong> pays <strong>${escHtml(nameOf(p.to))}</strong>${paid ? ' <span style="color:var(--green);font-weight:600;">Paid</span>' : ''}</span>
+          <span style="font:600 24px/1 var(--font-display);">${big(p.amount)}</span>
         </div>`;
-      }
+      }).join('')}` : '');
 
-      const btns = activeMethods.map(m => {
-        const cfg          = PAYMENT_METHODS_CONFIG[m.type] || { label: m.type, color: 'var(--accent)' };
-        const handle       = paymentNormalizeHandle(m.type, m.handle);
-        const displayHdl   = paymentDisplayHandle(m.type, handle);
-        const link         = paymentDeepLink(m.type, handle, usdAmt, bill.name);
-        if (link) {
-          return `<a href="${escHtml(link)}" class="btn btn-full" style="text-decoration:none;display:block;margin-bottom:6px;background:${escHtml(cfg.color)};color:#fff;border-color:transparent;">
-              Pay ${amtDisplay} on ${escHtml(cfg.label)}
-            </a>
-            <p style="font-size:11px;color:var(--text-muted);margin:-2px 0 10px;text-align:center;">${escHtml(cfg.label)}: ${escHtml(displayHdl)}</p>`;
-        }
-        return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;">
-            <span style="font-size:13px;flex:1;">${escHtml(cfg.label)}: <strong>${escHtml(displayHdl)}</strong></span>
-            <button class="btn btn-ghost btn-sm" style="flex-shrink:0;" onclick="copyToClipboard('${escHtml(displayHdl)}')">Copy</button>
-          </div>`;
+    const cover = myGuest?.covered_by_phone && guestByPhone(myGuest.covered_by_phone);
+    if (cover) return setHTML('pay-wrap', `<p class="panel mt-20">${escHtml(cover.name)} is covering you. You owe nothing.</p>`);
+    if (!mine.length) return setHTML('pay-wrap', '');
+    if (myGuest?.has_paid) return setHTML('pay-wrap', `<p class="panel mt-20" style="display:flex;gap:8px;align-items:center;color:var(--green);font-weight:600;">${icon('circle-check')}You are marked as paid.</p>`);
+
+    const inDollars = v === usdShares || billCurrency === 'USD';
+    setHTML('pay-wrap', mine.map(p => {
+      const name = nameOf(p.to), methods = methodsOf(p.to);
+      const ways = methods.map(m => {
+        const label = PAYMENT_METHODS_CONFIG[m.type]?.label || m.type, handle = paymentNormalizeHandle(m.type, m.handle), hdl = paymentDisplayHandle(m.type, handle);
+        const link = inDollars ? paymentDeepLink(m.type, handle, p.amount.toFixed(2), bill.name) : null;
+        return link ? `<a class="btn btn-primary btn-full" href="${escHtml(link)}">Pay with ${escHtml(label)}<span style="font-weight:400;overflow:hidden;text-overflow:ellipsis;">${escHtml(hdl)}</span></a>`
+          : `<div style="display:flex;align-items:center;gap:10px;"><span style="flex:1;min-width:0;overflow-wrap:anywhere;">${escHtml(label)}: <strong>${escHtml(hdl)}</strong></span><button type="button" class="btn btn-secondary btn-sm" data-act="copy" data-text="${escHtml(hdl)}">${icon('copy', 16)}Copy</button></div>`;
       }).join('');
-
-      return `<div style="padding:14px;background:var(--surface-2);border-radius:var(--radius);margin-bottom:10px;">${header}${btns}</div>`;
-    }
-
-    if (payers.length === 0 || amIAPayer || myShare <= 0.005) {
-      setHTML('venmo-pay-wrap', '');
-    } else if (hasAmounts) {
-      // Full debt settlement mode
-      const myPayments = settleDebts().filter(p => p.from === user.phone);
-      if (myPayments.length === 0) {
-        setHTML('venmo-pay-wrap', '');
-      } else {
-        setHTML('venmo-pay-wrap', `<div style="margin-top:20px;">${myPayments.map(p => paymentCard(p.to, p.amount)).join('')}</div>`);
-      }
-    } else {
-      // No amounts set yet — fall back to single-payer mode using myShare
-      setHTML('venmo-pay-wrap', `<div style="margin-top:20px;">${paymentCard(payers[0].phone, myShare)}</div>`);
-    }
+      return `<div class="panel mt-20"><p style="margin-bottom:12px;">You owe ${escHtml(name)}<br><span style="font:600 38px/1.1 var(--font-display);">${big(p.amount)}</span></p>
+        ${methods.length ? `<div class="stack">${ways}</div>` : `<p class="hint">Ask ${escHtml(name)} how they would like to be paid.</p>`}</div>`;
+    }).join(''));
   }
 
-  // ── Breakdown Tab ─────────────────────────────────────────
+  // ── Breakdown: one person's items, then their part of everything else ──
+  // The rows are rounded so that they add up to the person's share.
+  function personRows(g) {
+    const v = view(), scale = currencyScale(inUsd() ? 'USD' : billCurrency), own = v.own[g.phone] || 0;
+    const rows = (v.lines[g.phone] || []).map(l => ({ name: l.item.name, amount: Math.round(l.amount * scale) / scale,
+      badge: [l.units > 1 ? `${l.units} of them` : '', l.split > 1 ? `split ${l.split} ways` : ''].filter(Boolean).join(', ') }));
+    const rest = Math.round((own - rows.reduce((s, r) => s + r.amount, 0)) * scale) / scale;
+    const cover = g.covered_by_phone && guestByPhone(g.covered_by_phone);
+    return { g, rows, rest, own, note: cover ? `Paid by ${cover.name}` : v.owes[g.phone] !== own ? `Pays ${shown(v.owes[g.phone])} with everyone they cover` : '' };
+  }
+  const restLabel = () => {
+    const t = getBillTotals(items, bill), fees = t.taxLines.some(isFeeLine), tax = t.taxLines.some(x => !isFeeLine(x));
+    const a = [tax && 'tax', fees && 'fees', t.tip && 'tip', t.discount && 'discount'].filter(Boolean), last = a.pop();
+    const s = a.length ? `${a.join(', ')} and ${last}` : last || 'rounding';
+    return s[0].toUpperCase() + s.slice(1);
+  };
+
   function renderBreakdown() {
-    const converting = showConverted && exchangeRate;
-    const currency   = converting ? 'USD' : (bill.currency || 'USD');
-    const conv       = n => converting ? (n || 0) * exchangeRate : (n || 0);
-    const money      = n => fmtCurrency(conv(n), currency);
-
-    const html = guests.map((g, gi) => {
-      const color  = getPersonColor(gi);
-      const share  = getPersonShare(g.phone, claims, items, guests, bill);
-      const myClaims = claims.filter(c => c.guest_phone === g.phone);
-
-      // Group by item_id so we can show ×N quantity and ÷N split badges
-      const itemMap = {};
-      for (const c of myClaims) {
-        if (!itemMap[c.item_id]) itemMap[c.item_id] = new Set();
-        itemMap[c.item_id].add(c.unit_index);
-      }
-      const claimedItems = [];
-      for (const [itemId, unitIndexSet] of Object.entries(itemMap)) {
-        const item = items.find(i => i.id === itemId);
-        if (!item) continue;
-        const unitsOwned = unitIndexSet.size;
-        let totalPrice = 0, maxSplit = 1;
-        for (const ui of unitIndexSet) {
-          const splitCount = claims.filter(x => x.item_id === itemId && x.unit_index === ui).length;
-          maxSplit = Math.max(maxSplit, splitCount);
-          totalPrice += (item.price - (item.discount || 0)) / splitCount;
-        }
-        claimedItems.push({ name: item.name, price: totalPrice, unitsOwned, maxSplit });
-      }
-
-      const isCovered = !!g.covered_by_phone;
-      const itemRows = claimedItems.length > 0
-        ? claimedItems.map(ci => {
-            let badge = '';
-            if (ci.unitsOwned > 1 && ci.maxSplit > 1) badge = `×${ci.unitsOwned} ÷${ci.maxSplit}`;
-            else if (ci.unitsOwned > 1) badge = `×${ci.unitsOwned}`;
-            else if (ci.maxSplit > 1) badge = `÷${ci.maxSplit}`;
-            return `
-            <div style="display:flex;justify-content:space-between;align-items:baseline;padding:4px 12px 4px 44px;border-bottom:1px solid var(--border);">
-              <span style="font-size:13px;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(ci.name)}${badge ? ` <span style="font-size:10px;color:var(--text-muted);">${badge}</span>` : ''}</span>
-              <span style="font-size:13px;font-weight:500;flex-shrink:0;margin-left:12px;">${money(ci.price)}</span>
-            </div>`;
-          }).join('')
-        : `<div style="padding:6px 12px 6px 44px;font-size:13px;color:var(--text-muted);">No items claimed</div>`;
-
-      return `
-        <div style="margin-bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;${isCovered ? 'opacity:0.6;' : ''}">
-          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:${color}0D;">
-            <div style="width:34px;height:34px;border-radius:50%;background:${color}22;color:${color};border:1.5px solid ${color}44;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;">${getInitials(g.name)}</div>
-            <div style="flex:1;min-width:0;">
-              <div style="font-size:14px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(g.name)}</div>
-              <div style="font-size:11px;color:var(--text-muted);">${claimedItems.length} item${claimedItems.length !== 1 ? 's' : ''}</div>
-            </div>
-            <div style="font-size:15px;font-weight:700;color:${color};flex-shrink:0;">${money(share)}</div>
-          </div>
-          ${itemRows}
-        </div>`;
-    }).join('');
-
-    setHTML('breakdown-list', html || '<p style="color:var(--text-muted);font-size:14px;">No guests yet.</p>');
+    const line = (name, amount, badge = '', muted = '') => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;${muted}"><span style="min-width:0;overflow-wrap:anywhere;">${escHtml(name)}${badge ? ` <span class="hint">${badge}</span>` : ''}</span><span style="flex:none;">${shown(amount)}</span></div>`;
+    setHTML('breakdown-list', guests.map(personRows).map(p => `
+      <section style="padding:14px 0;border-top:1px solid var(--border);--c:${colorOf(p.g.phone)};">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+          ${avatar(p.g.name, colorOf(p.g.phone))}
+          <div style="flex:1;min-width:0;"><div class="summary-name">${escHtml(p.g.name)}</div>${p.note ? `<div class="hint">${escHtml(p.note)}</div>` : ''}</div>
+          <div class="summary-amount person-ink">${shown(p.own)}</div>
+        </div>
+        ${p.rows.map(r => line(r.name, r.amount, r.badge)).join('') || '<p class="hint">Nothing claimed yet.</p>'}
+        ${p.rest ? line(restLabel(), p.rest, '', 'color:var(--text-2);') : ''}
+      </section>`).join(''));
   }
 
-  function buildBreakdownCanvas() {
-    const converting = showConverted && exchangeRate;
-    const currency   = converting ? 'USD' : (bill.currency || 'USD');
-    const conv       = n => converting ? (n || 0) * exchangeRate : (n || 0);
-    const money      = n => fmtCurrency(conv(n), currency);
+  // ── Pictures to save or send ─────────────────────────────
+  async function savePicture(canvas, what) {
+    const name = `${bill.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${what}.png`;
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    if (!blob) return showToast('The picture could not be made. Try again.', 'error');
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: bill.name }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
 
-    // Build per-guest item lists
-    const guestData = guests.map((g, gi) => {
-      const color  = getPersonColor(gi);
-      const share  = getPersonShare(g.phone, claims, items, guests, bill);
-      const myClaims = claims.filter(c => c.guest_phone === g.phone);
-      // Group by item_id for quantity/split badges
-      const itemMap = {};
-      for (const c of myClaims) {
-        if (!itemMap[c.item_id]) itemMap[c.item_id] = new Set();
-        itemMap[c.item_id].add(c.unit_index);
-      }
-      const claimedItems = [];
-      for (const [itemId, unitIndexSet] of Object.entries(itemMap)) {
-        const item = items.find(i => i.id === itemId);
-        if (!item) continue;
-        const unitsOwned = unitIndexSet.size;
-        let totalPrice = 0, maxSplit = 1;
-        for (const ui of unitIndexSet) {
-          const splitCount = claims.filter(x => x.item_id === itemId && x.unit_index === ui).length;
-          maxSplit = Math.max(maxSplit, splitCount);
-          totalPrice += (item.price - (item.discount || 0)) / splitCount;
-        }
-        claimedItems.push({ name: item.name, price: totalPrice, unitsOwned, maxSplit });
-      }
-      return { name: g.name, color, share, claimedItems };
-    });
-
-    const W = 360, P = 20, IW = W - P * 2, DPR = 2;
-    const INK = '#1C1208', MUTED = '#8A7A6A', ACCENT = '#B8872A', LINE = '#D4C9B8';
-    const sans = (sz, bold) => `${bold ? '600 ' : ''}${sz}px -apple-system,BlinkMacSystemFont,sans-serif`;
-    const mono = sz => `${sz}px "Courier New",Courier,monospace`;
-
-    // Calculate height
-    let h = P + 28 + 12 + 2 + 12;  // header
-    h += 18 + 16 + 12 + 2 + 12;    // bill name + date
-    guestData.forEach(gd => {
-      h += 36 + 8;  // person header row
-      h += Math.max(gd.claimedItems.length, 1) * 20 + 8;  // items
-    });
-    h += 16 + P;  // footer
-
-    const canvas = document.createElement('canvas');
-    canvas.width  = W * DPR;
+  // Draws on warm paper in both themes, because the picture leaves the app. draw() is run twice: to measure, then to paint.
+  function paper(paint) {
+    const W = 360, P = 24, DPR = 3, INK = '#0C0C0A', MUTED = '#6E6E64', GOLD = '#B8872A', LINE = '#E2E1D8';
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    const body = (size, weight = 400) => `${weight} ${size}px "DM Sans", sans-serif`, display_ = size => `600 ${size}px "Cormorant Garamond", serif`;
+    const run = () => {
+      const p = {
+        y: P, INK, MUTED,
+        text(s, x, font, color = INK, align = 'left', max = W) {
+          ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
+          let t = String(s);
+          if (ctx.measureText(t).width > max) { while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1); t += '…'; }
+          ctx.fillText(t, x, p.y);
+        },
+        row(left, right, size = 13, color = INK, weight = 400) { p.y += size + 9; p.text(right, W - P, body(size, weight), color, 'right'); const w = ctx.measureText(right).width; p.text(left, P, body(size, weight), color, 'left', W - P * 2 - w - 12); },
+        big(left, right) { p.y += 34; p.text(left, P, body(14, 600)); p.text(right, W - P, body(24, 600), INK, 'right'); }, // Cormorant has old-style figures in a canvas
+        head(title, sub) { p.y += 26; p.text(title, P, display_(30), INK, 'left', W - P * 2); p.y += 20; p.text(sub, P, body(13), MUTED); p.y += 6; },
+        note(s) { p.y += 17; p.text(s, P + 10, body(11), MUTED, 'left', W - P * 2 - 80); },
+        line(color = LINE) { p.y += 13; ctx.fillStyle = color; ctx.fillRect(P, p.y, W - P * 2, 1); p.y += 4; },
+        gold() { p.line(GOLD); },
+      };
+      paint(p);
+      return Math.ceil(p.y + P);
+    };
+    canvas.width = W * DPR; canvas.height = 10;
+    const h = run();
     canvas.height = h * DPR;
-    canvas.style.width = '100%';
-    canvas.style.maxWidth = W + 'px';
-    const ctx = canvas.getContext('2d');
     ctx.scale(DPR, DPR);
-
-    ctx.fillStyle = '#FDFBF6';
-    ctx.fillRect(0, 0, W, h);
-
-    function draw(text, x, y_, font, color, align = 'left') {
-      ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align;
-      ctx.fillText(String(text), x, y_);
-    }
-    function trunc(text, maxW, font) {
-      ctx.font = font;
-      if (ctx.measureText(text).width <= maxW) return text;
-      let t = text;
-      while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
-      return t + '…';
-    }
-    const thickLine = y_ => { ctx.fillStyle = ACCENT; ctx.fillRect(P, y_, IW, 2); };
-    const thinLine  = y_ => { ctx.fillStyle = LINE;   ctx.fillRect(P, y_, IW, 1); };
-
-    let y = P;
-
-    // Brand
-    draw('tab', P, y + 20, sans(20, true), ACCENT);
-    draw('breakdown', W - P, y + 20, sans(10, false), MUTED, 'right');
-    y += 28; y += 12; thickLine(y); y += 2 + 12;
-
-    // Bill name + date
-    draw(trunc(bill.name, IW, sans(13, true)), W / 2, y + 14, sans(13, true), INK, 'center'); y += 18;
-    draw(formatDate(bill.created_at), W / 2, y + 12, sans(10, false), MUTED, 'center'); y += 16;
-    y += 12; thickLine(y); y += 2 + 12;
-
-    // Per-person sections
-    guestData.forEach((gd, i) => {
-      // Tinted header bar
-      ctx.fillStyle = gd.color + '18';
-      ctx.fillRect(P, y, IW, 30);
-
-      // Avatar circle
-      ctx.fillStyle = gd.color + '33';
-      ctx.beginPath(); ctx.arc(P + 14, y + 15, 11, 0, Math.PI * 2); ctx.fill();
-      const initials = getInitials(gd.name);
-      draw(initials, P + 14, y + 19, sans(8, true), gd.color, 'center');
-
-      // Name
-      draw(trunc(gd.name, IW - 90, sans(12, true)), P + 30, y + 12, sans(12, true), INK);
-      // Item count
-      draw(`${gd.claimedItems.length} item${gd.claimedItems.length !== 1 ? 's' : ''}`, P + 30, y + 24, sans(9, false), MUTED);
-      // Total
-      draw(money(gd.share), W - P, y + 19, sans(13, true), gd.color, 'right');
-
-      y += 36;
-
-      // Item rows
-      if (gd.claimedItems.length === 0) {
-        draw('No items claimed', P + 8, y + 14, sans(10, false), MUTED);
-        y += 20;
-      } else {
-        gd.claimedItems.forEach(ci => {
-          let badge = '';
-          if (ci.unitsOwned > 1 && ci.maxSplit > 1) badge = ` ×${ci.unitsOwned} ÷${ci.maxSplit}`;
-          else if (ci.unitsOwned > 1) badge = ` ×${ci.unitsOwned}`;
-          else if (ci.maxSplit > 1) badge = ` ÷${ci.maxSplit}`;
-          const label = ci.name + badge;
-          draw(trunc(label, IW - 80, mono(10)), P + 8, y + 14, mono(10), INK);
-          draw(money(ci.price), W - P, y + 14, mono(10), MUTED, 'right');
-          y += 20;
-        });
-      }
-
-      if (i < guestData.length - 1) { thinLine(y + 4); y += 12; }
-      else y += 8;
-    });
-
-    // Footer
-    y += 8; thinLine(y); y += 8;
-    draw('tab.app', W / 2, y + 10, sans(9, false), MUTED, 'center');
-
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, h);
+    run();
+    canvas.style.cssText = `width:100%;max-width:${W}px;margin:0 auto;display:block;border-radius:10px;`;
     return canvas;
   }
+  const currencyNote = p => { if (billCurrency !== 'USD') { p.y += 20; p.text(inUsd() ? `In US dollars, 1 ${billCurrency} = ${Number(exchangeRate.toPrecision(4))} USD` : `Amounts in ${billCurrency}`, 24, '400 11px "DM Sans", sans-serif', p.MUTED); } };
 
-  // ── Realtime ──────────────────────────────────────────────
-  function subscribeRealtime() {
-    // Server broadcasts a data-free ping { t: [changed tables] }; we refetch through the API.
-    subscribeTopic(`bill-${billId}`, tables => {
-      if (tables.includes('claims')) onClaimsChange();
-      if (tables.includes('guests')) onGuestsChange();
-      if (tables.includes('items'))  onItemsChange();
-      if (tables.includes('bill'))   onBillChange();
-    });
-  }
-
-  async function onItemsChange() {
-    const { data } = await Api.call('bill_load', { id: billId, parts: ['items'] });
-    if (!data) return;
-    items = data.items || [];
-    renderItems();
-    renderMyTotal();
-    if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
-  }
-
-  async function onClaimsChange() {
-    const { data } = await Api.call('bill_load', { id: billId, parts: ['claims'] });
-    if (!data) return;
-    claims = data.claims || [];
-    renderItems();
-    renderMyTotal();
-    renderConfirmBanner();
-  }
-
-  async function onGuestsChange() {
-    const { data } = await Api.call('bill_load', { id: billId, parts: ['guests'] });
-    if (!data) return;
-    guests  = data.guests || [];
-    myGuest = guests.find(g => g.phone === user.phone) || null;
-    renderGuests();
-    setText('guest-count', guests.length);
-    setText('bill-meta', `${formatDate(bill.created_at)} · ${guests.length} guest${guests.length !== 1 ? 's' : ''}`);
-  }
-
-  async function onBillChange() {
-    const { data: fresh } = await Api.call('bill_load', { id: billId, parts: ['bill'] });
-    if (!fresh?.bill) return;
-    const wasClosed = bill.status === 'closed';
-    bill = { ...bill, ...fresh.bill };
-    for (const p of Object.values(fresh.profiles || {})) payerProfiles[p.phone] = p;
-
-    // Refresh payer state — savePayers on another device changes payers JSONB
-    if (Array.isArray(bill.payers) && bill.payers.length > 0) {
-      payers = bill.payers;
-    } else if (bill.paid_by_phone) {
-      payers = [{ phone: bill.paid_by_phone, amount: null }];
+  const receiptPicture = () => paper(p => {
+    const t = getBillTotals(items, bill);
+    p.head(bill.name, formatDate(bill.created_at)); p.gold();
+    for (const i of items) {
+      p.row(i.quantity > 1 ? `${i.quantity} x ${i.name}` : i.name, display((i.price - (i.discount || 0)) * i.quantity));
+      if (i.note) p.note(i.note);
+      if (i.discount > 0) p.note(`${display(i.discount)} off${i.quantity > 1 ? ' each' : ''}`);
     }
-    if (bill.status === 'closed' && !wasClosed) {
-      show($('closed-notice'));
-      hide($('owner-controls'));
-      hide($('owner-actions'));
-      showToast('The bill was closed');
-    } else if (bill.status !== 'closed' && wasClosed) {
-      hide($('closed-notice'));
-      if (isOwner) { show($('owner-controls')); show($('owner-actions')); }
-      showToast('The bill was reopened');
+    p.line();
+    // Item discounts are already inside the lines above.
+    p.row('Subtotal', display(t.subtotal - t.itemDiscount), 13, p.MUTED);
+    if (t.discount > 0) p.row('Discount', '-' + display(t.discount), 13, p.MUTED);
+    for (const x of t.taxLines) p.row(x.label, display(x.amount), 13, p.MUTED);
+    if (bill.tax_included) p.row('Tax', 'In the prices', 13, p.MUTED);
+    if (t.tip > 0) p.row(tipLabel(t, bill), display(t.tip), 13, p.MUTED);
+    p.gold(); p.big('Total', shown(view().total)); currencyNote(p);
+  });
+  const breakdownPicture = () => paper(p => {
+    p.head(bill.name, formatDate(bill.created_at)); p.gold();
+    for (const x of guests.map(personRows)) {
+      p.row(x.g.name, shown(x.own), 15, p.INK, 600);
+      if (x.note) p.note(x.note);
+      for (const r of x.rows) p.row(r.badge ? `${r.name} (${r.badge})` : r.name, shown(r.amount), 12, p.MUTED);
+      if (x.rest) p.row(restLabel(), shown(x.rest), 12, p.MUTED);
+      p.line();
     }
+    if (view().unclaimedUnits) p.row('Not claimed yet', shown(view().unclaimed), 13);
+    p.big('Total', shown(view().total)); currencyNote(p);
+  });
+  $('save-breakdown-btn').addEventListener('click', () => savePicture(breakdownPicture(), 'breakdown'));
+  $('save-receipt-btn').addEventListener('click', () => savePicture(receiptPicture(), 'receipt'));
 
-    setText('bill-name', bill.name);
-    renderItems();
-    renderMyTotal();
-    if ($('summary-sheet')?.classList.contains('visible')) renderSummary();
+  // ── Receipt sheet ────────────────────────────────────────
+  function receiptTab(photos) {
+    $('tab-digital').classList.toggle('active', !photos); $('tab-digital').setAttribute('aria-pressed', !photos);
+    $('tab-photos').classList.toggle('active', photos);   $('tab-photos').setAttribute('aria-pressed', photos);
+    toggle('receipt-canvas-wrap', !photos); toggle('receipt-photos-wrap', photos); toggle('save-receipt-btn', !photos);
   }
+  $('receipt-btn').addEventListener('click', async () => {
+    if (!bill) return;
+    await Promise.all(['600 30px "Cormorant Garamond"', '400 13px "DM Sans"', '600 13px "DM Sans"'].map(f => document.fonts.load(f))).catch(() => {});
+    $('receipt-canvas-wrap').replaceChildren(receiptPicture());
+    const photos = bill.receipt_urls || [];
+    setText('photo-tab-count', photos.length);
+    setHTML('receipt-photos-wrap', photos.map((u, i) => `<img class="receipt-photo-img" src="${escHtml(u)}" alt="Receipt photo ${i + 1}" loading="lazy" />`).join(''));
+    toggle('receipt-tabs-row', photos.length > 0);
+    receiptTab(false);
+    openSheet('receipt-backdrop', 'receipt-sheet');
+  });
+  $('tab-digital').addEventListener('click', () => receiptTab(false));
+  $('tab-photos').addEventListener('click', () => receiptTab(true));
 
-  // ── Kiosk Mode ────────────────────────────────────────────
-  function openKioskMode() {
-    const grid = $('kiosk-grid');
-    grid.innerHTML = guests.map((g, i) => {
-      const color      = getPersonColor(i);
-      const claimCount = claims.filter(c => c.guest_phone === g.phone).length;
-      return `
-        <div class="kiosk-card" onclick="enterKioskForGuest('${g.id}')">
-          <div class="kiosk-avatar-lg" style="background:${color}22;color:${color};border:2px solid ${color}44;">
-            ${getInitials(g.name)}
-          </div>
-          <div class="kiosk-name">${escHtml(g.name)}</div>
-          <div class="kiosk-claimed">${claimCount} item${claimCount !== 1 ? 's' : ''} claimed</div>
-        </div>
-      `;
-    }).join('');
-    $('kiosk-overlay').style.display = 'block';
-    document.body.style.overflow = 'hidden';
+  // ── Realtime ─────────────────────────────────────────────
+  // The ping only says that something changed; refresh() asks the server for all of it.
+  function subscribeRealtime() { subscribeTopic(`bill-${billId}`, refreshSoon); }
+
+  // ── Pass the phone, and claiming for someone ─────────────
+  function renderKioskGrid() {
+    setList('kiosk-grid', guests.map(g => `
+      <button type="button" class="kiosk-card" data-kiosk="${g.id}" data-key="k-${g.id}">
+        ${avatar(g.name, colorOf(g.phone), 'kiosk-avatar-lg')}
+        <span class="kiosk-name" style="display:block;">${escHtml(g.name)}</span>
+        <span class="kiosk-claimed" style="display:block;">${plural(claims.filter(c => c.guest_phone === g.phone).length, 'item')} claimed</span>
+      </button>`).join(''));
   }
-
-  function enterKioskForGuest(guestId) {
-    kioskGuest = guests.find(g => g.id === guestId) || null;
-    if (!kioskGuest) return;
-    $('kiosk-overlay').style.display = 'none';
-    document.body.style.overflow = '';
-    setText('kiosk-person-name', kioskGuest.name);
-    show($('kiosk-indicator'));
-    renderItems();
-    renderMyTotal();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  function kioskScreen(on) {
+    toggle('kiosk-overlay', on);
+    document.body.style.overflow = on ? 'hidden' : '';
+    if (on) { renderKioskGrid(); $('kiosk-overlay').focus(); }
   }
-
-  function exitKioskGuest() {
-    // Return to picker so next person can go
-    kioskGuest = null;
-    hide($('kiosk-indicator'));
-    renderItems();
-    renderMyTotal();
-    openKioskMode();
+  let passing = false; // Done goes back to the names while the phone is being passed around
+  function claimFor(id) {
+    kioskGuest = guests.find(g => g.id === id) || null;
+    expand('toggle-guests-btn', 'guests-list', false);
+    kioskScreen(false);
+    render();
+    window.scrollTo({ top: 0 });
   }
+  $('kiosk-btn').addEventListener('click', () => { passing = true; kioskScreen(true); });
+  $('kiosk-grid').addEventListener('click', e => { const b = e.target.closest('[data-kiosk]'); if (b) claimFor(b.dataset.kiosk); });
+  $('kiosk-done-btn').addEventListener('click', () => { kioskGuest = null; render(); if (passing) kioskScreen(true); });
+  const leaveKiosk = () => { passing = false; kioskGuest = null; kioskScreen(false); render(); $('kiosk-btn').focus(); };
+  $('kiosk-exit-btn').addEventListener('click', leaveKiosk);
+  $('kiosk-overlay').addEventListener('keydown', e => { if (e.key === 'Escape') leaveKiosk(); else trapTab(e, $('kiosk-overlay')); });
+  $('kiosk-qr-btn').addEventListener('click', () => {
+    const on = $('kiosk-qr-wrap').classList.contains('hidden');
+    toggle('kiosk-qr-wrap', on); toggle('kiosk-grid', !on);
+    setText('kiosk-qr-label', on ? 'Show names' : 'Show QR code');
+    if (on && !$('kiosk-qr').firstChild) {
+      const qr = qrcode(0, 'M');
+      qr.addData(`${location.origin}/bill/${billId}`);
+      qr.make();
+      $('kiosk-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0 });
+    }
+  });
 
-  function exitKioskMode() {
-    kioskGuest = null;
-    $('kiosk-overlay').style.display = 'none';
-    document.body.style.overflow = '';
-    hide($('kiosk-indicator'));
-    renderItems();
-    renderMyTotal();
-  }
-
-  function setClaimFor(guestId) {
-    kioskGuest = guests.find(g => g.id === guestId) || null;
-    if (!kioskGuest) return;
-    setText('kiosk-person-name', kioskGuest.name);
-    show($('kiosk-indicator'));
-    renderItems();
-    renderMyTotal();
-    // Hide guest list and scroll up
-    $('guests-list').style.display = 'none';
-    guestsVisible = false;
-    setText('toggle-guests-btn', 'Show');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  // ── Add Guest Sheet ───────────────────────────────────────
-  function openAddGuestSheet() {
+  // ── Add guests ───────────────────────────────────────────
+  attachUserSearch($('new-guest-name'), $('new-guest-phone'));
+  $('add-guest-btn').addEventListener('click', () => {
     pendingGuests = [];
     renderPendingGuests();
-    $('new-guest-name').value  = '';
-    $('new-guest-phone').value = '';
-    if (bill.group_id) {
-      show($('import-group-btn'));
-    } else {
-      hide($('import-group-btn'));
-    }
-    if ('contacts' in navigator && navigator.contacts) {
-      show($('import-contacts-btn'));
-    } else {
-      hide($('import-contacts-btn'));
-    }
+    $('new-guest-form').reset();
+    toggle('group-member-picker', false);
+    toggle('import-group-btn', !!bill.group_id);
+    toggle('import-contacts-btn', !!navigator.contacts?.select);
     openSheet('add-guest-backdrop', 'add-guest-sheet');
-  }
-
+  });
   function renderPendingGuests() {
-    const list = $('pending-guest-list');
-    if (pendingGuests.length === 0) {
-      list.innerHTML = '<p style="font-size:13px;color:var(--text-muted);padding:8px 0;">No guests added yet.</p>';
-      return;
-    }
-    list.innerHTML = pendingGuests.map((g, i) => `
+    setHTML('pending-guest-list', pendingGuests.map((g, i) => `
       <div class="pending-guest-row">
-        <div class="guest-avatar" style="background:var(--accent-light);color:var(--accent);border:1.5px solid rgba(184,135,42,0.3);">
-          ${getInitials(g.name)}
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-size:14px;font-weight:500;">${escHtml(g.name)}</div>
-          <div style="font-size:12px;color:var(--text-muted);">${g.phone || 'No phone — kiosk only'}</div>
-        </div>
-        <button class="btn-icon" onclick="removePending(${i})">×</button>
-      </div>
-    `).join('');
+        ${avatar(g.name, getPersonColor(guests.length + i))}
+        <div style="flex:1;min-width:0;overflow-wrap:anywhere;"><strong>${escHtml(g.name)}</strong><div class="hint">${g.phone ? escHtml(Auth.formatPhone(g.phone)) : 'No phone'}</div></div>
+        <button type="button" class="btn-icon" data-act="removePending" data-i="${i}" aria-label="Remove ${escHtml(g.name)}">${icon('x', 18)}</button>
+      </div>`).join(''));
   }
-
-  function addOnePending() {
-    const name     = $('new-guest-name').value.trim();
-    const rawPhone = $('new-guest-phone').value.trim();
-    if (!name) { showToast('Name is required', 'error'); $('new-guest-name').focus(); return; }
-    const phone = rawPhone ? (Auth.normalizePhone(rawPhone) || rawPhone) : null;
-    pendingGuests.push({ name, phone });
-    $('new-guest-name').value  = '';
-    $('new-guest-phone').value = '';
-    $('new-guest-name').focus();
+  function stage(name, rawPhone) {
+    const phone = rawPhone ? Auth.normalizePhone(rawPhone) : null;
+    if (phone && [...guests, ...pendingGuests].some(g => g.phone === phone)) { showToast(`${name} is already on the bill`); return true; }
+    if (rawPhone && (phone.length < 7 || phone.length > 15)) { showToast(`The phone number for ${name} does not look right`, 'error', 5000); return false; }
+    pendingGuests.push({ name: name.slice(0, 120), phone });
     renderPendingGuests();
+    return true;
   }
-
-  function removePending(idx) {
-    pendingGuests.splice(idx, 1);
-    renderPendingGuests();
+  function stageTyped() {
+    const name = $('new-guest-name').value.trim(), phone = $('new-guest-phone').value.trim();
+    if (!name) { showToast('Type a name first', 'error'); $('new-guest-name').focus(); return false; }
+    if (!stage(name, phone)) { $('new-guest-phone').focus(); return false; }
+    $('new-guest-form').reset();
+    return true;
   }
+  $('new-guest-form').addEventListener('submit', e => { e.preventDefault(); if (stageTyped()) $('new-guest-name').focus(); });
 
-  async function importContacts() {
-    if (!('contacts' in navigator) || !navigator.contacts) {
-      showToast('Contact picker not supported on this browser. Use iOS Safari or Chrome on Android.', 'error');
-      return;
-    }
-    try {
-      const contacts = await navigator.contacts.select(['name', 'tel'], { multiple: true });
-      if (!contacts || contacts.length === 0) return;
-      contacts.forEach(c => {
-        const name    = (c.name && c.name[0]) || '';
-        const rawTel  = (c.tel  && c.tel[0])  || null;
-        const phone   = rawTel ? (Auth.normalizePhone(rawTel) || rawTel) : null;
-        if (name) pendingGuests.push({ name, phone });
-      });
-      renderPendingGuests();
-      showToast(`${contacts.length} contact${contacts.length !== 1 ? 's' : ''} added`, 'success');
-    } catch (e) {
-      if (e.name !== 'AbortError') showToast('Could not access contacts', 'error');
-    }
-  }
+  $('import-group-btn').addEventListener('click', async () => {
+    const { data, error } = await Groups.getMembers(bill.group_id);
+    if (error) return showToast('The group did not load. Try again.', 'error');
+    const free = data.filter(m => m.phone && ![...guests, ...pendingGuests].some(g => g.phone === m.phone));
+    if (!free.length) return showToast('Everyone in the group is already on the bill');
+    setHTML('group-member-picker-list', free.map(m => `<label class="check-row"><input type="checkbox" data-name="${escHtml(m.display_name)}" data-phone="${escHtml(m.phone)}" checked /><span>${escHtml(m.display_name)}</span></label>`).join(''));
+    toggle('import-group-btn', false); toggle('group-member-picker', true);
+  });
+  const closeGroupPick = () => { toggle('group-member-picker', false); toggle('import-group-btn', true); };
+  $('confirm-group-pick-btn').addEventListener('click', () => { $$('#group-member-picker-list input:checked').forEach(c => stage(c.dataset.name, c.dataset.phone)); closeGroupPick(); });
+  $('cancel-group-pick-btn').addEventListener('click', closeGroupPick);
+  $('import-contacts-btn').addEventListener('click', async () => {
+    try { for (const c of await navigator.contacts.select(['name', 'tel'], { multiple: true })) if (c.name?.[0]) stage(c.name[0], c.tel?.[0] || ''); }
+    catch (e) { if (e.name !== 'AbortError') showToast('Contacts could not be opened. Type the name instead.', 'error'); }
+  });
 
-  async function saveGuests() {
-    // Auto-stage any name that's typed but not yet added via the + button
-    const autoName = $('new-guest-name').value.trim();
-    if (autoName) addOnePending();
-    if (pendingGuests.length === 0) return showToast('Add at least one guest first', 'error');
+  $('save-guests-btn').addEventListener('click', async () => {
+    if ($('new-guest-name').value.trim() || !pendingGuests.length) { if (!stageTyped()) return; }
+    if (!pendingGuests.length) return;
     const btn = $('save-guests-btn');
     btn.disabled = true;
-    btn.textContent = 'Adding…';
+    const { data, error } = await change({ op: 'guests_add', args: { id: billId, guests: pendingGuests }, fail: 'The guests were not added' });
+    btn.disabled = false;
+    if (error) return;
+    pendingGuests = [];
+    closeSheet('add-guest-backdrop', 'add-guest-sheet');
+    showToast(data.length === 1 ? `${data[0].name} added` : `${data.length} guests added`, 'success');
+    data.forEach(g => logActivity({ billId, verb: 'guest_added', detail: { name: g.name } }));
+    refresh();
+  });
 
-    try {
-      const existingPhones = new Set(guests.map(g => g.phone));
-
-      // Normalize any phones that slipped through un-normalized (e.g. from importContacts)
-      const normalized = pendingGuests.map(g => ({
-        ...g,
-        phone: g.phone ? (Auth.normalizePhone(g.phone) || g.phone) : null,
-      }));
-
-      const toInsert = normalized.filter(g => !g.phone || !existingPhones.has(g.phone));
-
-      // The server resolves registered display names and gives phone-less guests a kiosk id
-      const rows = toInsert.map(g => ({ name: g.name, phone: g.phone || null }));
-
-      if (rows.length === 0) {
-        showToast('All contacts are already on this bill', 'error');
-        btn.disabled = false;
-        btn.textContent = 'Add to Bill';
-        return;
-      }
-
-      const { data: newGuests, error } = await Api.call('guests_add', { id: billId, guests: rows });
-      if (error) throw error;
-
-      guests = [...guests, ...(newGuests || [])];
-      renderGuests();
-      if (isOwner && bill.status !== 'closed') renderPayerSection();
-      setText('guest-count', guests.length);
-      btn.disabled = false;
-      btn.textContent = 'Add to Bill';
-      closeSheet('add-guest-backdrop', 'add-guest-sheet');
-      showToast(`${newGuests.length} guest${newGuests.length !== 1 ? 's' : ''} added!`, 'success');
-      newGuests.forEach(ng => logActivity({ billId, verb: 'guest_added', detail: { name: ng.name } }));
-    } catch (err) {
-      const msg = err?.message || err?.code || JSON.stringify(err);
-      showToast(`Could not add guests: ${msg}`, 'error', 6000);
-      btn.disabled = false;
-      btn.textContent = 'Add to Bill';
-    }
-  }
-
-  // ── Move to Group ─────────────────────────────────────────
-  let _pendingGroupId   = null;
-  let _pendingGroupName = null;
-
-  function showMoveGroupStep(step) {
-    $('move-group-step-pick').style.display         = step === 'pick'         ? '' : 'none';
-    $('move-group-step-participants').style.display = step === 'participants' ? '' : 'none';
-  }
-
+  // ── Move to a group ──────────────────────────────────────
+  let targetGroup = null;
+  const groupStep = people => { toggle('move-group-step-pick', !people); toggle('move-group-step-participants', people); };
   $('move-to-group-btn').addEventListener('click', async () => {
-    showMoveGroupStep('pick');
-    const list = $('move-group-list');
-    list.innerHTML = '<p style="font-size:14px;color:var(--text-muted);">Loading groups…</p>';
+    groupStep(false);
+    const say = t => setHTML('move-group-list', `<p class="hint">${t}</p>`);
+    say('Loading');
+    toggle('remove-from-group-btn', !!bill.group_id);
     openSheet('move-group-backdrop', 'move-group-sheet');
-
-    const { data: groups, error } = await Groups.getMyGroups(user.phone);
-    if (error || !groups) {
-      list.innerHTML = '<p style="font-size:14px;color:var(--text-muted);">Could not load groups.</p>';
-      return;
-    }
-
-    const active = groups.filter(g => !g.closed_at);
-    if (active.length === 0) {
-      list.innerHTML = '<p style="font-size:14px;color:var(--text-muted);">No active groups. Create a group first.</p>';
-      return;
-    }
-
-    list.innerHTML = active.map(g => {
-      const isCurrent = bill.group_id === g.id;
-      return `
-        <div class="bill-card fade-up" style="cursor:pointer;${isCurrent ? 'border-color:var(--accent);' : ''}"
-             data-group-id="${escHtml(g.id)}" data-group-name="${escHtml(g.name)}">
-          <div class="bill-card-top">
-            <div class="bill-card-name">${escHtml(g.name)}</div>
-            ${isCurrent ? '<span class="badge badge-active">Current</span>' : ''}
-          </div>
-          <div class="bill-card-meta"><span>Created ${formatDateShort(g.created_at)}</span></div>
-        </div>`;
-    }).join('');
-
-    list.querySelectorAll('.bill-card').forEach(card => {
-      card.addEventListener('click', () => showParticipantStep(card.dataset.groupId, card.dataset.groupName));
-    });
-
-    $('remove-from-group-btn').style.display = bill.group_id ? '' : 'none';
+    const { data, error } = await Groups.getMyGroups();
+    if (error) return say('Your groups did not load. Close this and try again.');
+    const active = data.filter(g => !g.closed_at);
+    if (!active.length) return say('You have no open groups. Make one on the Groups page first.');
+    setHTML('move-group-list', active.map(g => `
+      <button type="button" class="btn btn-secondary btn-full mt-8" data-act="pickGroup" data-id="${escHtml(g.id)}" data-name="${escHtml(g.name)}" style="justify-content:space-between;white-space:normal;text-align:left;">
+        <span>${escHtml(g.name)}${bill.group_id === g.id ? ' <span class="hint">(now)</span>' : ''}</span>${icon('chevron-right')}</button>`).join(''));
   });
-
-  async function showParticipantStep(groupId, groupName) {
-    _pendingGroupId   = groupId;
-    _pendingGroupName = groupName;
-    showMoveGroupStep('participants');
-    setText('move-group-step-label', `Who was part of this bill? (${escHtml(groupName)})`);
-
-    const membersList = $('move-group-members-list');
-    membersList.innerHTML = '<p style="font-size:13px;color:var(--text-muted);">Loading members…</p>';
-
-    const { data: members, error } = await Groups.getMembers(groupId);
-    if (error || !members) { membersList.innerHTML = '<p style="font-size:13px;color:var(--text-muted);">Could not load members.</p>'; return; }
-
-    const existing = Array.isArray(bill.group_participants) && bill.group_participants.length > 0
-      ? bill.group_participants
-      : members.map(m => m.phone);
-
-    membersList.innerHTML = members.map(m => {
-      const checked = existing.includes(m.phone);
-      const isMe    = m.phone === user.phone;
-      return `
-        <label style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius);cursor:pointer;">
-          <input type="checkbox" class="mg-participant-cb" data-phone="${escHtml(m.phone)}" ${checked ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;" />
-          <span style="font-size:14px;">${escHtml(m.display_name)}${isMe ? ' <span style="font-size:11px;color:var(--text-muted);">(you)</span>' : ''}</span>
-        </label>`;
-    }).join('');
+  async function showParticipantStep(id, name) {
+    targetGroup = { id, name };
+    groupStep(true);
+    setHTML('move-group-members-list', '<p class="hint">Loading</p>');
+    const { data, error } = await Groups.getMembers(id);
+    if (error) return setHTML('move-group-members-list', '<p class="hint">The members did not load. Go back and try again.</p>');
+    const was = bill.group_id === id && bill.group_participants?.length ? bill.group_participants : data.map(m => m.phone);
+    setHTML('move-group-members-list', data.map(m => `<label class="check-row"><input type="checkbox" data-phone="${escHtml(m.phone)}" ${was.includes(m.phone) ? 'checked' : ''} /><span>${escHtml(m.display_name)}${m.phone === user.phone ? ' (you)' : ''}</span></label>`).join(''));
   }
-
-  $('move-group-confirm-btn').addEventListener('click', async () => {
-    const participants = [...$$('#move-group-members-list .mg-participant-cb:checked')].map(c => c.dataset.phone);
-    if (participants.length === 0) { showToast('Select at least one participant', 'error'); return; }
-    const btn = $('move-group-confirm-btn');
-    btn.disabled = true; btn.textContent = 'Saving…';
-    try {
-      const { error } = await Groups.assignBillToGroup(billId, _pendingGroupId, participants);
-      if (error) { showToast(`Could not move bill: ${error.message || error.code || ''}`, 'error'); return; }
-      bill = { ...bill, group_id: _pendingGroupId, group_participants: participants };
-      logActivity({ groupId: _pendingGroupId, verb: 'bill_linked', detail: { name: bill.name } });
-      closeSheet('move-group-backdrop', 'move-group-sheet');
-      showToast(`Bill moved to "${_pendingGroupName}"`, 'success');
-    } finally {
-      btn.disabled = false; btn.textContent = 'Confirm →';
-    }
-  });
-
-  $('move-group-back-btn').addEventListener('click', () => showMoveGroupStep('pick'));
-
-  $('remove-from-group-btn').addEventListener('click', async () => {
-    if (!bill.group_id) return;
-    const { error } = await Groups.assignBillToGroup(billId, null);
-    if (error) { showToast('Could not remove from group', 'error'); return; }
-    bill = { ...bill, group_id: null, group_participants: [] };
+  async function moveTo(group, participants = []) {
+    const { error } = await change({ op: 'bill_group', args: { id: billId, group_id: group?.id || null, participants }, fail: 'The bill was not moved' });
+    if (error) return;
+    if (group) logActivity({ groupId: group.id, verb: 'bill_linked', detail: { name: bill.name } });
     closeSheet('move-group-backdrop', 'move-group-sheet');
-    showToast('Removed from group', 'success');
+    showToast(group ? `Moved to ${group.name}` : 'Taken out of the group', 'success');
+    refresh();
+  }
+  $('move-group-confirm-btn').addEventListener('click', () => {
+    const who = $$('#move-group-members-list input:checked').map(c => c.dataset.phone);
+    if (!who.length) return showToast('Choose at least one person', 'error');
+    moveTo(targetGroup, who);
   });
+  $('move-group-back-btn').addEventListener('click', () => groupStep(false));
+  $('remove-from-group-btn').addEventListener('click', () => moveTo(null));
 
-  $('close-move-group-btn').addEventListener('click', () => closeSheet('move-group-backdrop', 'move-group-sheet'));
-  $('move-group-backdrop').addEventListener('click',  () => closeSheet('move-group-backdrop', 'move-group-sheet'));
-
-  if (user) init();
-  else guestPickerFlow();
+  if (user) init(); else guestPickerFlow();
 </script>
 <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-  }
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 </body>
 </html>
