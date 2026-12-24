@@ -1,0 +1,357 @@
+// Restaurant guide API: who sees what, and that nobody's rating is ever lost.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { start } from '../scripts/local/harness.mjs';
+
+const PHONES = { alex: '5550200001', sam: '5550200002', pat: '5550200003', kim: '5550200004' };
+let t, T = {}, city, shared;
+
+before(async () => {
+  t = await start({ seed: false });
+  for (const [k, p] of Object.entries(PHONES)) T[k] = await t.login(p, k[0].toUpperCase() + k.slice(1));
+  city = (await t.sql(`insert into tab.cities (name, region) values ('Testville', 'FL') returning id`))[0].id;
+});
+after(() => t.stop());
+
+// Every response is searched for phone numbers.
+async function call(who, op, args = {}) {
+  const r = await t.api(T[who], op, args), text = JSON.stringify([r.data, r.error]);
+  for (const p of Object.values(PHONES)) assert.ok(!text.includes(p), `${op} returned a phone number`);
+  assert.ok(!/created_by|entered_by"|_phone/.test(text), `${op} returned an internal field`);
+  return r;
+}
+const good = async (...a) => { const r = await call(...a); assert.equal(r.status, 200, `${a[1]}: ${JSON.stringify(r.error)}`); return r.data; };
+const fails = async (status, code, ...a) => { const r = await call(...a); assert.equal(r.status, status, `${a[1]} should fail: ${JSON.stringify(r.data)}`); if (code) assert.equal(r.error.code, code); };
+
+const link = (a = 'alex', b = 'sam') => t.sql(`insert into tab.partner_links (requester_phone, partner_phone, status) values ($1, $2, 'accepted')`, [PHONES[a], PHONES[b]]);
+const unlink = () => t.sql('delete from tab.partner_links');
+const seedPlace = async (name, extra = {}) => (await t.sql(`insert into tab.restaurants (city_id, name, is_seed, cuisine, michelin, price_level, closed) values ($1, $2, true, $3, $4, $5, $6) returning id`, [city, name, extra.cuisine || '', extra.michelin || null, extra.price || null, !!extra.closed]))[0].id;
+// Each test starts with no visits, no links, one shared place.
+async function fresh({ linked = true } = {}) {
+  for (const x of ['visits', 'restaurants', 'partner_links', 'wants', 'bills', 'user_cities']) await t.sql(`delete from tab.${x}`);
+  t.backend.files.clear();
+  shared = await seedPlace('Kaya');
+  if (linked) await link();
+}
+const visit = (extra = {}) => ({ restaurant_id: shared, visited_on: '2026-05-01', people: ['me', 'partner'], currency: 'USD', rating: {}, dishes: [], receipt_paths: [], ...extra });
+const dish = (name, rating = {}, extra = {}) => ({ name, price: 10, quantity: 1, rating, ...extra });
+async function upload(who, kind = 'photo') { const slot = await good(who, 'guide_upload', { kind }); assert.equal((await t.upload(slot)).status, 200); return slot.path; }
+async function makeBill(owner, guests = [], extra = {}) {
+  const b = { name: 'Kaya', tip_percentage: 20, tax_items: '[{"label":"Tax","amount":4.1}]', ...extra };
+  const cols = Object.keys(b);
+  const id = (await t.sql(`insert into tab.bills (created_by_phone, created_by_name, ${cols}) values ($1, 'x', ${cols.map((_, i) => '$' + (i + 2))}) returning id`, [PHONES[owner], ...Object.values(b)]))[0].id;
+  for (const g of guests) await t.sql(`insert into tab.guests (bill_id, name, phone) values ($1, 'x', $2)`, [id, PHONES[g]]);
+  await t.sql(`insert into tab.items (bill_id, name, price, quantity, discount, position) values ($1, 'Inasal', 28, 1, 3, 0), ($1, 'Beer', 6, 1, 0, 1), ($1, 'Beer', 6, 2, 0, 2)`, [id]);
+  await t.sql(`update tab.bills set receipt_urls = $2 where id = $1`, [id, [`${id}/1.jpg`]]);
+  t.backend.files.set(`${id}/1.jpg`, { body: 'x', type: 'image/jpeg' });
+  return id;
+}
+
+test('every op needs an account', async () => {
+  for (const op of ['guide_home', 'cities_list', 'city_add', 'cities_set', 'places_search', 'place_get', 'place_save', 'place_want', 'visit_get', 'visit_save', 'visit_delete', 'visit_from_bill', 'guide_upload', 'photo_add', 'photo_remove', 'tonight']) {
+    assert.equal((await t.api(null, op)).status, 401, op);
+  }
+});
+
+test('partner sees everything from their own side; a stranger sees and changes nothing', async () => {
+  await fresh();
+  const photo = await upload('alex');
+  const { id } = await good('alex', 'visit_save', visit({ people: ['me'], rating: { me: { score: 9, note: 'secret spot', note_private: true, again: true } }, dishes: [dish('Laing', { me: { score: 7 } }, { photo_paths_add: [photo] })] }));
+  const seen = await good('sam', 'visit_get', { id });
+  assert.deepEqual(seen.people, ['partner']);
+  assert.deepEqual(seen.rating, { me: null, partner: { score: 9, note: 'secret spot', note_private: true, again: true, entered_by_other: false } });
+  assert.equal(seen.can_delete, false); assert.equal(seen.dishes[0].photos[0].mine, false);
+  const place = await good('sam', 'place_get', { id: shared });
+  assert.equal(place.scores.partner, 9); assert.equal(place.dishes[0].rating.partner.score, 7); assert.equal(place.visits.length, 1);
+
+  const stranger = await good('pat', 'place_get', { id: shared });
+  assert.deepEqual([stranger.visits, stranger.photos, stranger.dishes, stranger.scores], [[], [], [], { me: null, partner: null }]);
+  assert.equal((await good('pat', 'guide_home', { city_id: city })).been.length, 0);
+  await fails(404, 'visit_not_found', 'pat', 'visit_get', { id });
+  await fails(404, 'visit_not_found', 'pat', 'visit_save', { ...visit(), id, people: ['me'] });
+  await fails(404, 'visit_not_found', 'pat', 'visit_delete', { id });
+  await fails(403, 'not_yours', 'sam', 'visit_delete', { id });
+  await fails(404, null, 'pat', 'photo_remove', { id: seen.dishes[0].photos[0].id });
+  await fails(404, null, 'sam', 'photo_remove', { id: seen.dishes[0].photos[0].id });
+});
+
+test('unlinking: shared visits stay with both, solo visits go, private notes close', async () => {
+  await fresh();
+  const both = (await good('alex', 'visit_save', visit({ rating: { me: { score: 9, note: 'mine only', note_private: true } }, dishes: [dish('Laing', { me: { score: 8 } })] }))).id;
+  const laing = (await good('sam', 'visit_get', { id: both })).dishes[0].id;
+  await good('sam', 'visit_save', { id: both, rating: { me: { score: 4 } }, dishes: [{ id: laing, name: 'Laing', price: 10, quantity: 1 }] });
+  const solo = (await good('sam', 'visit_save', visit({ people: ['me'], visited_on: '2026-06-01', rating: { me: { score: 10 } } }))).id;
+  await unlink();
+  await fails(404, null, 'alex', 'visit_get', { id: solo });
+  const a = await good('alex', 'visit_get', { id: both }), s = await good('sam', 'visit_get', { id: both });
+  assert.equal(a.rating.me.score, 9); assert.equal(a.rating.partner.score, 4); assert.deepEqual(a.people, ['me', 'partner']);
+  assert.equal(s.rating.partner.score, 9); assert.equal(s.rating.partner.note, null);
+  assert.equal(s.dishes[0].rating.partner.score, 8);
+  assert.equal((await good('alex', 'place_get', { id: shared })).visits.length, 1);
+  // Still editable, but no longer able to rate for the other or take them off.
+  const r = await good('alex', 'visit_save', { id: both, people: ['me'], rating: { me: { score: 3 }, partner: { score: 1 } } });
+  assert.deepEqual(r.skipped, ['restaurant']);
+  assert.deepEqual((await good('sam', 'visit_get', { id: both })).people, ['me', 'partner']);
+  assert.equal((await good('sam', 'visit_get', { id: both })).rating.me.score, 4);
+  await fails(400, 'no_partner', 'alex', 'visit_save', visit());
+
+  // A new partner of Alex sees Alex's side only, and never Sam's rating.
+  await link('alex', 'kim');
+  const k = await good('kim', 'visit_get', { id: both });
+  assert.deepEqual([k.people, k.rating.me, k.rating.partner.score], [['partner'], null, 3]);
+  assert.equal((await good('alex', 'guide_home', { city_id: city })).been[0].scores.partner, null);
+  assert.equal((await good('alex', 'visit_get', { id: both })).partner_name, 'Sam');
+  // Saving what was read does not add Kim to an evening with Sam.
+  await good('alex', 'visit_save', { id: both, people: ['me', 'partner'] });
+  assert.equal((await t.sql('select count(*)::int n from tab.visit_people where visit_id = $1', [both]))[0].n, 2);
+});
+
+test('rating for a partner: labelled, replaced by their own, never written over it', async () => {
+  await fresh();
+  const { id, skipped } = await good('alex', 'visit_save', visit({ rating: { me: { score: 9 }, partner: { score: 6, note: 'I think' } }, dishes: [dish('Laing', { partner: { score: 5 } })] }));
+  assert.deepEqual(skipped, []);
+  let s = await good('sam', 'visit_get', { id });
+  assert.equal(s.rating.me.entered_by_other, true); assert.equal(s.rating.me.score, 6);
+  const laing = s.dishes[0].id, keep = extra => [{ id: laing, name: 'Laing', price: 10, quantity: 1, ...extra }];
+  assert.deepEqual((await good('alex', 'visit_save', { id, rating: { partner: { score: 7 } } })).skipped, []); // still Alex's guess
+  await good('sam', 'visit_save', { id, rating: { me: { score: 4 } }, dishes: keep({ rating: { me: { score: 2 } } }) });
+  s = await good('sam', 'visit_get', { id });
+  assert.deepEqual([s.rating.me.score, s.rating.me.note, s.rating.me.entered_by_other], [4, 'I think', false]);
+  const again = await good('alex', 'visit_save', { id, rating: { partner: { score: 10 } }, dishes: keep({ rating: { partner: { score: 10 } } }) });
+  assert.deepEqual(again.skipped, ['restaurant', 'Laing']);
+  // Clearing it is not possible either, and sending it back unchanged is not reported.
+  assert.deepEqual((await good('alex', 'visit_save', { id, rating: { partner: { score: null, note: null, again: null } } })).skipped, ['restaurant']);
+  assert.deepEqual((await good('alex', 'visit_save', { id, rating: { partner: s.rating.me } })).skipped, []);
+  s = await good('sam', 'visit_get', { id });
+  assert.deepEqual([s.rating.me.score, s.dishes[0].rating.me.score, s.rating.partner.score], [4, 2, 9]);
+});
+
+test('omitted ratings stay, an empty one deletes only my own row', async () => {
+  await fresh();
+  const { id } = await good('alex', 'visit_save', visit({ rating: { me: { score: 9, note: 'x' }, partner: { score: 5 } } }));
+  await good('alex', 'visit_save', { id, visited_on: '2026-05-02' });
+  await good('alex', 'visit_save', { id, rating: { me: null } });
+  assert.equal((await good('alex', 'visit_get', { id })).rating.me.score, 9);
+  await good('alex', 'visit_save', { id, rating: { me: { score: null, note: '', again: null } } });
+  const x = await good('alex', 'visit_get', { id });
+  assert.equal(x.rating.me, null); assert.equal(x.rating.partner.score, 5); assert.equal(x.visited_on, '2026-05-02');
+});
+
+test('partner edits a visit they were not at: "partner" is the one who was', async () => {
+  await fresh();
+  const { id } = await good('alex', 'visit_save', visit({ people: ['me'], rating: { me: { score: 9 } } }));
+  await good('sam', 'visit_save', { id, people: ['partner'], total: 50, dishes: [dish('Halo-halo', { partner: { score: 8 } })] });
+  let a = await good('alex', 'visit_get', { id });
+  assert.deepEqual([a.people, a.total, a.rating.me.score, a.dishes[0].rating.me.score, a.dishes[0].rating.me.entered_by_other], [['me'], 50, 9, 8, true]);
+  await fails(400, 'not_there', 'sam', 'visit_save', { id, people: ['partner'], rating: { me: { score: 5 } } });
+  await good('sam', 'visit_save', { id, people: ['me', 'partner'], rating: { me: { score: 5 } } });
+  a = await good('alex', 'visit_get', { id });
+  assert.deepEqual([a.people, a.rating.partner.score], [['me', 'partner'], 5]);
+  // Alex cannot take Sam off now that Sam rated it; Sam can.
+  await good('alex', 'visit_save', { id, people: ['me'] });
+  assert.deepEqual((await good('alex', 'visit_get', { id })).people, ['me', 'partner']);
+  await good('sam', 'visit_save', { id, people: ['partner'] });
+  a = await good('alex', 'visit_get', { id });
+  assert.deepEqual([a.people, a.rating.partner], [['me'], null]);
+});
+
+test('two people saving the same visit at once both survive', async () => {
+  await fresh();
+  const { id } = await good('alex', 'visit_save', visit({ dishes: [dish('Laing'), dish('Kinilaw')] }));
+  for (let round = 1; round <= 8; round++) {
+    const dishes = (await good('alex', 'visit_get', { id })).dishes, s = who => (round + who) % 10 + 1;
+    const body = (me, partner) => ({ id, rating: { me: { score: me }, partner: { score: partner } }, dishes: dishes.map(d => ({ id: d.id, name: d.name, price: 1, quantity: 1, rating: { me: { score: me } } })) });
+    await Promise.all([good('alex', 'visit_save', body(s(0), 1)), good('sam', 'visit_save', body(s(4), 1))]);
+    const x = await good('alex', 'visit_get', { id });
+    assert.deepEqual([x.rating.me.score, x.rating.partner.score], [s(0), s(4)]);
+    for (const d of x.dishes) assert.deepEqual([d.rating.me.score, d.rating.partner.score], [s(0), s(4)]);
+  }
+});
+
+test('dishes left out are removed, unless the other person rated or photographed them', async () => {
+  await fresh();
+  const mine = await upload('alex'), theirs = await upload('sam');
+  const { id } = await good('alex', 'visit_save', visit({ dishes: [dish('One', {}, { photo_paths_add: [mine] }), dish('Two'), dish('Three'), dish('Four', { partner: { score: 3 } })] }));
+  const d = (await good('sam', 'visit_get', { id })).dishes, back = x => ({ id: x.id, name: x.name, price: 10, quantity: 1 });
+  await good('sam', 'visit_save', { id, dishes: [back(d[0]), { ...back(d[1]), rating: { me: { score: 6 } } }, { ...back(d[2]), photo_paths_add: [theirs] }, back(d[3])] });
+  await good('alex', 'visit_save', { id, dishes: [dish('Five')] });
+  assert.deepEqual((await good('alex', 'visit_get', { id })).dishes.map(x => x.name).sort(), ['Five', 'Three', 'Two']);
+  assert.ok(!t.backend.files.has(mine)); assert.ok(t.backend.files.has(theirs));
+  // Leaving dishes out of the request changes none; a dish id from another visit makes a new dish.
+  await good('alex', 'visit_save', { id, tip: 1 });
+  assert.equal((await good('alex', 'visit_get', { id })).dishes.length, 3);
+  const other = (await good('alex', 'visit_save', visit({ people: ['me'], dishes: [{ ...dish('Stolen'), id: d[1].id }] }))).id;
+  assert.notEqual((await good('alex', 'visit_get', { id: other })).dishes[0].id, d[1].id);
+});
+
+test('photos and receipts: only my own uploads or the linked bill; files are cleaned up', async () => {
+  await fresh();
+  const p1 = await upload('alex'), p2 = await upload('alex'), r1 = await upload('alex', 'receipt'), foreign = await upload('pat'), sams = await upload('sam');
+  assert.match(p1, /^guide\/p[0-9a-f]{12}\/[0-9a-f-]{36}\.jpg$/);
+  const billId = await makeBill('pat');
+  for (const path of [foreign, sams, `${billId}/1.jpg`, p1.replace(/[^/]+$/, '../' + foreign.split('/').slice(1).join('/')), p1 + '/x.jpg', 'guide/x.jpg', 7, null]) {
+    await fails(400, 'bad_path', 'alex', 'visit_save', visit({ photo_paths_add: [path] }));
+    await fails(400, 'bad_path', 'alex', 'visit_save', visit({ receipt_paths: [path] }));
+    await fails(400, 'bad_path', 'alex', 'visit_save', visit({ dishes: [dish('x', {}, { photo_paths_add: [path] })] }));
+    await fails(400, 'bad_path', 'alex', 'photo_add', { restaurant_id: shared, paths: [path] });
+  }
+  assert.equal((await t.sql('select count(*)::int n from tab.visits'))[0].n, 0);
+  const { id } = await good('alex', 'visit_save', visit({ photo_paths_add: [p1, p1], receipt_paths: [r1] }));
+  let x = await good('sam', 'visit_get', { id });
+  assert.equal(x.photos.length, 1); assert.equal(x.receipts[0].path, r1); assert.match(x.receipts[0].url, /^http/);
+  // Sam saves with the receipt already there, plus one of their own; cannot remove Alex's photo.
+  await good('sam', 'visit_save', { id, receipt_paths: [r1, sams], photo_ids_remove: [x.photos[0].id] });
+  x = await good('alex', 'visit_get', { id });
+  assert.equal(x.receipts.length, 2); assert.equal(x.photos.length, 1);
+  await good('alex', 'visit_save', { id, receipt_paths: [r1], photo_ids_remove: [x.photos[0].id], photo_paths_add: [p2] });
+  assert.ok(!t.backend.files.has(sams)); assert.ok(!t.backend.files.has(p1));
+  await good('alex', 'photo_add', { restaurant_id: shared, paths: [await upload('alex')] });
+  const place = await good('sam', 'place_get', { id: shared });
+  assert.equal(place.photos.length, 2); assert.ok(place.photo_url);
+  const loose = (await good('alex', 'place_get', { id: shared })).photos.find(p => p.mine);
+  await good('alex', 'photo_remove', { id: loose.id });
+  await good('alex', 'visit_delete', { id });
+  assert.ok(!t.backend.files.has(p2)); assert.ok(!t.backend.files.has(r1));
+  await fails(404, null, 'alex', 'visit_get', { id });
+  await fails(404, null, 'alex', 'photo_add', { restaurant_id: crypto.randomUUID(), paths: [await upload('alex')] });
+});
+
+test('a visit from a bill: money, dishes, guess, one visit per bill', async () => {
+  await fresh();
+  const bill = await makeBill('alex', ['sam'], { name: 'Dinner at Kayá', discount_amount: 2 });
+  await fails(403, 'not_on_bill', 'pat', 'visit_from_bill', { bill_id: bill });
+  await fails(403, 'not_on_bill', 'pat', 'visit_save', visit({ people: ['me'], bill_id: bill }));
+  const f = await good('sam', 'visit_from_bill', { bill_id: bill });
+  assert.deepEqual([f.subtotal, f.tax, f.tip, f.total], [41, 4.1, 9.2, 54.3]);
+  assert.deepEqual(f.dishes, [{ name: 'Inasal', price: 25, quantity: 1 }, { name: 'Beer', price: 6, quantity: 3 }]);
+  assert.equal(f.restaurant_guess.id, shared); assert.equal(f.existing_visit_id, null);
+  await t.sql('update tab.bills set tax_included = true where id = $1', [bill]);
+  assert.equal((await good('alex', 'visit_from_bill', { bill_id: bill })).tax, 0);
+
+  // Both save it at the same moment: one visit, both ratings.
+  const save = score => visit({ bill_id: bill, receipt_paths: f.receipt_paths, rating: { me: { score } }, dishes: f.dishes.map(d => ({ ...d, rating: { me: { score } } })) });
+  const [a, s] = await Promise.all([good('alex', 'visit_save', save(9)), good('sam', 'visit_save', save(4))]);
+  assert.equal(a.id, s.id);
+  const x = await good('alex', 'visit_get', { id: a.id });
+  assert.deepEqual([x.rating.me.score, x.rating.partner.score, x.dishes.length, x.bill_id], [9, 4, 2, bill]);
+  for (const d of x.dishes) assert.deepEqual([d.rating.me.score, d.rating.partner.score], [9, 4]);
+  assert.equal((await good('alex', 'visit_save', save(8))).id, a.id);
+  assert.equal((await good('sam', 'visit_from_bill', { bill_id: bill })).existing_visit_id, a.id);
+  assert.equal((await t.sql('select count(*)::int n from tab.visits'))[0].n, 1);
+  await good('alex', 'visit_delete', { id: x.id }).catch(() => good('sam', 'visit_delete', { id: x.id }));
+  assert.ok(t.backend.files.has(`${bill}/1.jpg`)); // the bill keeps its receipt
+});
+
+test('a partner who is not on the bill sees the receipt but not the bill, and cannot drop the link by saving', async () => {
+  await fresh();
+  const bill = await makeBill('alex');
+  const { id } = await good('alex', 'visit_save', visit({ people: ['me'], bill_id: bill, receipt_paths: [`${bill}/1.jpg`] }));
+  const x = await good('sam', 'visit_get', { id });
+  assert.equal(x.bill_id, null); assert.equal(x.receipts.length, 1);
+  await good('sam', 'visit_save', { id, bill_id: null, receipt_paths: x.receipts.map(r => r.path), tip: 3 });
+  const y = await good('alex', 'visit_get', { id });
+  assert.deepEqual([y.bill_id, y.receipts.length, y.tip], [bill, 1, 3]);
+  await fails(403, 'not_on_bill', 'sam', 'visit_save', visit({ people: ['me'], bill_id: bill }));
+});
+
+test('added places: mine and my partner\'s only, edits, reuse, web address', async () => {
+  await fresh();
+  const body = { city_id: city, name: "Lola's", cuisine: 'Home', neighborhood: '', price_level: 2, address: '', website: 'lolas.example', phone: '' };
+  const { id } = await good('alex', 'place_save', body);
+  assert.equal((await good('sam', 'place_get', { id })).website, 'https://lolas.example/');
+  assert.equal((await good('sam', 'places_search', { city_id: city, q: 'lolas' })).rows[0].mine, true);
+  await good('sam', 'place_save', { ...body, id, cuisine: 'Filipino' });
+  assert.equal((await good('sam', 'place_save', { ...body, name: 'LOLAS' })).id, id);
+  await fails(404, null, 'pat', 'place_get', { id });
+  await fails(404, null, 'pat', 'place_want', { id, want: true });
+  await fails(404, null, 'pat', 'place_save', { ...body, id });
+  await fails(404, null, 'pat', 'visit_save', visit({ people: ['me'], restaurant_id: id }));
+  await fails(403, 'not_yours', 'alex', 'place_save', { ...body, id: shared });
+  await fails(400, 'bad_website', 'alex', 'place_save', { ...body, name: 'x', website: 'javascript:alert(1)' });
+  assert.equal((await good('pat', 'places_search', { city_id: city })).total, 1);
+  // Saved from a shared list = a want row: then it is visible.
+  await t.sql('insert into tab.wants (phone, restaurant_id) values ($1, $2)', [PHONES.pat, id]);
+  assert.equal((await good('pat', 'place_get', { id })).mine, false);
+  await unlink();
+  await fails(404, null, 'sam', 'place_get', { id });
+  await t.sql(`insert into tab.restaurants (city_id, name, created_by) select $1, 'P' || n, $2 from generate_series(1, 199) n`, [city, PHONES.alex]);
+  await fails(400, 'too_many', 'alex', 'place_save', { ...body, name: 'One more' });
+});
+
+test('home: disagreements, latest score wins, wants, top', async () => {
+  await fresh();
+  const zaru = await seedPlace('Zaru'), capa = await seedPlace('Capa', { michelin: 'one' });
+  await seedPlace('Gone', { closed: true });
+  await good('alex', 'visit_save', visit({ visited_on: '2026-01-01', rating: { me: { score: 2 }, partner: { score: 9 } }, dishes: [dish('Kinilaw', { me: { score: 9 }, partner: { score: 3 } }), dish('Laing', { me: { score: 7 }, partner: { score: 5 } })] }));
+  await good('alex', 'visit_save', visit({ visited_on: '2026-03-01', rating: { me: { score: 8 } }, dishes: [dish('KINILAW', { me: { note: 'again' } })] }));
+  await good('sam', 'visit_save', visit({ restaurant_id: zaru, rating: { me: { score: 5 }, partner: { score: 8 } } }));
+  await good('sam', 'place_want', { id: capa, want: true });
+  const h = await good('alex', 'guide_home');
+  assert.equal(h.city.id, city); assert.equal(h.partner.name, 'Sam');
+  assert.deepEqual(h.disagree.map(d => [d.restaurant, d.dish, d.scores.me, d.scores.partner, d.gap]), [['Kaya', 'KINILAW', 9, 3, 6], ['Zaru', null, 8, 5, 3]]);
+  assert.equal(h.top.name, 'Kaya'); assert.deepEqual(h.top.scores, { me: 8, partner: 9 }); assert.equal(h.top.visits_count, 2);
+  assert.deepEqual(h.been.map(b => b.name), ['Zaru', 'Kaya']);
+  assert.deepEqual(h.want.map(b => [b.name, b.want]), [['Capa', { me: false, partner: true }]]);
+  assert.equal(h.catalog_count, 3);
+  const night = await good('alex', 'tonight', { city_id: city });
+  assert.deepEqual(night.map(n => [n.place.name, n.reason]), [['Capa', 'Sam wants to try it'], ['Kaya', 'You both loved it: 8 and 9']]);
+  // Going there takes it off the list.
+  await good('sam', 'visit_save', visit({ restaurant_id: capa, people: ['me'] }));
+  assert.equal((await good('sam', 'guide_home')).want.length, 0);
+  // Someone brand new still gets a city to look at.
+  assert.equal((await good('pat', 'guide_home')).city.id, city);
+});
+
+test('search: filters, accents, pages', async () => {
+  await fresh();
+  await seedPlace('Café Ólé & Co.', { cuisine: 'Spanish', price: 2, michelin: 'bib' });
+  await t.sql(`insert into tab.restaurants (city_id, name, is_seed, price_level) select $1, 'Spot ' || lpad(n::text, 4, '0'), true, 1 from generate_series(1, 1200) n`, [city]);
+  const find = async a => await good('alex', 'places_search', { city_id: city, ...a });
+  assert.deepEqual((await find({ q: 'cafe ole and' })).rows.map(r => r.name), ['Café Ólé & Co.']);
+  assert.equal((await find({ michelin: true })).total, 1); assert.equal((await find({ price: [2, 3] })).total, 1);
+  assert.equal((await find({ cuisine: 'spanish' })).total, 1); assert.deepEqual((await find({})).cuisines, ['Spanish']);
+  const [p1, p2] = [await find({ q: 'spot' }), await find({ q: 'spot', offset: 30 })];
+  assert.equal(p1.total, 1200); assert.equal(p1.rows.length, 30); assert.equal(p2.rows[0].name, 'Spot 0031');
+  await good('alex', 'place_want', { id: shared, want: true });
+  assert.equal((await find({ status: 'want' })).total, 1); assert.equal((await find({ status: 'new' })).total, 1201);
+  await good('alex', 'place_want', { id: shared, want: false });
+  assert.equal((await find({ status: 'want' })).total, 0);
+  assert.equal((await good('alex', 'cities_list'))[0].count, 1202);
+});
+
+test('cities: reuse, order, private until used', async () => {
+  await fresh();
+  assert.equal((await good('alex', 'city_add', { name: 'testville', region: 'fl' })).id, city);
+  const both = await Promise.all([good('alex', 'city_add', { name: 'São Paulo', region: 'Brazil' }), good('alex', 'city_add', { name: 'são paulo', region: 'brazil' })]);
+  assert.equal(both[0].id, both[1].id);
+  await good('alex', 'cities_set', { ids: [both[0].id, city] });
+  assert.deepEqual((await good('alex', 'cities_list')).map(c => [c.name, c.mine]), [['São Paulo', true], ['Testville', true]]);
+  assert.deepEqual((await good('pat', 'cities_list')).map(c => [c.name, c.mine]), [['Testville', false]]);
+  await good('alex', 'cities_set', { ids: [city] });
+  assert.deepEqual((await good('alex', 'guide_home')).cities.map(c => c.name), ['Testville']);
+  await fails(400, null, 'alex', 'city_add', { name: '%' });
+  await fails(404, null, 'alex', 'cities_set', { ids: [crypto.randomUUID()] });
+});
+
+test('bad input is refused and leaves nothing behind', async () => {
+  await fresh();
+  const bads = [
+    { visited_on: '2026-02-30' }, { visited_on: '2999-01-01' }, { visited_on: null }, { people: [] }, { people: ['alex'] }, { people: undefined }, { currency: 'usd' }, { total: -1 },
+    { rating: { me: { score: 11 } } }, { rating: { me: { score: 5.5 } } }, { rating: { me: { score: '5' } } }, { rating: { me: { note: 'x'.repeat(1001) } } }, { rating: { me: [] } },
+    { dishes: Array(41).fill(dish('x')) }, { dishes: [dish('')] }, { dishes: 'x' }, { people: ['me'], rating: { partner: { score: 5 } } }, { restaurant_id: 'x' }, { bill_id: 'x' },
+  ];
+  for (const b of bads) await fails(400, null, 'alex', 'visit_save', visit(b));
+  await fails(404, null, 'alex', 'visit_save', visit({ restaurant_id: crypto.randomUUID() }));
+  assert.equal((await t.sql('select count(*)::int n from tab.visits'))[0].n, 0);
+  await good('alex', 'visit_save', visit({ rating: { me: { note: "O'Brien <b>é</b>" } }, dishes: Array.from({ length: 40 }, (_, i) => dish('d' + i, { me: { score: 5 } })) }));
+});
+
+test('a long history is read in full (more than 1000 rows)', async () => {
+  await fresh();
+  await t.sql(`with v as (insert into tab.visits (restaurant_id, created_by, visited_on) select $1, $2, date '2020-01-01' + n from generate_series(1, 130) n returning id),
+    p as (insert into tab.visit_people select id, $2 from v), d as (insert into tab.dishes (visit_id, name) select id, 'Dish ' || n from v, generate_series(1, 12) n returning id, visit_id)
+    insert into tab.ratings (visit_id, dish_id, phone, score, entered_by) select d.visit_id, d.id, $2, 6, $2 from d`, [shared, PHONES.alex]);
+  const p = await good('sam', 'place_get', { id: shared });
+  assert.equal(p.visits.length, 130); assert.ok(p.visits.every(x => x.dishes_count === 12)); assert.equal(p.dishes.length, 12);
+});
