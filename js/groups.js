@@ -1,7 +1,7 @@
 // ============================================================
 // TAB — Groups
 // Data access for groups, members, expenses, and splits.
-// Depends on: Api (js/api.js). Every call is authorized server-side
+// Depends on: Api (js/api.js), Balance (js/balance.js) for the pages that show bills. Every call is authorized server-side
 // (group membership / creator / invite token) — see lib/tab/ops/groups.js.
 // ============================================================
 
@@ -104,33 +104,21 @@ const Groups = (() => {
             amount: getPersonShare(g.phone, claims, items, guests, bill),
           }));
         } else if (participants) {
-          const n = participants.length;
-          const share = n > 0 ? (bill.grand_total || 0) / n : 0;
-          memberShares = participants.map(phone => ({ phone, amount: share }));
+          memberShares = Balance.splitCents(bill.grand_total, participants.map(() => 1)).map((amount, i) => ({ phone: participants[i], amount }));
         } else {
           memberShares = [];
         }
 
-        // Multi-payer support: bills.payers JSONB [{phone, amount}] is what the
-        // Bill Payers UI actually writes. Normalize to billPayers [{phone, amount}].
-        // Null amounts → split the grand total equally among the listed payers.
-        let billPayers;
-        if (Array.isArray(bill.payers) && bill.payers.length > 0) {
-          const withAmounts = bill.payers.filter(p => p.phone && p.amount != null && p.amount > 0);
-          if (withAmounts.length === bill.payers.length) {
-            billPayers = bill.payers.map(p => ({ phone: p.phone, amount: p.amount }));
-          } else {
-            const listed = bill.payers.filter(p => p.phone);
-            const each = listed.length > 0 ? (bill.grand_total || 0) / listed.length : 0;
-            billPayers = listed.map(p => ({ phone: p.phone, amount: p.amount != null ? p.amount : each }));
-          }
-        } else {
-          const paidBy = bill.paid_by_phone || bill.created_by_phone;
-          billPayers = [{ phone: paidBy, amount: bill.grand_total || 0 }];
-        }
+        // Who fronted the money. A payer listed without an amount paid an equal part of whatever the others did not.
+        const listed = (Array.isArray(bill.payers) ? bill.payers : []).filter(p => p?.phone);
+        const known  = listed.reduce((s, p) => s + (p.amount || 0), 0);
+        const blanks = listed.filter(p => p.amount == null).length;
+        const each   = blanks ? Math.max(0, (bill.grand_total || 0) - known) / blanks : 0;
+        const billPayers = listed.length
+          ? listed.map(p => ({ phone: p.phone, amount: p.amount ?? each }))
+          : [{ phone: bill.paid_by_phone || bill.created_by_phone, amount: bill.grand_total || 0 }];
 
-        const paidBy = billPayers[0]?.phone || bill.created_by_phone;
-        return { ...bill, paid_by_phone: paidBy, memberShares, billPayers };
+        return { ...bill, paid_by_phone: billPayers[0].phone, memberShares, billPayers };
     });
   }
 
@@ -148,7 +136,7 @@ const Groups = (() => {
   }
 
   async function addSettlement(groupId, settlement) {
-    // settlement: { paid_by, paid_to, amount, currency, method, note }
+    // settlement: { paid_by, paid_to, amount, currency, method, note } - amount in the currency actually paid
     const { data, error } = await Api.call('settlement_add', { group_id: groupId, settlement });
     if (error) return { error };
     return { data };
@@ -160,6 +148,12 @@ const Groups = (() => {
     return { data: data || [] };
   }
 
+  async function deleteSettlement(settlementId) {
+    const { error } = await Api.call('settlement_delete', { settlement_id: settlementId });
+    if (error) return { error };
+    return { data: true };
+  }
+
   async function addMember(groupId, phone, displayName) {
     // Re-adding an existing member updates their display name.
     const { error } = await Api.call('group_member_add', { id: groupId, phone, name: displayName });
@@ -168,10 +162,10 @@ const Groups = (() => {
   }
 
   async function removeMember(groupId, phone) {
-    // Server refuses (message 'has-activity') for members with a financial footprint —
+    // Refused (code 'has_activity', the message says why) for anyone with money in the group,
     // otherwise balances would silently change for everyone else.
     const { error } = await Api.call('group_member_remove', { id: groupId, phone });
-    if (error) return { error: error.message === 'has-activity' ? new Error('has-activity') : error };
+    if (error) return { error };
     return { data: true };
   }
 
@@ -209,6 +203,7 @@ const Groups = (() => {
     getRecap,
     addSettlement,
     getSettlements,
+    deleteSettlement,
     addMember,
     removeMember,
     closeGroup,

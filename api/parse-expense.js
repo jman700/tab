@@ -1,7 +1,7 @@
 // ============================================================
 // TAB — Natural-language expense parser
 // POST /api/parse-expense
-// Body: { text: "Maria paid $60 for gas, split with me and Leo", members: ["Antonio","Maria","Leo"] }
+// Body: { text: "Maria paid $60 for gas, split with me and Leo", members: ["Antonio","Maria","Leo"], me: "Antonio" }
 // Returns: { description, amount, currency, paid_by_name, participant_names, category, expense_date }
 // ============================================================
 
@@ -33,6 +33,13 @@ function rateLimited(ip) {
   return false;
 }
 
+export function systemPrompt(members, me) {
+  const typing = members.includes(me) ? `the person typing, ${JSON.stringify(me)}` : 'the person typing';
+  return `You parse casual descriptions of shared expenses into JSON. Group members: ${JSON.stringify(members)}. "me"/"I" refers to ${typing}. Return ONLY JSON:
+{"description":"Gas","amount":60,"currency":"USD","paid_by_name":"Maria","participant_names":["Maria","Antonio","Leo"],"category":"transport","expense_date":null}
+Rules: paid_by_name and participant_names MUST be exact names from the member list (best match). participant_names = who splits the cost, ALWAYS including the payer unless the text explicitly excludes them. If everyone splits or unspecified, use all members. category is one of food/groceries/transport/lodging/entertainment/other or null. expense_date only if a specific date is mentioned (YYYY-MM-DD). currency from symbols/context, default USD.`;
+}
+
 export default async function handler(req, res) {
   const allowedOrigin = resolveOrigin(req);
   res.setHeader('Access-Control-Allow-Origin', allowedOrigin || ALLOWED_ORIGINS[0]);
@@ -49,10 +56,10 @@ export default async function handler(req, res) {
   if (!signedIn) return res.status(401).json({ error: 'Sign in required' });
 
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-  if (rateLimited(ip)) return res.status(429).json({ error: 'Too fast — try again in a minute' });
+  if (rateLimited(ip)) return res.status(429).json({ error: 'Too many tries. Wait a minute and try again.' });
 
   try {
-    const { text, members } = req.body || {};
+    const { text, members, me } = req.body || {};
     if (!text || typeof text !== 'string' || text.length > 500) {
       return res.status(400).json({ error: 'Describe the expense in a sentence' });
     }
@@ -61,19 +68,17 @@ export default async function handler(req, res) {
     const response = await client.messages.create({
       model: 'claude-haiku-4-5-20251001',
       max_tokens: 400,
-      system: `You parse casual descriptions of shared expenses into JSON. Group members: ${JSON.stringify(memberList)}. "me"/"I" refers to the person typing (the first member unless obvious). Return ONLY JSON:
-{"description":"Gas","amount":60,"currency":"USD","paid_by_name":"Maria","participant_names":["Maria","Antonio","Leo"],"category":"transport","expense_date":null}
-Rules: paid_by_name and participant_names MUST be exact names from the member list (best match). participant_names = who splits the cost, ALWAYS including the payer unless the text explicitly excludes them. If everyone splits or unspecified, use all members. category is one of food/groceries/transport/lodging/entertainment/other or null. expense_date only if a specific date is mentioned (YYYY-MM-DD). currency from symbols/context, default USD.`,
+      system: systemPrompt(memberList, me),
       messages: [{ role: 'user', content: text }],
     });
 
     const raw = response.content.filter(b => b.type === 'text').map(b => b.text).join('');
     const match = raw.replace(/```(?:json)?/g, '').match(/\{[\s\S]*\}/);
-    if (!match) return res.status(422).json({ error: "Couldn't understand that — try rephrasing" });
+    if (!match) return res.status(422).json({ error: "Couldn't understand that. Try saying it another way." });
 
     const parsed = JSON.parse(match[0].replace(/,(\s*[}\]])/g, '$1'));
     const amount = Math.round((parseFloat(parsed.amount) || 0) * 100) / 100;
-    if (amount <= 0) return res.status(422).json({ error: "Couldn't find an amount — include one like '$60'" });
+    if (amount <= 0) return res.status(422).json({ error: "Couldn't find an amount. Include one, like $60." });
 
     return res.status(200).json({
       description:       String(parsed.description || 'Expense').slice(0, 100),
@@ -86,6 +91,6 @@ Rules: paid_by_name and participant_names MUST be exact names from the member li
     });
   } catch (err) {
     console.error('parse-expense error:', err);
-    return res.status(500).json({ error: "Couldn't parse that — fill in the form manually" });
+    return res.status(500).json({ error: "Couldn't read that. Fill in the form instead." });
   }
 }

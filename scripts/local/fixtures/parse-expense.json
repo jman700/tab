@@ -1,0 +1,1 @@
+{ "description": "Gas", "amount": 60, "currency": "USD", "paid_by_name": "Sam", "participant_names": ["Sam", "Alex"], "category": "transport", "expense_date": null }
