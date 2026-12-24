@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Tab — New Bill</title>
+  <title>New bill | Tab</title>
   <meta name="description" content="Create a new bill to split with your group." />
   <meta name="theme-color"  content="#B8872A" />
-  <meta property="og:title" content="Tab — New Bill" />
+  <meta property="og:title" content="New bill | Tab" />
   <meta property="og:description" content="Snap a receipt, claim your items, settle in one tap." />
   <meta property="og:image" content="https://tab-gray.vercel.app/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -24,7 +24,7 @@
 
 <header class="header">
   <div class="header-inner">
-    <a href="/dashboard.html" class="btn btn-ghost btn-sm">← Back</a>
+    <a href="/dashboard.html" class="btn btn-ghost btn-sm" id="back-link" style="margin-left:-12px;"><span data-icon="chevron-left"></span>Back</a>
     <a href="/dashboard.html" class="brand">
       <svg width="16" height="19" viewBox="0 0 30 36" fill="none" aria-hidden="true">
         <rect x="1.5" y="1.5" width="27" height="30" rx="3" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.5"/>
@@ -36,163 +36,114 @@
   </div>
 </header>
 
-<main class="container page" style="padding-top:24px;" id="main">
-  <h1 style="margin-bottom:6px;" id="page-title">New Bill</h1>
-  <p class="text-muted mb-16" style="font-size:14px;">Set up a bill to split with your group.</p>
+<!-- Shown instead of the form when this bill cannot be edited -->
+<main class="container page hidden" id="blocked">
+  <div class="error-state">
+    <div class="empty-icon" id="blocked-icon"></div>
+    <h1 style="font-size:32px;margin-bottom:8px;" id="blocked-title"></h1>
+    <p id="blocked-text"></p>
+    <div class="stack" style="margin-top:20px;">
+      <button type="button" class="btn btn-primary btn-full hidden" id="blocked-retry">Try again</button>
+      <a class="btn btn-secondary btn-full" id="blocked-link" href="/dashboard.html">Go to your bills</a>
+    </div>
+  </div>
+</main>
 
+<main class="container page" style="padding-top:28px;" id="main">
+  <h1 style="margin-bottom:6px;" id="page-title">New bill</h1>
+  <p class="text-muted mb-16" id="page-intro">Add a receipt, check the items, then share the link.</p>
 
-  <!-- Step 1: Bill Name -->
+  <div class="panel hidden mb-16" id="draft-note" role="status">
+    <p style="margin-bottom:10px;">This is the bill you had started. Photos need to be added again.</p>
+    <button type="button" class="btn btn-secondary btn-sm" id="draft-reset">Start over</button>
+  </div>
+
+  <!-- Step 1: name -->
   <div class="setup-section">
-    <h3><span class="step-num">1</span> Name this bill</h3>
-    <div class="field">
-      <input class="input" id="bill-name" type="text" placeholder="e.g. Dinner at Nobu, Antonio's Birthday" />
-    </div>
+    <h3><span class="step-num">1</span><label for="bill-name">Name this bill</label></h3>
+    <input class="input" id="bill-name" type="text" maxlength="200" placeholder="Dinner at Kaya" autocomplete="off" />
   </div>
 
-  <!-- Step 2: Receipt Upload -->
+  <!-- Step 2: receipt photos -->
   <div class="setup-section" id="upload-section">
-    <h3><span class="step-num">2</span> Upload receipt</h3>
+    <h3><span class="step-num">2</span>Add the receipt</h3>
     <label class="upload-area" id="upload-area">
-      <input type="file" id="receipt-input" accept="image/*"
-             style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;" />
-      <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></div>
-      <p>Tap to upload a receipt photo</p>
-      <span>Or a screenshot from DoorDash, Uber&nbsp;Eats, Grubhub…</span>
+      <input type="file" id="receipt-input" accept="image/*" multiple aria-label="Add receipt photos"
+             style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;" />
+      <span class="upload-icon" data-icon="camera" data-size="34"></span>
+      <p id="upload-label">Add receipt photos</p>
+      <span id="upload-hint">Long receipt? Add several photos. Screenshots from DoorDash or Uber Eats work too.</span>
     </label>
-    <p class="text-muted mt-8" style="font-size:12px;line-height:1.5;">
-      Screenshots work just as well as photos — delivery fees and any tip you already
-      paid get picked up automatically. On desktop you can paste one with
-      <kbd style="font-family:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:11px;">Ctrl/⌘ V</kbd>.
-    </p>
-    <p class="hidden mt-8" id="scan-source-note" style="font-size:12px;color:var(--accent-text);font-weight:500;"></p>
     <div class="photo-strip hidden" id="photo-strip"></div>
-    <img id="receipt-preview" class="upload-preview hidden" alt="Receipt" style="cursor:zoom-in;" onclick="openPhotoLightbox(this.src)" />
-    <button class="btn btn-primary btn-full mt-8 hidden" id="scan-btn">Scan Receipt →</button>
-    <button class="btn btn-secondary btn-sm mt-8 hidden" id="add-photo-btn">+ Add another photo</button>
-    <div class="processing hidden" id="processing-state">
-      <div class="spinner"></div>
-      Scanning receipt with AI…
-    </div>
-    <button class="btn btn-ghost btn-sm mt-8" id="skip-receipt-btn" style="color:var(--text-muted);font-size:13px;">Skip — add items manually</button>
+    <button type="button" class="btn btn-primary btn-full mt-12 hidden" id="scan-btn">Scan receipt</button>
+    <div class="processing hidden mt-12" id="processing-state" role="status"><div class="spinner"></div><span id="processing-text">Reading the receipt</span></div>
+    <div id="scan-note" class="mt-12" aria-live="polite"></div>
+    <button type="button" class="link mt-8" id="skip-receipt-btn">Skip and type the items</button>
   </div>
 
-  <!-- Step 3: Items -->
-  <div class="setup-section hidden" id="items-section">
-    <div class="section-head" style="margin-bottom:10px;">
-      <h3 style="margin:0;"><span class="step-num">3</span> Review items</h3>
-      <button class="btn btn-secondary btn-sm" id="add-item-btn">+ Add Item</button>
+  <div id="details" class="hidden">
+  <!-- Step 3: items -->
+  <div class="setup-section">
+    <h3><span class="step-num">3</span>Check the items</h3>
+    <div class="field" style="margin-bottom:18px;">
+      <label for="currency-select">Currency</label>
+      <select class="input" id="currency-select"></select>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-      <label for="currency-select" style="font-size:13px;color:var(--text-2);white-space:nowrap;flex-shrink:0;">Currency</label>
-      <select class="input" id="currency-select" style="flex:1;padding:6px 10px;font-size:13px;"></select>
-    </div>
-    <div class="items-table" id="items-table">
-      <div class="item-row header-row">
-        <span>Item</span>
-        <span>Qty</span>
-        <span>Price</span>
-        <span></span>
-      </div>
-    </div>
-    <div class="mt-8 text-muted" style="font-size:12px;">
-      Tap any field to edit. Price is per unit.
-    </div>
+    <div id="items-table"></div>
+    <button type="button" class="btn btn-secondary btn-full mt-16" id="add-item-btn"><span data-icon="plus"></span>Add an item</button>
   </div>
 
-  <!-- Step 4: Tax -->
-  <div class="setup-section hidden" id="tax-section">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <h3 style="margin:0;"><span class="step-num">4</span> Tax</h3>
-      <button class="btn btn-secondary btn-sm" id="add-tax-btn">+ Add Rate</button>
-    </div>
-    <div id="tax-rows-list"></div>
-    <p class="text-muted mt-4" style="font-size:12px;" id="tax-note"></p>
+  <!-- Step 4: tax and fees -->
+  <div class="setup-section">
+    <h3><span class="step-num">4</span>Tax and fees</h3>
+    <label class="check-row" style="margin-bottom:12px;"><input type="checkbox" id="tax-included" /><span>Tax is already in the prices</span></label>
+    <div id="tax-rows-list" class="stack"></div>
+    <button type="button" class="link mt-8" id="add-tax-btn"><span data-icon="plus" data-size="18"></span>Add a tax or fee</button>
   </div>
 
-  <!-- Step 5: Discount -->
-  <div class="setup-section hidden" id="discount-section">
-    <h3><span class="step-num">5</span> Discount</h3>
-    <div class="field">
-      <label for="discount-input">Whole-bill discount <span style="font-weight:400;font-size:11px;">(coupon, comp, etc.)</span></label>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span style="color:var(--text-muted);font-size:16px;">$</span>
-        <input class="input" id="discount-input" type="number" min="0" step="0.01" placeholder="0.00" style="max-width:140px;" />
-      </div>
-    </div>
+  <!-- Step 5: discount -->
+  <div class="setup-section">
+    <h3><span class="step-num">5</span><label for="discount-input">Discount on the whole bill</label></h3>
+    <input class="input" id="discount-input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" style="max-width:160px;" />
+    <p class="hint mt-8" id="discount-note"></p>
   </div>
 
-  <!-- Step 6: Tip -->
-  <div class="setup-section hidden" id="tip-section">
-    <h3><span class="step-num">6</span> Tip</h3>
-    <div class="tip-presets" id="tip-presets">
-      <button class="tip-btn" data-val="15">15%</button>
-      <button class="tip-btn" data-val="18">18%</button>
-      <button class="tip-btn active" data-val="20">20%</button>
-      <button class="tip-btn" data-val="0">No tip</button>
-      <button class="tip-btn" data-val="custom">Custom</button>
+  <!-- Step 6: tip -->
+  <div class="setup-section">
+    <h3><span class="step-num">6</span>Tip</h3>
+    <div class="tip-presets" id="tip-presets" role="group" aria-label="Tip">
+      <button type="button" class="tip-btn" data-tip="0">No tip</button>
+      <button type="button" class="tip-btn" data-tip="15">15%</button>
+      <button type="button" class="tip-btn" data-tip="18">18%</button>
+      <button type="button" class="tip-btn" data-tip="20">20%</button>
+      <button type="button" class="tip-btn" data-tip="custom">Other</button>
     </div>
-    <div class="tip-custom hidden" id="tip-custom-row" style="gap:10px;flex-wrap:wrap;">
-      <div class="toggle-group" style="flex-shrink:0;">
-        <button class="toggle-btn active" id="tip-type-pct">%</button>
-        <button class="toggle-btn" id="tip-type-fixed">$</button>
-      </div>
-      <input class="input" id="tip-custom-input" type="number" min="0" max="100" step="1" placeholder="%" style="max-width:90px;text-align:center;" />
-      <div class="toggle-group hidden" id="tip-currency-toggle" style="flex-shrink:0;">
-        <button class="toggle-btn active" id="tip-cur-local">Local</button>
-        <button class="toggle-btn" id="tip-cur-usd">USD $</button>
-      </div>
+    <div class="tip-custom hidden" id="tip-custom-row" style="flex-wrap:wrap;">
+      <div class="toggle-group" role="group" aria-label="Tip is in" id="tip-units"></div>
+      <input class="input" id="tip-custom-input" type="number" inputmode="decimal" min="0" step="0.01" aria-label="Tip" />
     </div>
-    <p class="text-muted mt-4 hidden" style="font-size:12px;" id="tip-usd-note"></p>
-    <p class="hidden mt-4" id="tip-detected-note" style="font-size:12px;color:var(--accent-text);font-weight:500;line-height:1.45;"></p>
-    <div style="margin-top:14px;">
-      <label class="label mb-8" style="display:block;">Split tip</label>
-      <div class="toggle-group">
-        <button class="toggle-btn active" data-val="proportional" id="split-proportional">Proportionally</button>
-        <button class="toggle-btn" data-val="equal" id="split-equal">Equally</button>
-      </div>
-      <p class="text-muted mt-8" style="font-size:12px;" id="tip-split-desc">
-        Each person's tip is proportional to their subtotal.
-      </p>
+    <p class="hint hidden" style="margin-bottom:12px;" id="tip-note"></p>
+    <div class="label" style="margin:6px 0 8px;" id="split-label">Split the tip</div>
+    <div class="toggle-group" role="group" aria-labelledby="split-label">
+      <button type="button" class="toggle-btn" data-split="proportional">By what they ordered</button>
+      <button type="button" class="toggle-btn" data-split="equal">Equally</button>
+    </div>
+    <p class="hint mt-8" id="tip-split-desc"></p>
+  </div>
+
+  <div class="totals-panel" id="totals-panel"></div>
+
+  <div id="group-block" class="setup-section hidden mt-16">
+    <h3 style="margin-bottom:12px;"><label for="bill-group-select">Add it to a group (optional)</label></h3>
+    <select class="input" id="bill-group-select"><option value="">No group</option></select>
+    <div class="hidden mt-16" id="group-participants-field">
+      <div class="label mb-8">Who was part of this bill?</div>
+      <div id="group-participants-list" class="stack"></div>
     </div>
   </div>
 
-  <!-- Totals -->
-  <div class="totals-panel hidden mt-4" id="totals-panel">
-    <div class="total-row">
-      <span class="label">Subtotal</span>
-      <span id="t-subtotal">—</span>
-    </div>
-    <div id="t-tax-rows"></div>
-    <div class="total-row hidden" id="t-discount-row">
-      <span class="label">Discount</span>
-      <span id="t-discount">—</span>
-    </div>
-    <div class="total-row">
-      <span class="label">Tip (<span id="t-tip-label">0%</span>)</span>
-      <span id="t-tip">—</span>
-    </div>
-    <div class="total-row total-final">
-      <span class="label">Total</span>
-      <span class="amount text-accent" id="t-total">—</span>
-    </div>
+  <button type="button" class="btn btn-primary btn-full btn-lg mt-16 mb-16" id="publish-btn">Save and share</button>
   </div>
-
-  <div class="field hidden mt-4" id="group-link-field">
-    <label for="bill-group-select">Link to Group <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:11px;">(optional)</span></label>
-    <select class="input" id="bill-group-select" style="padding:9px 12px;font-size:14px;cursor:pointer;">
-      <option value="">No group</option>
-    </select>
-  </div>
-
-  <div class="hidden" id="group-participants-field" style="margin-top:12px;">
-    <label class="label mb-8" style="display:block;">Who was part of this bill? <span style="font-weight:400;font-size:11px;">(select all that apply)</span></label>
-    <div id="group-participants-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-  </div>
-
-  <!-- Publish -->
-  <button class="btn btn-primary btn-full btn-lg hidden mt-4 mb-16" id="publish-btn">
-    Share Bill →
-  </button>
 </main>
 
 <script src="/js/vendor/supabase-2.58.0.js"></script>
@@ -201,826 +152,475 @@
 <script src="/js/api.js"></script>
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/receipt-scan.js"></script>
 <script src="/js/groups.js"></script>
 <script>
   const user = Auth.requireAuth();
-  if (!user) throw new Error('Not authenticated');
+  if (!user) throw new Error('Not signed in');
+
+  // /setup/<id> edits a bill, /setup?visit=<id> starts one from a visit in the guide, /setup starts an empty one.
+  const editId  = /^[0-9a-f-]{36}$/i.exec(getBillIdFromUrl() || '')?.[0] || null;
+  const visitId = editId ? null : new URLSearchParams(location.search).get('visit');
+  const DRAFT_KEY = 'tab_bill_draft', DRAFT_HOURS = 24, MAX_PHOTOS = 20;
+  const SOURCES = { doordash: 'DoorDash', ubereats: 'Uber Eats', grubhub: 'Grubhub', postmates: 'Postmates', deliveroo: 'Deliveroo', justeat: 'Just Eat', rappi: 'Rappi', ifood: 'iFood', instacart: 'Instacart', amazon: 'Amazon' };
 
   // ── State ────────────────────────────────────────────────
-  let billId              = crypto.randomUUID();
-  let photos              = []; // { file, previewUrl, scanned }
-  let existingReceiptUrls = [];
-  let items               = [];
-  let tipPct              = 20;
-  let tipIsFixed          = false;
-  let tipFixedAmt         = 0;
-  let tipInUsd            = false;
-  let tipUsdAmount        = 0;
-  let tipExchangeRate     = null; // local-per-USD rate (e.g. MXN per USD)
-  let tipSplitType        = 'proportional';
-  let taxRows             = []; // [{label, amount}]
-  let taxIncluded         = false;
-  let discountAmount      = 0;
-  let isEditMode          = false;
-  let originalItemIds     = []; // UUIDs of items as loaded from DB
-  let existingClaimsCount = 0;
-  let groupParticipants   = []; // phones of group members on this bill
-  let currencyCode        = 'USD';
+  const billId = editId || crypto.randomUUID();
+  // Everything typed. Amounts are in the bill's currency. tip.mode: 'pct' | 'local' (fixed amount) | 'usd' (fixed, in dollars)
+  const blank = () => ({ name: '', currency: 'USD', items: [], tax: [], taxIncluded: false, discount: 0,
+    tip: { mode: 'pct', pct: 20, local: 0, usd: 0, custom: false }, split: 'proportional', group: '', people: null, open: false });
+  let S = blank();
+  let photos = [];         // { file, url } new, or { url, saved: true } already on the bill; + scanned, error, path
+  let lastScan = null;     // what the scanner said last time, to add only what is new
+  let usdRate = null;      // bill currency per dollar for a tip in dollars; null = not asked yet, false = there is none
+  let dirty = false, saving = false, tried = false;
+  const touched = new Set(); // 'tax' | 'tip' | 'discount' | 'currency': changed by hand, so a scan leaves it alone
 
-  // ── Init ─────────────────────────────────────────────────
-  async function loadGroupOptions() {
-    const { data, error } = await Groups.getMyGroups(user.phone);
-    if (error) { console.warn('loadGroupOptions failed:', error); return; }
-    if (!data || data.length === 0) return;
-    const field = $('group-link-field');
-    const sel   = $('bill-group-select');
-    data.forEach(g => {
-      const opt = document.createElement('option');
-      opt.value       = g.id;
-      opt.textContent = g.name;
-      sel.appendChild(opt);
-    });
-    field.classList.remove('hidden');
+  const toggle = (id, on) => $(id).classList.toggle('hidden', !on);
+  const money  = n => fmtCurrency(n, S.currency);
+  const press  = (el, on) => { el.classList.toggle('active', on); el.setAttribute('aria-pressed', on); };
+  const newItem = (x = {}) => ({ name: '', price: 0, quantity: 1, discount: 0, note: '', ...x });
+  const kindOf = label => isTaxLabel(label) ? 'tax' : 'fee';
+
+  // The bill in the shape getBillTotals and the server use.
+  function asBill() {
+    const subtotal = S.items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const fixed = S.tip.mode === 'local' ? S.tip.local : S.tip.mode === 'usd' ? (usdRate ? Math.round(S.tip.usd * usdRate * 100) / 100 : S.tip.local) : 0;
+    return {
+      currency: S.currency, tip_split_type: S.split, tax_included: S.taxIncluded, discount_amount: S.discount,
+      tax_items: S.tax.filter(t => t.amount > 0).map(t => ({ label: t.label.trim() || 'Tax', amount: t.amount, kind: t.kind })),
+      tip_fixed_amount: fixed, tip_usd_amount: S.tip.mode === 'usd' ? S.tip.usd : 0,
+      tip_percentage: S.tip.mode === 'pct' ? S.tip.pct : subtotal > 0 ? fixed / subtotal * 100 : 0,
+    };
   }
+
+  // ── Start ────────────────────────────────────────────────
+  $('currency-select').innerHTML = CURRENCIES.map(c => `<option value="${c.code}">${c.code}, ${escHtml(c.name)}</option>`).join('');
 
   async function init() {
-    await loadGroupOptions();
-    try {
-      const pathId = getBillIdFromUrl();
-      const isEditId = pathId && !pathId.includes('.') && pathId !== 'setup';
-      if (isEditId) {
-        await loadExistingBill(pathId);
-      }
-    } catch (err) {
-      console.error('init error:', err);
-    }
-    bindEvents();
+    if (editId) return loadBill();
+    if (visitId) await loadVisit(); else restoreDraft();
+    render();
+    loadGroups();
   }
 
-  async function loadExistingBill(id) {
-    isEditMode = true;
-    billId     = id;
-    setText('page-title', 'Edit Bill');
-    $('publish-btn').textContent = 'Save Changes';
+  function blocked(iconName, title, text, { retry = false, link = '/dashboard.html', label = 'Go to your bills' } = {}) {
+    $('blocked-icon').innerHTML = icon(iconName, 38);
+    setText('blocked-title', title); setText('blocked-text', text);
+    $('blocked-link').href = link; setText('blocked-link', label);
+    toggle('blocked-retry', retry); toggle('main', false); toggle('blocked', true);
+  }
+  $('blocked-retry').addEventListener('click', () => location.reload());
 
-    const { data: loaded, error } = await Api.call('bill_load', { id });
-    const bill = loaded?.bill;
-    if (error || !bill) { showToast('Bill not found', 'error'); return; }
-    if (bill.created_by_phone !== user.phone) { navigateTo('/dashboard.html'); return; }
+  async function loadBill() {
+    setText('page-title', 'Edit bill'); setText('page-intro', 'People keep the items they have claimed.');
+    setText('publish-btn', 'Save changes');
+    document.title = 'Edit bill | Tab';
+    $('back-link').href = `/bill/${billId}`;
+    const { data, error } = await Api.call('bill_load', { id: billId });
+    const toBill = { link: `/bill/${billId}`, label: 'Open the bill' };
+    if (error?.code === 'bill_not_found') return blocked('circle-alert', 'This bill is not here', 'It may have been deleted.');
+    if (error) return blocked('circle-alert', 'The bill did not load', error.code === 'network' ? 'You seem to be offline. Check your connection and try again.' : 'Try again in a moment.', { retry: true });
+    const b = data.bill, mine = b.created_by_phone === user.phone;
+    const admin = !mine && (await Api.call('me')).data?.admin_unlocked;
+    if (!mine && !admin) return blocked('lock', 'Only the person who made this bill can edit it', `Ask ${b.created_by_name || 'them'} to make the change.`, toBill);
+    if (b.group_finalized) return blocked('lock', 'This bill is in a finalized group', 'Reopen the group to change its bills.', toBill);
+    if (b.status === 'closed') return blocked('lock', 'This bill is closed', 'Reopen it on the bill page to make changes.', toBill);
 
-    existingReceiptUrls = bill.receipt_urls || [];
-
-    $('bill-name').value = bill.name;
-    tipPct               = bill.tip_percentage || 20;
-    tipSplitType         = bill.tip_split_type || 'proportional';
-    taxIncluded          = bill.tax_included || false;
-    discountAmount       = bill.discount_amount || 0;
-    tipUsdAmount         = bill.tip_usd_amount || 0;
-    tipInUsd             = tipUsdAmount > 0;
-    currencyCode         = bill.currency || 'USD';
-    // Sync UI state that bindEvents/HTML defaults would otherwise clobber
-    const curSel = $('currency-select');
-    if (curSel) curSel.value = currencyCode;
-    $('split-proportional').classList.toggle('active', tipSplitType === 'proportional');
-    $('split-equal').classList.toggle('active', tipSplitType === 'equal');
-
-    // Load tax rows: prefer tax_items JSONB, fall back to scalar tax_amount
-    if (Array.isArray(bill.tax_items) && bill.tax_items.length > 0) {
-      taxRows = bill.tax_items.map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount) }));
-    } else if (bill.tax_amount > 0 && !bill.tax_included) {
-      taxRows = [{ label: 'Tax', amount: bill.tax_amount }];
-    } else {
-      taxRows = [];
-    }
-
-    const dbItems = loaded.items;
-    items = (dbItems || []).map(i => ({ ...i, tempId: i.id, discount: toNum(i.discount) }));
-    originalItemIds = items.map(i => i.id);
-
-    $('discount-input').value = discountAmount > 0 ? discountAmount.toFixed(2) : '';
-    setActiveTipBtn(tipPct);
-    renderTaxRows();
-    renderItems();
-    showPostUploadSections();
-    updateTotals();
+    const items = (data.items || []).map(i => newItem({ id: i.id, name: i.name, price: toNum(i.price), quantity: i.quantity, discount: toNum(i.discount), note: i.note || '' }));
+    const usd = toNum(b.tip_usd_amount), fixed = toNum(b.tip_fixed_amount), pct = toNum(b.tip_percentage);
+    const tipNow = fixed || items.reduce((s, i) => s + i.price * i.quantity, 0) * pct / 100;
+    S = { ...blank(), open: true, items, name: b.name, currency: b.currency || 'USD', discount: toNum(b.discount_amount), taxIncluded: !!b.tax_included, split: b.tip_split_type || 'proportional',
+      // Lines from before 'kind' was stored: on a tax-included bill only a clear fee was ever charged, so keep it that way.
+      tax: b.tax_items?.length ? b.tax_items.map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount), kind: t.kind || (isFeeLine(t) ? 'fee' : 'tax') }))
+        : b.tax_amount > 0 ? [{ label: 'Tax', amount: toNum(b.tax_amount), kind: 'tax' }] : [],
+      tip: { mode: usd > 0 ? 'usd' : fixed > 0 ? 'local' : 'pct', pct, usd, local: usd > 0 || fixed > 0 ? tipNow : 0, custom: usd > 0 || fixed > 0 || ![0, 15, 18, 20].includes(pct) } };
+    photos = (b.receipt_urls || []).map(url => ({ url, saved: true, scanned: true }));
+    ['tax', 'tip', 'discount', 'currency'].forEach(k => touched.add(k));
+    render();
+    if (S.tip.mode === 'usd') loadUsdRate();
   }
 
-  // ── Events ───────────────────────────────────────────────
-  function bindEvents() {
-    // Populate currency selector
-    const sel = $('currency-select');
-    CURRENCIES.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c.code;
-      opt.textContent = `${c.code} — ${c.name}`;
-      sel.appendChild(opt);
-    });
-    sel.value = currencyCode;
-    sel.addEventListener('change', () => { currencyCode = sel.value; updateTotals(); });
-
-    const uploadArea = $('upload-area');
-    const fileInput  = $('receipt-input');
-    // click is handled natively by <label for="receipt-input">
-    uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
-    uploadArea.addEventListener('dragleave', ()  => uploadArea.classList.remove('drag-over'));
-    uploadArea.addEventListener('drop', e => {
-      e.preventDefault();
-      uploadArea.classList.remove('drag-over');
-      selectFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener('change', e => {
-      const file = e.target.files && e.target.files[0];
-      e.target.value = '';
-      if (file) selectFile(file);
-    });
-
-    $('scan-btn').addEventListener('click', scanReceipt);
-    $('add-photo-btn').addEventListener('click', () => $('receipt-input').click());
-    $('skip-receipt-btn').addEventListener('click', () => {
-      hide($('skip-receipt-btn'));
-      showPostUploadSections();
-    });
-
-    $('add-item-btn').addEventListener('click', addBlankItem);
-
-    $('add-tax-btn').addEventListener('click', () => {
-      taxRows.push({ label: 'Tax', amount: 0 });
-      renderTaxRows();
-      updateTotals();
-    });
-
-    $('discount-input').addEventListener('input', debounce(() => {
-      discountAmount = toNum($('discount-input').value);
-      updateTotals();
-    }, 300));
-
-    $$('.tip-btn').forEach(btn =>
-      btn.addEventListener('click', () => {
-        const val = btn.dataset.val;
-        $$('.tip-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        if (val === 'custom') {
-          show($('tip-custom-row'));
-          $('tip-custom-input').focus();
-        } else {
-          hide($('tip-custom-row'));
-          tipPct = toNum(val);
-          updateTotals();
-        }
-      })
-    );
-
-    $('tip-custom-input').addEventListener('input', debounce(() => {
-      const val = toNum($('tip-custom-input').value);
-      if (tipIsFixed) {
-        if (tipInUsd) {
-          tipUsdAmount = val;
-        } else {
-          tipFixedAmt = val;
-        }
-      } else {
-        tipPct = val;
-      }
-      updateTotals();
-    }, 300));
-
-    $('tip-type-pct').addEventListener('click', () => {
-      if (!tipIsFixed) return;
-      tipIsFixed = false;
-      tipInUsd   = false;
-      $('tip-type-pct').classList.add('active');
-      $('tip-type-fixed').classList.remove('active');
-      hide($('tip-currency-toggle'));
-      hide($('tip-usd-note'));
-      const inp = $('tip-custom-input');
-      inp.placeholder = '%';
-      inp.max         = '100';
-      inp.step        = '1';
-      inp.value       = tipPct || '';
-      updateTotals();
-    });
-
-    $('tip-type-fixed').addEventListener('click', () => {
-      if (tipIsFixed) return;
-      tipIsFixed = true;
-      $('tip-type-fixed').classList.add('active');
-      $('tip-type-pct').classList.remove('active');
-      const inp = $('tip-custom-input');
-      inp.placeholder = '0.00';
-      inp.removeAttribute('max');
-      inp.step        = '0.01';
-      inp.value       = tipInUsd ? (tipUsdAmount || '') : (tipFixedAmt || '');
-      if (currencyCode !== 'USD') show($('tip-currency-toggle'));
-      updateTotals();
-    });
-
-    $('tip-cur-local').addEventListener('click', () => {
-      if (!tipInUsd) return;
-      tipInUsd = false;
-      $('tip-cur-local').classList.add('active');
-      $('tip-cur-usd').classList.remove('active');
-      hide($('tip-usd-note'));
-      $('tip-custom-input').value = tipFixedAmt || '';
-      updateTotals();
-    });
-
-    $('tip-cur-usd').addEventListener('click', async () => {
-      if (tipInUsd) return;
-      tipInUsd = true;
-      $('tip-cur-usd').classList.add('active');
-      $('tip-cur-local').classList.remove('active');
-      $('tip-custom-input').value = tipUsdAmount || '';
-      if (!tipExchangeRate && currencyCode !== 'USD') {
-        setText('tip-usd-note', 'Fetching exchange rate…');
-        show($('tip-usd-note'));
-        const rate = await getExchangeRate('USD', currencyCode);
-        tipExchangeRate = rate;
-      }
-      updateTotals();
-    });
-
-    [$('split-proportional'), $('split-equal')].forEach(btn =>
-      btn.addEventListener('click', () => {
-        [$('split-proportional'), $('split-equal')].forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        tipSplitType = btn.dataset.val;
-        $('tip-split-desc').textContent = tipSplitType === 'proportional'
-          ? "Each person's tip is proportional to their subtotal."
-          : 'Tip is split equally among all guests.';
-      })
-    );
-
-    $('bill-group-select').addEventListener('change', () => renderGroupParticipants());
-
-    $('publish-btn').addEventListener('click', publishBill);
+  // Start from a visit in the guide: its dishes, prices, tax and tip. The visit is linked to the bill after saving.
+  async function loadVisit() {
+    const { data: v, error } = await Api.call('visit_get', { id: visitId });
+    if (error) return showToast('That visit did not load. You can still make the bill by hand.', 'error', 5000);
+    if (v.bill_id) return location.replace(`/bill/${v.bill_id}`); // already split
+    S = { ...blank(), open: true, name: v.restaurant?.name || '', currency: v.currency || 'USD',
+      items: (v.dishes || []).map(d => newItem({ name: d.name, price: toNum(d.price), quantity: d.quantity || 1 })),
+      tax: v.tax > 0 ? [{ label: 'Tax', amount: toNum(v.tax), kind: 'tax' }] : [] };
+    // A visit with a total but no tip had no tip. Without a total nobody wrote it down, so keep the usual 20%.
+    if (v.tip > 0) S.tip = { ...S.tip, mode: 'local', local: toNum(v.tip), custom: true };
+    else if (v.total != null) S.tip.pct = 0;
+    $('back-link').href = `/visit/${encodeURIComponent(visitId)}`;
+    setText('page-intro', S.items.some(i => !i.price) ? 'Started from your visit. Fill in the missing prices, then share the link.' : 'Started from your visit. Check the prices, then share the link.');
   }
 
-  async function renderGroupParticipants() {
-    const groupId = $('bill-group-select').value;
-    const field   = $('group-participants-field');
-    const list    = $('group-participants-list');
-    if (!groupId) { hide(field); groupParticipants = []; return; }
+  // ── Draft: a new bill survives a closed tab for a day, on this device only ──
+  function saveDraft() {
+    if (editId || visitId || !dirty || saving) return;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), phone: user.phone, S })); } catch { /* private mode */ }
+  }
+  const saveDraftSoon = debounce(saveDraft, 400);
+  function dropDraft() { dirty = false; try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ } }
+  function restoreDraft() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { /* damaged */ }
+    if (!d) return;
+    if (d.phone !== user.phone || !(Date.now() - d.at < DRAFT_HOURS * 3600e3)) return dropDraft();
+    S = { ...blank(), ...d.S };
+    dirty = true;
+    toggle('draft-note', true);
+    if (S.tip.mode === 'usd') loadUsdRate();
+  }
+  $('draft-reset').addEventListener('click', async () => {
+    if (!(await confirmDialog({ title: 'Start over?', message: 'What you typed for this bill is cleared.', confirmLabel: 'Start over', danger: true }))) return;
+    dropDraft(); saving = true; location.reload();
+  });
+  // Photos and edits are not in the draft, so leaving would lose them.
+  window.addEventListener('beforeunload', e => { if (!saving && dirty && (editId || visitId || photos.some(p => p.file))) e.preventDefault(); });
+  window.addEventListener('pagehide', saveDraft);
 
-    list.innerHTML = '<p style="font-size:13px;color:var(--text-muted);">Loading members…</p>';
-    show(field);
-
-    const { data: members, error } = await Groups.getMembers(groupId);
-    if (error || !members) { list.innerHTML = ''; return; }
-
-    // Default: all members checked
-    if (groupParticipants.length === 0) {
-      groupParticipants = members.map(m => m.phone);
-    }
-
-    list.innerHTML = members.map(m => {
-      const checked = groupParticipants.includes(m.phone);
-      const isMe    = m.phone === user.phone;
-      return `
-        <label style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface-2);border-radius:var(--radius);cursor:pointer;">
-          <input type="checkbox" class="participant-cb" data-phone="${escHtml(m.phone)}" ${checked ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;" />
-          <span style="font-size:14px;">${escHtml(m.display_name)}${isMe ? ' <span style="font-size:11px;color:var(--text-muted);">(you)</span>' : ''}</span>
-        </label>
-      `;
-    }).join('');
-
-    list.querySelectorAll('.participant-cb').forEach(cb => {
-      cb.addEventListener('change', () => {
-        groupParticipants = [...list.querySelectorAll('.participant-cb:checked')].map(c => c.dataset.phone);
-      });
-    });
+  // Call after anything the person changed.
+  function changed(what) {
+    dirty = true;
+    if (what) touched.add(what);
+    renderTotals();
+    saveDraftSoon();
   }
 
-  // ── File handling + OCR ───────────────────────────────────
-  // Paste a screenshot straight from the clipboard (Ctrl/Cmd+V) — how most
-  // people have a DoorDash/Uber Eats receipt on desktop.
+  // ── Render ───────────────────────────────────────────────
+  function render() {
+    $('bill-name').value = S.name;
+    $('currency-select').value = S.currency;
+    $('discount-input').value = S.discount || '';
+    $('tax-included').checked = S.taxIncluded;
+    toggle('details', S.open); toggle('skip-receipt-btn', !S.open);
+    renderPhotos(); renderItems(); renderTax(); renderTip(); renderTotals();
+  }
+
+  function renderItems() {
+    setHTML('items-table', S.items.map((it, i) => {
+      const n = escHtml(it.name || `item ${i + 1}`), f = (k, label, attrs) => `<label class="mini-label">${label}<input class="input" data-i="${i}" data-f="${k}" ${attrs} /></label>`;
+      return `<div class="item-row" role="group" aria-label="${n}">
+        <div class="wide">${f('name', 'Item', `type="text" maxlength="200" value="${escHtml(it.name)}"`)}
+          <button type="button" class="item-delete" data-del="${i}" aria-label="Remove ${n}">${icon('trash-2')}</button></div>
+        ${f('quantity', 'Qty', `type="number" inputmode="numeric" min="1" max="999" step="1" value="${it.quantity}"`)}
+        ${f('price', 'Price each', `type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${it.price || ''}"`)}
+        ${f('discount', 'Off each', `type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${it.discount || ''}"`)}
+        <div class="wide">${f('note', 'Note', `type="text" maxlength="500" value="${escHtml(it.note)}"`)}</div>
+      </div>`;
+    }).join('') || '<p class="hint">No items yet.</p>');
+  }
+  const itemInput = (i, f) => $('items-table').querySelector(`[data-i="${i}"][data-f="${f}"]`);
+  $('items-table').addEventListener('input', e => {
+    const { i, f } = e.target.dataset, it = S.items[i];
+    if (!it) return;
+    if (f === 'name' || f === 'note') it[f] = e.target.value;
+    else if (f === 'quantity') it.quantity = Math.min(999, Math.max(1, Math.floor(toNum(e.target.value, 1))));
+    else if (f === 'price') it.price = toNum(e.target.value);
+    else it.discount = Math.min(Math.max(0, toNum(e.target.value)), Math.max(0, it.price));
+    changed();
+  });
+  // When leaving a number field show what is really used (1 for an empty quantity, a discount no larger than the price).
+  $('items-table').addEventListener('change', e => {
+    const { i, f } = e.target.dataset, it = S.items[i];
+    if (!it || f === 'name' || f === 'note') return;
+    it.discount = Math.min(it.discount, Math.max(0, it.price));
+    e.target.value = it[f] || '';
+    itemInput(i, 'discount').value = it.discount || '';
+    changed();
+  });
+  $('items-table').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    const i = Number(b.dataset.del), [gone] = S.items.splice(i, 1);
+    renderItems(); changed();
+    ($('items-table').querySelector(`[data-del="${Math.min(i, S.items.length - 1)}"]`) || $('add-item-btn')).focus();
+    showToast(`${gone.name || 'Item'} removed`);
+  });
+  function addItem() { S.items.push(newItem()); renderItems(); changed(); itemInput(S.items.length - 1, 'name').focus(); }
+  $('add-item-btn').addEventListener('click', addItem);
+
+  // ── Tax and fees ─────────────────────────────────────────
+  function renderTax() {
+    setHTML('tax-rows-list', S.tax.map((t, i) => `
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input class="input" style="flex:1.5;min-width:0;" data-i="${i}" data-f="label" type="text" maxlength="60" value="${escHtml(t.label)}" aria-label="Name of the tax or fee" />
+          <input class="input" style="flex:1;min-width:0;" data-i="${i}" data-f="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="${t.amount || ''}" aria-label="Amount of ${escHtml(t.label || 'this line')}" />
+          <button type="button" class="item-delete" data-del="${i}" aria-label="Remove ${escHtml(t.label || 'this line')}">${icon('x', 18)}</button>
+        </div>
+        <p class="hint" data-in="${i}"></p>
+      </div>`).join('') || `<p class="hint">${S.taxIncluded ? 'Nothing to add for tax. Add delivery or service fees here if there were any.' : 'No tax or fees.'}</p>`);
+    markIncluded();
+  }
+  function markIncluded() { $$('#tax-rows-list [data-in]').forEach(p => { p.textContent = S.taxIncluded && S.tax[p.dataset.in].kind === 'tax' ? 'Already in the prices, so not added again.' : ''; }); }
+  $('tax-rows-list').addEventListener('input', e => {
+    const { i, f } = e.target.dataset, t = S.tax[i];
+    if (!t) return;
+    if (f === 'label') { t.label = e.target.value; t.kind = kindOf(t.label); markIncluded(); } else t.amount = Math.max(0, toNum(e.target.value));
+    changed('tax');
+  });
+  $('tax-rows-list').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) { S.tax.splice(Number(b.dataset.del), 1); renderTax(); changed('tax'); $('add-tax-btn').focus(); } });
+  $('add-tax-btn').addEventListener('click', () => {
+    const label = S.taxIncluded || S.tax.some(t => t.kind === 'tax') ? 'Service fee' : 'Tax';
+    S.tax.push({ label, amount: 0, kind: kindOf(label) });
+    renderTax(); changed('tax');
+    $('tax-rows-list').querySelector(`[data-i="${S.tax.length - 1}"][data-f="amount"]`).focus();
+  });
+  $('tax-included').addEventListener('change', e => { S.taxIncluded = e.target.checked; renderTax(); changed('tax'); });
+
+  // ── Tip ──────────────────────────────────────────────────
+  let tipNote = '';
+  function renderTip() {
+    const t = S.tip;
+    $$('#tip-presets .tip-btn').forEach(b => press(b, b.dataset.tip === 'custom' ? t.custom : !t.custom && t.mode === 'pct' && Number(b.dataset.tip) === t.pct));
+    toggle('tip-custom-row', t.custom);
+    const units = [['pct', '%'], ['local', S.currency], ...(S.currency === 'USD' ? [] : [['usd', 'USD']])];
+    setHTML('tip-units', units.map(([m, l]) => `<button type="button" class="toggle-btn ${t.mode === m ? 'active' : ''}" aria-pressed="${t.mode === m}" data-mode="${m}">${l}</button>`).join(''));
+    if (document.activeElement !== $('tip-custom-input')) $('tip-custom-input').value = Math.round(t[t.mode] * 100) / 100 || '';
+    $('tip-custom-input').placeholder = t.mode === 'pct' ? '%' : '0.00';
+    $$('[data-split]').forEach(b => press(b, b.dataset.split === S.split));
+    setText('tip-split-desc', S.split === 'equal' ? 'Everyone who claimed something pays the same tip.' : 'People who ordered more pay more of the tip.');
+    renderTipNote();
+  }
+  const keepsOldTip = () => !!editId && S.tip.local > 0; // no rate today: the dollars were already converted when the bill was made
+  function renderTipNote() {
+    let s = tipNote;
+    if (S.tip.mode === 'usd') s = usdRate ? `$${S.tip.usd} is ${money(S.tip.usd * usdRate)} today.` : usdRate === null ? 'Looking up the exchange rate.'
+      : keepsOldTip() ? `There is no dollar rate for ${S.currency} right now, so the tip stays at ${money(S.tip.local)}.` : `There is no dollar rate for ${S.currency} right now. Enter the tip in ${S.currency}.`;
+    setText('tip-note', s); toggle('tip-note', !!s);
+  }
+  async function loadUsdRate() {
+    const code = S.currency;
+    usdRate = null; renderTipNote();
+    const r = await getExchangeRate('USD', code) || false;
+    if (code !== S.currency) return;
+    usdRate = r; renderTip(); renderTotals();
+  }
+  $('tip-presets').addEventListener('click', e => {
+    const b = e.target.closest('[data-tip]');
+    if (!b) return;
+    tipNote = '';
+    if (b.dataset.tip === 'custom') S.tip.custom = true;
+    else S.tip = { ...S.tip, mode: 'pct', pct: Number(b.dataset.tip), custom: false };
+    renderTip(); changed('tip');
+    if (S.tip.custom) $('tip-custom-input').focus();
+  });
+  $('tip-units').addEventListener('click', e => {
+    const m = e.target.closest('[data-mode]')?.dataset.mode;
+    if (!m || m === S.tip.mode) return;
+    S.tip.mode = m; tipNote = '';
+    if (m === 'usd' && !usdRate) loadUsdRate();
+    renderTip(); changed('tip');
+    $('tip-custom-input').focus();
+  });
+  $('tip-custom-input').addEventListener('input', e => {
+    S.tip[S.tip.mode] = Math.max(0, toNum(e.target.value));
+    if (S.tip.mode === 'usd') { S.tip.local = 0; renderTipNote(); } // the earlier conversion was of another amount
+    changed('tip');
+  });
+  $$('[data-split]').forEach(b => b.addEventListener('click', () => { S.split = b.dataset.split; renderTip(); changed(); }));
+
+  // ── The rest of the form ─────────────────────────────────
+  $('bill-name').addEventListener('input', e => { S.name = e.target.value; changed(); });
+  $('discount-input').addEventListener('input', e => { S.discount = Math.max(0, toNum(e.target.value)); changed('discount'); });
+  $('currency-select').addEventListener('change', e => {
+    S.currency = e.target.value;
+    if (S.tip.mode === 'usd') {
+      if (S.currency === 'USD') S.tip = { ...S.tip, mode: 'local', local: S.tip.usd };
+      else { S.tip.local = 0; loadUsdRate(); }
+    } else usdRate = null;
+    renderTip(); changed('currency');
+  });
+  $('skip-receipt-btn').addEventListener('click', () => { S.open = true; render(); if (S.items.length) itemInput(0, 'name').focus(); else addItem(); });
+
+  function renderTotals() {
+    const b = asBill(), t = getBillTotals(S.items, b);
+    const row = (label, v) => `<div class="total-row"><span class="label">${escHtml(label)}</span><span>${v}</span></div>`;
+    setHTML('totals-panel', row('Subtotal', money(t.subtotal))
+      + (t.itemDiscount > 0 ? row('Item discounts', '-' + money(t.itemDiscount)) : '')
+      + (t.discount > 0 ? row('Discount', '-' + money(t.discount)) : '')
+      + t.taxLines.map(x => row(x.label, money(x.amount))).join('')
+      + (S.taxIncluded ? row('Tax', 'In the prices') : '')
+      + row(t.tip > 0 ? tipLabel(t, b) : 'Tip', money(t.tip))
+      + `<div class="total-row total-final"><span class="label">Total</span><span class="amount">${money(t.total)}</span></div>`);
+    setText('discount-note', t.discount > 0 && t.discount > t.subtotal - t.itemDiscount ? 'That is more than the items cost.' : '');
+  }
+
+  // ── Photos ───────────────────────────────────────────────
+  function addFiles(list) {
+    const files = [...list].filter(f => !f.type || f.type.startsWith('image/'));
+    if (files.length < list.length) showToast('Only photos and screenshots can be added', 'error');
+    const room = Math.max(0, MAX_PHOTOS - photos.length);
+    if (files.length > room) showToast(`A bill holds ${MAX_PHOTOS} photos at most`, 'error');
+    photos.push(...files.slice(0, room).map(file => ({ file, url: URL.createObjectURL(file) })));
+    if (files.length) dirty = true;
+    renderPhotos();
+  }
+  $('receipt-input').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+  const area = $('upload-area');
+  area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
+  area.addEventListener('dragleave', () => area.classList.remove('drag-over'));
+  area.addEventListener('drop', e => { e.preventDefault(); area.classList.remove('drag-over'); addFiles(e.dataTransfer.files); });
   document.addEventListener('paste', e => {
-    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
-    if (!item) return;
-    const file = item.getAsFile();
-    if (!file) return;
-    e.preventDefault();
-    selectFile(file);
-    showToast('Screenshot pasted — tap Scan', 'success');
+    const files = [...(e.clipboardData?.items || [])].filter(i => i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+    if (!files.length) return;
+    e.preventDefault(); addFiles(files); showToast('Screenshot added', 'success');
   });
 
-  function selectFile(file) {
-    if (!file) return;
-    if (file.type && !file.type.startsWith('image/')) {
-      showToast('Please upload an image file', 'error');
-      return;
+  function renderPhotos() {
+    toggle('photo-strip', photos.length > 0);
+    setHTML('photo-strip', photos.map((p, i) => `
+      <div class="photo-thumb ${p.error ? 'failed' : p.scanned ? 'scanned' : ''}">
+        <button type="button" class="view" data-view="${i}" aria-label="Look at photo ${i + 1}${p.error ? ', not read' : p.scanned && !p.saved ? ', read' : ''}"><img src="${escHtml(p.url)}" alt="" /></button>
+        ${p.scanned && !p.saved ? `<span class="photo-thumb-check" aria-hidden="true">${icon('check', 14)}</span>` : ''}
+        <button type="button" class="drop" data-drop="${i}" aria-label="Remove photo ${i + 1}"><span>${icon('x', 16)}</span></button>
+      </div>`).join(''));
+    const fresh = photos.filter(p => p.file && !p.scanned).length;
+    toggle('scan-btn', fresh > 0);
+    setText('scan-btn', fresh === 1 ? 'Scan the photo' : `Scan ${fresh} photos`);
+    setText('upload-label', photos.length ? 'Add another photo' : 'Add receipt photos');
+    toggle('upload-hint', !photos.length);
+    area.style.padding = photos.length ? '14px' : '';
+    toggle('upload-area', photos.length < MAX_PHOTOS);
+  }
+  $('photo-strip').addEventListener('click', async e => {
+    const view = e.target.closest('[data-view]'), drop = e.target.closest('[data-drop]');
+    if (view) openDialog(`<h2>Photo ${Number(view.dataset.view) + 1}</h2><img src="${escHtml(photos[view.dataset.view].url)}" alt="Receipt photo" style="width:100%;border-radius:12px;margin:8px 0 16px;" /><button type="button" class="btn btn-secondary btn-full" data-close>Close</button>`);
+    if (!drop) return;
+    const p = photos[drop.dataset.drop];
+    if (p.saved && !(await confirmDialog({ title: 'Remove this photo?', message: 'It is deleted when you save the bill.', confirmLabel: 'Remove', danger: true }))) return;
+    photos.splice(photos.indexOf(p), 1);
+    if (p.file) URL.revokeObjectURL(p.url);
+    dirty = true;
+    renderPhotos();
+    $('receipt-input').focus();
+  });
+
+  // ── Scan ─────────────────────────────────────────────────
+  function note(text, warn = false) {
+    setHTML('scan-note', !text ? '' : warn ? `<div class="warn">${icon('triangle-alert')}<span>${escHtml(text)}</span></div>` : `<p class="hint">${escHtml(text)}</p>`);
+  }
+
+  $('scan-btn').addEventListener('click', async () => {
+    const files = photos.filter(p => p.file);
+    note(''); toggle('scan-btn', false); toggle('processing-state', true);
+    const r = await ReceiptScan.scan(files.map(p => p.file), (n, all) => setText('processing-text', all > 1 && n < all ? `Reading photo ${n + 1} of ${all}` : 'Reading the receipt'));
+    toggle('processing-state', false);
+    files.forEach((p, i) => { p.error = r.errors[i]; p.scanned = !r.errors[i]; });
+    if (r.failed < files.length) useScan(r);
+    S.open = true;
+    render();
+    const said = [];
+    if (r.failed) said.push(files.length === 1 ? r.errors[0] : `${r.failed} of ${files.length} photos could not be read. ${r.errors.find(Boolean)}`);
+    else if (!r.items.length) said.push('No items were found. Is it a receipt? Try another photo or add the items by hand.');
+    if (said.length) return note(said.join(' '), true);
+    if (SOURCES[r.source]) said.push(`${SOURCES[r.source]} receipt.`);
+    if (r.repeated) said.push(`${r.repeated} ${r.repeated === 1 ? 'item was' : 'items were'} in more than one photo and counted once.`);
+    said.push('Check the items and amounts before you share.');
+    note(said.join(' '));
+  });
+
+  // Take over what the scan found. After an earlier scan only new items are added, so corrections stay,
+  // and nothing changed by hand is overwritten.
+  function useScan(r) {
+    const key = i => `${i.name}|${i.price}|${i.quantity}`, had = {};
+    for (const i of lastScan?.items || []) had[key(i)] = (had[key(i)] || 0) + 1;
+    const fresh = r.items.filter(i => { if (!had[key(i)]) return true; had[key(i)]--; return false; });
+    S.items = [...S.items.filter(i => i.name.trim() || i.price), ...fresh.map(newItem)];
+    lastScan = r;
+    dirty = true;
+    if (!r.items.length) return; // not a receipt: leave the settings alone
+    if (!S.name.trim() && r.restaurant) S.name = r.restaurant;
+    if (!touched.has('currency') && CURRENCIES.some(c => c.code === r.currency)) S.currency = r.currency;
+    if (!touched.has('tax')) { S.taxIncluded = r.tax_included; S.tax = r.tax_items.map(t => ({ ...t, kind: kindOf(t.label) })); }
+    if (!touched.has('discount')) S.discount = r.discount;
+    if (!touched.has('tip')) {
+      // A tip that was already charged is that amount, never a percentage on top. A delivery receipt without one means no tip.
+      if (r.tip) { S.tip = { ...S.tip, mode: 'local', local: r.tip.amount, custom: true }; tipNote = `The receipt already has a ${fmtCurrency(r.tip.amount, S.currency)} tip, so nothing is added on top.`; }
+      else if (r.source !== 'paper') { S.tip = { ...S.tip, mode: 'pct', pct: 0, custom: false }; tipNote = 'There is no tip on this receipt. Add one if you gave one.'; }
+    }
+    saveDraftSoon();
+  }
+
+  // ── Group ────────────────────────────────────────────────
+  async function loadGroups() {
+    const { data } = await Groups.getMyGroups();
+    const open = (data || []).filter(g => !g.closed_at);
+    if (!open.length) return;
+    if (!open.some(g => g.id === S.group)) { S.group = ''; S.people = null; }
+    $('bill-group-select').insertAdjacentHTML('beforeend', open.map(g => `<option value="${escHtml(g.id)}">${escHtml(g.name)}</option>`).join(''));
+    $('bill-group-select').value = S.group;
+    toggle('group-block', true);
+    renderPeople();
+  }
+  async function renderPeople() {
+    const id = S.group;
+    toggle('group-participants-field', !!id);
+    if (!id) return;
+    setHTML('group-participants-list', '<p class="hint">Loading</p>');
+    const { data, error } = await Groups.getMembers(id);
+    if (id !== S.group) return;
+    if (error) { S.people = null; return setHTML('group-participants-list', '<p class="hint">The members did not load, so everyone in the group is included.</p>'); }
+    S.people = data.map(m => m.phone).filter(p => !S.people || S.people.includes(p));
+    setHTML('group-participants-list', data.map(m => `<label class="check-row"><input type="checkbox" data-phone="${escHtml(m.phone)}" ${S.people.includes(m.phone) ? 'checked' : ''} /><span>${escHtml(m.display_name)}${m.phone === user.phone ? ' (you)' : ''}</span></label>`).join(''));
+  }
+  $('bill-group-select').addEventListener('change', e => { S.group = e.target.value; S.people = null; renderPeople(); changed(); });
+  $('group-participants-list').addEventListener('change', () => { S.people = $$('#group-participants-list input:checked').map(c => c.dataset.phone); changed(); });
+
+  // ── Save ─────────────────────────────────────────────────
+  // Numbers for new photos. One that stays on the bill is never overwritten.
+  function freeSlots() {
+    const used = photos.map(p => /\/(\d+)\.jpg/.exec(p.path || (p.saved ? p.url : ''))?.[1]).filter(Boolean).map(Number);
+    const from = Math.max(-1, ...used) + 1;
+    return Array.from({ length: MAX_PHOTOS }, (_, i) => (from + i) % MAX_PHOTOS).filter(i => !used.includes(i));
+  }
+
+  $('publish-btn').addEventListener('click', async () => {
+    const refuse = (el, text) => { showToast(text, 'error', 4000); el?.focus(); };
+    if (!S.name.trim()) return refuse($('bill-name'), 'Give the bill a name');
+    const items = S.items.filter(i => i.name.trim() || i.price);
+    if (!items.length) return refuse($('add-item-btn'), 'Add at least one item');
+    const unnamed = S.items.findIndex(i => !i.name.trim() && i.price);
+    if (unnamed >= 0) return refuse(itemInput(unnamed, 'name'), 'Give every item a name');
+    if (S.group && S.people && !S.people.length) return refuse($('bill-group-select'), 'Choose who was part of this bill');
+    if (S.tip.mode === 'usd' && !usdRate) {
+      if (usdRate === null) await loadUsdRate();
+      if (!usdRate && !keepsOldTip()) return refuse($('tip-custom-input'), `There is no dollar rate for ${S.currency} right now. Enter the tip in ${S.currency}.`);
     }
 
-    const previewUrl = URL.createObjectURL(file);
-    photos.push({ file, previewUrl, scanned: false });
+    const btn = $('publish-btn'), label = btn.textContent;
+    const stop = text => { saving = false; btn.disabled = false; btn.textContent = label; if (text) showToast(text, 'error', 6000); };
+    btn.disabled = true; btn.textContent = 'Saving'; saving = true;
 
-    const preview = $('receipt-preview');
-    preview.src = previewUrl;
-    show(preview);
+    const slots = freeSlots();
+    for (const p of photos.filter(x => x.file && !x.path)) p.path = (await ReceiptScan.upload({ kind: 'bill', id: billId, index: slots.shift() }, p.file)).path;
+    const lost = photos.filter(p => p.file && !p.path).length;
+    if (lost && !(await confirmDialog({ title: lost === 1 ? 'One photo was not saved' : `${lost} photos were not saved`, message: 'Your connection may be weak. Try again, or save the bill without them.', confirmLabel: 'Save without' }))) return stop();
 
-    const scanBtn = $('scan-btn');
-    scanBtn.textContent = photos.length > 1 ? 'Scan Next Photo →' : 'Scan Receipt →';
-    show(scanBtn);
-
-    hide($('upload-area'));
-    hide($('add-photo-btn'));
-    renderPhotoStrip();
-  }
-
-  function openPhotoLightbox(url) {
-    const ov  = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:9999;display:flex;align-items:center;justify-content:center;cursor:zoom-out;';
-    const img = document.createElement('img');
-    img.src   = url;
-    img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;';
-    ov.appendChild(img);
-    ov.addEventListener('click', () => ov.remove());
-    document.body.appendChild(ov);
-  }
-
-  function renderPhotoStrip() {
-    const strip = $('photo-strip');
-    if (photos.length === 0) { strip.classList.add('hidden'); return; }
-    strip.classList.remove('hidden');
-    strip.innerHTML = photos.map(p => `
-      <div class="photo-thumb ${p.scanned ? 'scanned' : ''}" onclick="openPhotoLightbox('${p.previewUrl}')" style="cursor:zoom-in;">
-        <img src="${p.previewUrl}" alt="Receipt photo" />
-        ${p.scanned ? '<div class="photo-thumb-check">✓</div>' : ''}
-      </div>
-    `).join('');
-  }
-
-  async function scanReceipt() {
-    const photoIdx = photos.findIndex(p => !p.scanned);
-    if (photoIdx === -1) return;
-    const photo = photos[photoIdx];
-    const isFirst = photoIdx === 0 && items.length === 0;
-
-    const scanBtn = $('scan-btn');
-    hide(scanBtn);
-    hide($('receipt-preview'));
-    show($('processing-state'));
-
-    try {
-      let base64, mediaType;
-      try {
-        base64    = await compressImage(photo.file);
-        mediaType = 'image/jpeg';
-      } catch (compressErr) {
-        console.warn('Compression failed, sending raw:', compressErr);
-        base64    = await fileToBase64(photo.file);
-        mediaType = photo.file.type || 'image/jpeg';
-      }
-
-      const res = await fetch('/api/parse-receipt', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json', ...(await Api.authHeaders()) },
-        body:    JSON.stringify({ image: base64, mediaType }),
-      });
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        console.error('OCR error', res.status, errText);
-        throw new Error(`Server error ${res.status}`);
-      }
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-
-      // A photo that produced zero items is not a receipt — don't let a
-      // hallucinated currency/tax_included flip bill settings.
-      if (!Array.isArray(data.items) || data.items.length === 0) {
-        photos[photoIdx].scanned = true;
-        renderPhotoStrip();
-        showPostUploadSections();
-        showToast('No items found in that photo — is it a receipt? Add items manually or try another photo.', 'error', 5000);
-        show($('add-photo-btn'));
-        return;
-      }
-
-      // Only pull restaurant/currency/tax from the first photo
-      if (isFirst) {
-        if (data.restaurant && !$('bill-name').value.trim()) {
-          $('bill-name').value = data.restaurant;
-        }
-        if (data.currency) {
-          currencyCode = data.currency;
-          $('currency-select').value = currencyCode;
-        }
-        taxIncluded = data.tax_included || false;
-        const scannedLines = (Array.isArray(data.taxes) ? data.taxes : [])
-          .map(t => ({ label: t.label || 'Tax', amount: toNum(t.amount) }))
-          .filter(t => t.amount > 0);
-        // Delivery receipts often bake tax into prices but still charge separate
-        // delivery/service fees — keep those even when tax_included is true.
-        const feeOnly = scannedLines.filter(t => !/^(tax|iva|vat|gst|hst|pst|sales tax)$/i.test(t.label.trim()));
-
-        if (taxIncluded && feeOnly.length > 0) {
-          taxRows = feeOnly;
-          setText('tax-note', 'Tax included in prices. Fees below are split across everyone.');
-        } else if (taxIncluded) {
-          taxRows = [];
-          setText('tax-note', 'Tax is included in item prices above.');
-        } else if (scannedLines.length > 0) {
-          taxRows = scannedLines;
-          const hasFees = feeOnly.length > 0;
-          setText('tax-note', hasFees
-            ? 'Taxes and fees detected — these are split across everyone.'
-            : 'Tax lines detected from receipt.');
-        } else if (data.tax > 0) {
-          taxRows = [{ label: 'Tax', amount: toNum(data.tax) }];
-          setText('tax-note', 'Tax detected from receipt.');
-        } else {
-          taxRows = [];
-          setText('tax-note', '');
-        }
-        renderTaxRows();
-
-        // ── Discount already applied on the receipt ──────────
-        const scannedDiscount = toNum(data.discount);
-        if (scannedDiscount > 0) {
-          discountAmount = scannedDiscount;
-          $('discount-input').value = scannedDiscount.toFixed(2);
-        }
-
-        // ── Tip already charged (delivery receipts, auto-gratuity) ──
-        // Critical: without this the app stacks a default 20% on top of a tip
-        // the customer already paid at checkout.
-        const isDigital     = data.source && data.source !== 'paper';
-        const scannedTip    = toNum(data.tip);
-        if (scannedTip > 0) {
-          tipIsFixed  = true;
-          tipInUsd    = false;
-          tipFixedAmt = scannedTip;
-          applyFixedTipUI(scannedTip);
-          setText('tip-detected-note', `${fmtCurrency(scannedTip, currencyCode)} tip already on this receipt — included below, not added again.`);
-          show($('tip-detected-note'));
-        } else if (isDigital) {
-          // Digital receipt with no tip line: the tip choice was already made
-          // at checkout, so don't default to 20%.
-          tipIsFixed = false;
-          tipPct     = 0;
-          setActiveTipBtn(0);
-          setText('tip-detected-note', 'No tip on this receipt — add one below if you want to.');
-          show($('tip-detected-note'));
-        } else {
-          hide($('tip-detected-note'));
-        }
-
-        if (isDigital) {
-          setText('scan-source-note', `${SOURCE_LABELS[data.source] || 'Digital'} receipt detected.`);
-          show($('scan-source-note'));
-        }
-      }
-
-      // Merge items from this photo into the running list
-      const newItems = (data.items || []).map((item, i) => ({
-        tempId:   `tmp_${photoIdx}_${i}_${Date.now()}`,
-        name:     item.name     || 'Unknown Item',
-        price:    toNum(item.price),
-        quantity: toNum(item.quantity, 1),
-        note:     item.note     || '',
-        discount: 0,
-        position: items.length + i,
-      }));
-      items = [...items, ...newItems];
-
-      photos[photoIdx].scanned = true;
-      renderPhotoStrip();
-      renderItems();
-      showPostUploadSections();
-      updateTotals();
-
-      const remaining = photos.filter(p => !p.scanned).length;
-      showToast(remaining > 0 ? `Photo ${photoIdx + 1} scanned — ${remaining} remaining` : 'Receipt scanned!', 'success');
-
-      // Offer to add another photo
-      show($('add-photo-btn'));
-
-    } catch (err) {
-      console.error('Receipt scan failed:', err);
-      show($('receipt-preview'));
-      show(scanBtn);
-      showToast(`Scan failed: ${err.message || 'unknown error'} — add items manually`, 'error');
-      showPostUploadSections();
-    } finally {
-      hide($('processing-state'));
-    }
-  }
-
-  // ── Tax rows ──────────────────────────────────────────────
-  function renderTaxRows() {
-    const list = $('tax-rows-list');
-    list.innerHTML = '';
-    if (taxRows.length === 0) {
-      list.innerHTML = '<p style="font-size:13px;color:var(--text-muted);margin:0;">No separate tax. <button class="btn btn-ghost btn-sm" id="add-first-tax-btn" style="padding:2px 6px;">+ Add tax</button></p>';
-      const btn = list.querySelector('#add-first-tax-btn');
-      if (btn) btn.addEventListener('click', () => {
-        taxRows.push({ label: 'Tax', amount: 0 });
-        renderTaxRows();
-        updateTotals();
-      });
-      return;
-    }
-    taxRows.forEach((row, idx) => {
-      const div = document.createElement('div');
-      div.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
-      div.innerHTML = `
-        <input class="input tax-label-input" type="text" value="${escHtml(row.label)}" placeholder="Tax label" style="flex:1;" />
-        <span style="color:var(--text-muted);">$</span>
-        <input class="input tax-amount-input" type="number" min="0" step="0.01" value="${row.amount > 0 ? row.amount.toFixed(2) : ''}" placeholder="0.00" style="max-width:110px;text-align:right;" />
-        <button class="item-delete tax-row-del" title="Remove">&times;</button>
-      `;
-      div.querySelector('.tax-label-input').addEventListener('input', e => { taxRows[idx].label = e.target.value; });
-      div.querySelector('.tax-amount-input').addEventListener('input', debounce(e => { taxRows[idx].amount = toNum(e.target.value); updateTotals(); }, 300));
-      div.querySelector('.tax-row-del').addEventListener('click', () => { taxRows.splice(idx, 1); renderTaxRows(); updateTotals(); });
-      list.appendChild(div);
+    const bill = asBill(), t = getBillTotals(items, bill);
+    const { error } = await Api.call('bill_save', {
+      ...bill, id: billId, edit: !!editId, name: S.name.trim(), subtotal: t.subtotal, tax_amount: t.tax, grand_total: t.total,
+      receipt_urls: photos.map(p => p.path || (p.saved ? p.url : null)).filter(Boolean),
+      owner_name: user.name, fingerprint: Auth.getFingerprint(),
+      group_id: editId ? null : S.group || null, group_participants: editId ? [] : S.people || [],
+      items: items.map(i => ({ id: i.id || null, name: i.name.trim(), price: i.price, quantity: i.quantity, note: i.note.trim() || null, discount: i.discount })),
     });
-  }
-
-  // ── Items ─────────────────────────────────────────────────
-  function renderItems() {
-    const table  = $('items-table');
-    const header = table.querySelector('.header-row');
-    table.innerHTML = '';
-    if (header) table.appendChild(header.cloneNode(true));
-
-    items.forEach((item, idx) => {
-      const disc = item.discount || 0;
-      const row = document.createElement('div');
-      row.className   = 'item-row';
-      row.dataset.idx = idx;
-      row.innerHTML   = `
-        <div>
-          <input class="input item-name"  type="text"   value="${escHtml(item.name)}"         placeholder="Item name" />
-          <input class="input item-note mt-4" type="text" value="${escHtml(item.note || '')}" placeholder="Note (optional)" style="font-size:12px;" />
-          <div style="display:flex;align-items:center;gap:4px;margin-top:4px;">
-            <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">-disc $</span>
-            <input class="input item-disc" type="number" min="0" step="0.01" value="${disc > 0 ? disc.toFixed(2) : ''}" placeholder="0.00" style="font-size:12px;max-width:72px;text-align:right;" />
-          </div>
-        </div>
-        <input class="input item-qty"   type="number" min="1"      value="${item.quantity}"              style="text-align:center;" />
-        <input class="input item-price" type="number" min="0" step="0.01" value="${item.price.toFixed(2)}" style="text-align:right;" />
-        <button class="item-delete" data-idx="${idx}" title="Remove item">×</button>
-      `;
-      table.appendChild(row);
-
-      row.querySelector('.item-name').addEventListener('input',  e => { items[idx].name     = e.target.value; });
-      row.querySelector('.item-note').addEventListener('input',  e => { items[idx].note     = e.target.value; });
-      row.querySelector('.item-disc').addEventListener('input',  e => {
-        // Discount can't exceed the item price (negative effective price
-        // corrupts everyone's share ratios)
-        items[idx].discount = Math.min(Math.max(0, toNum(e.target.value)), items[idx].price || 0);
-        updateTotals();
-      });
-      row.querySelector('.item-qty').addEventListener('input',   e => {
-        // Quantity below 1 shrinks the share denominator and breaks claiming
-        items[idx].quantity = Math.max(1, Math.floor(toNum(e.target.value, 1)));
-        updateTotals();
-      });
-      row.querySelector('.item-price').addEventListener('input', e => { items[idx].price = Math.max(0, toNum(e.target.value)); updateTotals(); });
-      row.querySelector('.item-delete').addEventListener('click', () => { items.splice(idx, 1); renderItems(); updateTotals(); });
-    });
-  }
-
-  function addBlankItem() {
-    items.push({ tempId: `tmp_new_${Date.now()}`, name: '', price: 0, quantity: 1, note: '', discount: 0, position: items.length });
-    renderItems();
-    updateTotals();
-    const rows = $$('.item-row:not(.header-row)');
-    const last = rows[rows.length - 1];
-    if (last) last.querySelector('.item-name')?.focus();
-  }
-
-  // ── Totals ─────────────────────────────────────────────────
-  function getSubtotal() {
-    return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  }
-
-  function getEffectiveSubtotal() {
-    return items.reduce((sum, item) => sum + (item.price - (item.discount || 0)) * item.quantity, 0);
-  }
-
-  function getTaxTotal() {
-    if (taxIncluded) return 0;
-    return taxRows.reduce((s, r) => s + (r.amount || 0), 0);
-  }
-
-  function getTipAmount() {
-    if (!tipIsFixed) return subtotalForTip() * (tipPct / 100);
-    if (tipInUsd && tipExchangeRate) return tipUsdAmount * tipExchangeRate;
-    if (tipInUsd) return 0; // rate not yet loaded
-    return tipFixedAmt;
-  }
-
-  function subtotalForTip() { return getSubtotal(); }
-
-  function updateTotals() {
-    const subtotal  = getSubtotal();
-    const effSub    = getEffectiveSubtotal();
-    const itemDiscs = subtotal - effSub;
-    const totalDisc = discountAmount + itemDiscs;
-    const taxTotal  = getTaxTotal();
-    const tip       = getTipAmount();
-    const grand     = effSub - discountAmount + taxTotal + tip;
-
-    let tipLabel;
-    if (tipIsFixed && tipInUsd) {
-      tipLabel = tipExchangeRate
-        ? `$${tipUsdAmount} USD ≈ ${fmtCurrency(tip, currencyCode)}`
-        : `$${tipUsdAmount} USD (fetching rate…)`;
-    } else if (tipIsFixed) {
-      tipLabel = fmtCurrency(tipFixedAmt, currencyCode) + ' fixed';
-    } else {
-      tipLabel = `${tipPct}%`;
-    }
-
-    if (tipInUsd && tipExchangeRate) {
-      const note = `$${tipUsdAmount} USD × ${tipExchangeRate.toFixed(4)} = ${fmtCurrency(tip, currencyCode)}`;
-      setText('tip-usd-note', note);
-      show($('tip-usd-note'));
-    }
-
-    setText('t-subtotal',  fmtCurrency(subtotal, currencyCode));
-
-    // Multi-tax rows in totals panel
-    const taxRowsEl = $('t-tax-rows');
-    if (taxTotal > 0 && !taxIncluded) {
-      taxRowsEl.innerHTML = taxRows
-        .filter(r => r.amount > 0)
-        .map(r => `<div class="total-row"><span class="label">${escHtml(r.label)}</span><span>${fmtCurrency(r.amount, currencyCode)}</span></div>`)
-        .join('');
-    } else if (taxIncluded) {
-      taxRowsEl.innerHTML = '<div class="total-row"><span class="label" style="color:var(--text-muted);font-size:12px;">Tax included in prices</span><span></span></div>';
-    } else {
-      taxRowsEl.innerHTML = '';
-    }
-
-    // Discount row
-    const discRow = $('t-discount-row');
-    if (totalDisc > 0) {
-      discRow.classList.remove('hidden');
-      setText('t-discount', `−${fmtCurrency(totalDisc, currencyCode)}`);
-    } else {
-      discRow.classList.add('hidden');
-    }
-
-    setText('t-tip-label', tipLabel);
-    setText('t-tip',       fmtCurrency(tip,   currencyCode));
-    setText('t-total',     fmtCurrency(grand,  currencyCode));
-  }
-
-  const SOURCE_LABELS = {
-    doordash: 'DoorDash', ubereats: 'Uber Eats', grubhub: 'Grubhub',
-    postmates: 'Postmates', deliveroo: 'Deliveroo', justeat: 'Just Eat',
-    rappi: 'Rappi', ifood: 'iFood', instacart: 'Instacart',
-    amazon: 'Amazon', email: 'Emailed',
-  };
-
-  // Put the tip controls into fixed-amount mode showing `amt` (used when a
-  // receipt already includes a tip, so we never stack a % on top of it).
-  function applyFixedTipUI(amt) {
-    $$('.tip-btn').forEach(b => b.classList.toggle('active', b.dataset.val === 'custom'));
-    show($('tip-custom-row'));
-    $('tip-type-fixed').classList.add('active');
-    $('tip-type-pct').classList.remove('active');
-    $('tip-cur-local').classList.add('active');
-    $('tip-cur-usd').classList.remove('active');
-    hide($('tip-usd-note'));
-    if (currencyCode !== 'USD') show($('tip-currency-toggle'));
-    const inp = $('tip-custom-input');
-    inp.placeholder = '0.00';
-    inp.removeAttribute('max');
-    inp.step  = '0.01';
-    inp.value = amt.toFixed(2);
-  }
-
-  function setActiveTipBtn(pct) {
-    const standard = ['15', '18', '20', '0'];
-    if (standard.includes(String(pct))) {
-      $$('.tip-btn').forEach(b => b.classList.toggle('active', b.dataset.val === String(pct)));
-    } else {
-      $$('.tip-btn').forEach(b => b.classList.toggle('active', b.dataset.val === 'custom'));
-      show($('tip-custom-row'));
-      $('tip-custom-input').value = pct;
-    }
-  }
-
-  function showPostUploadSections() {
-    ['items-section', 'tax-section', 'discount-section', 'tip-section', 'totals-panel', 'publish-btn']
-      .forEach(id => show($(id)));
-    hide($('skip-receipt-btn'));
-    renderTaxRows();
-  }
-
-  // ── Helpers ───────────────────────────────────────────────
-  function base64ToBlob(b64, type) {
-    const binary = atob(b64);
-    const arr    = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i);
-    return new Blob([arr], { type });
-  }
-
-  // ── Publish ───────────────────────────────────────────────
-  async function publishBill() {
-    const name = $('bill-name').value.trim();
-    if (!name)              return showToast('Please name this bill', 'error');
-    if (items.length === 0) return showToast('Please add at least one item', 'error');
-
-    const btn = $('publish-btn');
-    btn.disabled    = true;
-    btn.textContent = 'Saving…';
-
-    try {
-      const subtotal        = getSubtotal();
-      const effSub          = getEffectiveSubtotal();
-      const taxTotal        = getTaxTotal();
-      const tip             = getTipAmount();
-      const effectiveTipPct = subtotal > 0 ? (tip / subtotal) * 100 : tipPct;
-      const grand           = effSub - discountAmount + taxTotal + tip;
-
-      // Upload any new photos to Supabase Storage
-      const receiptUrls  = [...existingReceiptUrls];
-      let   uploadErrors = 0;
-      for (let i = 0; i < photos.length; i++) {
-        try {
-          let blob;
-          try {
-            const b64 = await compressImage(photos[i].file);
-            blob      = base64ToBlob(b64, 'image/jpeg');
-          } catch {
-            blob = photos[i].file;
-          }
-          // The bucket is private: the server hands out a one-time signed upload slot for this bill.
-          const { data: slot, error: slotErr } = await Api.call('receipt_upload', { kind: 'bill', id: billId, index: existingReceiptUrls.length + i });
-          const put = slotErr
-            ? { error: slotErr }
-            : await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
-          if (put.error) {
-            console.error('Storage upload error:', JSON.stringify(put.error));
-            uploadErrors++;
-          } else {
-            receiptUrls.push(slot.path);
-          }
-        } catch (e) {
-          console.error('Photo upload exception for photo', i, e);
-          uploadErrors++;
-        }
-      }
-      if (uploadErrors > 0 && receiptUrls.length === existingReceiptUrls.length) {
-        showToast('Receipt photos could not be saved — check browser console for details', 'error', 6000);
-      }
-
-      // Legacy scalar tax_amount = sum of all tax rows (for old getPersonShare callers)
-      const taxAmountScalar = taxTotal;
-
-      // One server call creates (or edits) the bill: the bill row, the owner as first guest and the
-      // items. When editing, items keep their ids so existing claims survive.
-      const { error: saveErr } = await Api.call('bill_save', {
-        id:              billId,
-        edit:            isEditMode,
-        name,
-        currency:        currencyCode,
-        tip_percentage:  effectiveTipPct,
-        tip_split_type:  tipSplitType,
-        tip_usd_amount:  tipInUsd ? tipUsdAmount : 0,
-        subtotal,
-        tax_amount:      taxAmountScalar,
-        tax_items:       taxRows.filter(r => r.amount > 0),
-        tax_included:    taxIncluded,
-        discount_amount: discountAmount,
-        grand_total:     grand,
-        receipt_urls:    receiptUrls,
-        owner_name:      user.name,
-        fingerprint:     Auth.getFingerprint(),
-        group_id:        isEditMode ? null : ($('bill-group-select').value || null),
-        group_participants: isEditMode ? [] : groupParticipants,
-        items: items.map(item => ({
-          id:       item.id && !String(item.id).startsWith('tmp_') ? item.id : null,
-          name:     item.name,
-          price:    item.price,
-          quantity: item.quantity,
-          note:     item.note || null,
-          discount: item.discount || 0,
-        })),
-      });
-      if (saveErr) throw saveErr;
-
-      navigateTo(`/bill/${billId}`);
-
-    } catch (err) {
-      console.error(err);
-      const msg = err?.message || err?.code || err?.details || JSON.stringify(err) || 'unknown';
-      showToast(`Save failed: ${msg}`, 'error', 8000);
-      btn.disabled    = false;
-      btn.textContent = isEditMode ? 'Save Changes' : 'Share Bill →';
-    }
-  }
+    // The first try got through but its answer was lost on the way.
+    const alreadyThere = !editId && tried && error?.code === 'conflict';
+    tried = true;
+    if (error && !alreadyThere) return stop(error.code === 'network' ? 'You seem to be offline. Nothing is lost, try again.' : ['bill_closed', 'group_closed', 'bad_request'].includes(error.code) ? error.message : 'The bill was not saved. Try again.');
+    if (visitId) await Api.call('visit_save', { id: visitId, bill_id: billId }); // so the guide shows this bill on the visit
+    else if (!editId) dropDraft();
+    navigateTo(`/bill/${billId}`);
+  });
 
   init();
 </script>
 <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
-  }
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 </script>
 </body>
 </html>
