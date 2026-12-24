@@ -21,7 +21,7 @@ database must not be reachable from the browser at all.**
    check; reads are 4-hour signed URLs embedded in server responses; stored paths are validated against the bill/group prefix.
 5. Realtime: no tables in the publication. The server sends Broadcast pings (`bill-<uuid>` / `group-<uuid>`, payload =
    changed table names only); clients refetch through the API.
-6. OCR endpoints require an account session token (bill sessions are refused by `makeCtx`) in addition to the existing Origin check and rate limit.
+6. OCR endpoints require an account session token checked against the database (bill sessions are refused) in addition to the existing Origin check and rate limit.
 
 ## Sign-in
 Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.js`, `lib/tab/ops/session.js`, `lib/tab/ctx.js`.
@@ -35,24 +35,31 @@ Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.j
 - **Guess limits.** `tab.secret_attempt` counts a try *before* the secret is looked at: 5 tries, then 15 minutes, 1 hour, 24 hours.
   PIN tries and recovery tries (answers and codes together) are counted separately. A right answer clears the count.
 - **Signing out everywhere.** Every new PIN changes `session_version`; `loadCtx` compares it on each request. A missing row means version 1.
-  New accounts start at a random version, so a token from a deleted account with the same number never matches. v1 tokens (before PINs) are refused.
-- **First PIN on an account from before PINs** needs a browser whose device id is on bills under exactly that number and no other, or a
-  one-time code from the admin, or `TAB_ADMIN_KEY` when that account is an admin. Sign-up can never replace an existing PIN.
-- **Forgotten PIN:** both security answers, or a one-time code (60 bits, 24 hours, one use, shown once on /admin).
+  Versions are random, so a token from a deleted account with the same number never matches. v1 tokens (before PINs) are refused.
+- **First PIN on an account from before PINs** always needs a one-time code from the admin, or `TAB_ADMIN_KEY` when that account is an admin.
+  Device ids prove nothing: before PINs, any caller could write theirs onto anyone's guest rows. Sign-up can never replace an existing PIN.
+- **Deleted accounts.** While a number without an account still owns bills or groups, sign-up is refused until the admin creates the account
+  again and makes a code. A number that is only a guest on bills can sign up freely.
+- **Forgotten PIN:** both security answers, or a one-time code (60 bits, one use, shown once on /admin; 24 hours, or 7 days when the account has no PIN yet).
 - **Bill links stay PIN-free.** Picking a name gives a bill session. It is refused for the bill's owner, has no owner, admin or group powers,
   never records the device id and never sees the bill's group. New ops are closed to bill sessions until added to `BILL_OPS`.
   Ops that take a claim, guest or item id have the bill looked up from that row.
-- **Partners** (`ops/partners.js`): one accepted link per person, nothing shared before the other accepts, no op returns a phone number.
+- **Partners** (`ops/partners.js`): one accepted link per person, nothing shared before the other accepts, no op returns a phone number,
+  except the last 4 digits of the asker's number on an incoming request, so an impostor with the same name shows.
+- **Moving a bill-link guest into an account** (`guest_merge`) is refused when the bill is closed or in a finalized group, or the guest is a payer or
+  covers someone. If the caller is already on the bill, only a guest this device added itself (`session_guest`, marked in the token) is merged.
 
 ## Known limits (product decisions, not bugs)
-- A number with **no account yet** can be claimed by anyone who types it first, even if it is already on bills. The admin can delete the account.
+- A number with **no account yet** can be claimed by anyone who types it first, even if it is a guest on bills. The admin can delete the account.
 - `session_check` says whether a number has an account, because the sign-in page needs to know which form to show. Exact-number search already did.
   A pending partner request also shows in the asker's own list with that person's name.
-- Anyone can lock somebody's PIN by guessing wrong on purpose. The lock ends by itself; a new admin code lifts the recovery lock.
+- **Someone can keep a number locked by guessing wrong on purpose**, for as long as they keep at it (up to 24 hours per 5 guesses). They get no
+  closer to the PIN. A one-time code, or the admin key on an admin account, gets past a locked PIN, because recovery tries are counted separately.
+  If the recovery tries are being locked too, making a new code clears that lock; the admin key does not, so an admin who is signed out
+  everywhere has to wait it out (or clear `qa_locked_until` in the database).
 - Anyone with a bill link can pick another guest's name on that bill (not the owner's), as before.
 - Co-guests on a bill see each other's phone numbers.
 - There is no per-IP rate limit on `/api/tab` (serverless, no shared state), so sign-up and bill-link joins are only limited per phone and per bill.
-- The scan endpoints read the token without the database, so an account token from before a PIN change can still scan until it expires (30 days).
 - Name autocomplete when adding guests only finds people you already share a bill/group with; typing a full phone number
   still finds that account.
 

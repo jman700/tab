@@ -12,6 +12,9 @@ test.after(() => t.stop());
 const code = r => r.error?.code || r.status;
 const signup = (phone, pin, more = {}) => t.api(null, 'session_signup', { phone, name: 'Nia', pin, questions: Q, ...more });
 const login = (phone, pin) => t.api(null, 'session_login', { phone, pin });
+// A code from the admin, which is how every account from before PINs gets its first PIN.
+const adminCode = async phone => (await t.api(await adminToken(), 'admin_pin_reset', { phone }, ADMIN)).data.code;
+const adminToken = async () => { const [s] = await t.sql('select session_version v from tab.user_secrets where phone = $1', [ALEX]); await t.login(ALEX); return mintToken(ALEX, s?.v ?? 1); };
 const wipe = () => t.sql('delete from tab.user_secrets');
 const guestId = async phone => (await t.sql('select id from tab.guests where bill_id = $1 and phone = $2', [BILL, phone]))[0]?.id;
 
@@ -62,22 +65,78 @@ test('unknown numbers answer like known ones', async () => {
   assert.equal(code(await t.api(null, 'pin_reset', { phone: '5550109999', pin: '7351', code: 'ABCD', questions: Q })), 'wrong_code');
 });
 
-test('an account from before PINs: known device chooses, any other device needs a code', async () => {
+test('an account from before PINs always needs a code: a device id proves nothing', async () => {
   await wipe();
   const check = (phone, fingerprint) => t.api(null, 'session_check', { phone, fingerprint }).then(r => r.data.state);
-  assert.equal(await check(SAM, 'fp-sam'), 'choose');
-  assert.equal(await check(SAM, 'fp-other'), 'code');
-  assert.equal(await check(SAM), 'code');
-  assert.equal(await check(PAT, null), 'code');
-  assert.equal(code(await signup(SAM, '4821', { fingerprint: 'fp-other' })), 'needs_code');
-  assert.equal(code(await signup(SAM, '4821')), 'needs_code');
-  // A device seen with two people proves neither.
-  await t.sql(`update tab.guests set device_fingerprint = 'fp-sam' where phone = $1`, [PAT]);
-  assert.equal(await check(SAM, 'fp-sam'), 'code');
-  assert.equal(code(await signup(SAM, '4821', { fingerprint: 'fp-sam' })), 'needs_code');
-  await t.sql(`update tab.guests set device_fingerprint = null where phone = $1`, [PAT]);
-  const r = await signup(SAM, '4821', { fingerprint: 'fp-sam', name: 'Hacker' });
+  // fp-sam is on Sam's guest row, exactly as an impostor's device id could be.
+  for (const fp of ['fp-sam', 'fp-other', undefined]) {
+    assert.equal(await check(SAM, fp), 'code');
+    assert.equal(code(await signup(SAM, '4821', { fingerprint: fp })), 'needs_code');
+  }
+  const r = await signup(SAM, '4821', { code: await adminCode(SAM), name: 'Hacker' });
   assert.equal(r.status, 200); assert.equal(r.data.user.name, 'Sam', 'the name on file stays');
+});
+
+test('a code lasts 7 days with no PIN yet, 24 hours after that', async () => {
+  await wipe();
+  const alex = await t.login(ALEX), hours = async () => Math.round((new Date((await t.api(alex, 'admin_pin_reset', { phone: SAM }, ADMIN)).data.expires_at) - Date.now()) / 36e5);
+  assert.equal(await hours(), 168);
+  await signup(SAM, '4821', { code: await adminCode(SAM) });
+  assert.equal(await hours(), 24);
+});
+
+test('the admin key and a code get past a locked PIN', async () => {
+  await wipe();
+  await signup(ALEX, '4821', { code: 'local-admin-key' });
+  for (let i = 0; i < 5; i++) await login(ALEX, '90' + i + '7');
+  assert.equal(code(await login(ALEX, '4821')), 'locked');
+  assert.equal((await t.api(null, 'pin_reset', { phone: ALEX, pin: '7351', code: 'local-admin-key', questions: Q })).status, 200);
+  assert.equal((await login(ALEX, '7351')).status, 200, 'and the lock is gone');
+  await wipe();
+  await signup(SAM, '4821', { code: await adminCode(SAM) });
+  for (let i = 0; i < 5; i++) await login(SAM, '90' + i + '7');
+  assert.equal((await t.api(null, 'pin_reset', { phone: SAM, pin: '7351', code: await adminCode(SAM), questions: Q })).status, 200);
+});
+
+test('a sign-up that fails half way leaves no account', async () => {
+  const P = '5550100055';
+  await t.sql(`create function tab.boom() returns trigger language plpgsql as $$ begin if new.phone = '${P}' then raise exception 'boom'; end if; return new; end $$`);
+  await t.sql('create trigger boom before insert on tab.user_secrets for each row execute function tab.boom()');
+  assert.equal((await signup(P, '4821')).status, 500);
+  assert.equal((await t.sql('select 1 from tab.users where phone = $1', [P])).length, 0);
+  await t.sql('drop trigger boom on tab.user_secrets');
+  assert.equal((await signup(P, '4821')).status, 200, 'and trying again works');
+});
+
+test('a deleted account that still owns bills or groups cannot be taken by signing up', async () => {
+  await wipe();
+  const P = '5550100056', alex = await t.login(ALEX), bill = crypto.randomUUID();
+  await t.sql(`insert into tab.users (phone, name) values ($1, 'Lee')`, [P]);
+  await t.sql(`insert into tab.bills (id, name, created_by_phone, created_by_name) values ($1, 'Lunch', $2, 'Lee')`, [bill, P]);
+  assert.equal((await t.api(alex, 'admin_user_delete', { phone: P }, ADMIN)).status, 200);
+  assert.equal((await t.api(null, 'session_check', { phone: P })).data.state, 'code');
+  assert.equal(code(await signup(P, '4821')), 'needs_code');
+  assert.equal(code(await signup(P, '4821', { code: 'local-admin-key' })), 'needs_code');
+  assert.ok((await t.api(alex, 'admin_overview', {}, ADMIN)).data.guests.some(g => g.phone === P && g.owns_bills), 'the admin can still find them');
+  await t.api(alex, 'admin_user_create', { phone: P, name: 'Lee' }, ADMIN);
+  assert.equal((await signup(P, '4821', { code: await adminCode(P) })).status, 200);
+  const G = '5550100057';
+  await t.sql(`insert into tab.groups (name, created_by) values ('Trip', $1)`, [G]);
+  assert.equal(code(await signup(G, '4821')), 'needs_code');
+  const guest = '5550100058';
+  await t.sql(`insert into tab.guests (bill_id, name, phone) values ($1, 'Kim', $2)`, [BILL, guest]);
+  assert.equal((await signup(guest, '4821')).status, 200, 'someone who is only a guest signs up freely');
+});
+
+test('null characters and broken emoji are a 400, wherever they are', async () => {
+  for (const bad of ['Zo\0e', 'Zo\ud83d']) {
+    assert.equal((await signup('5550100059', '4821', { name: bad })).status, 400);
+    assert.equal((await t.api(null, 'session_guest', { bill_id: BILL, name: bad })).status, 400);
+    const sam = await t.login(SAM);
+    assert.equal((await t.api(sam, 'bill_join', { id: BILL, name: 'Sam', fingerprint: bad })).status, 400);
+    assert.equal((await t.api(sam, 'activity_add', { bill_id: BILL, verb: 'x', detail: { a: [{ b: bad }] } })).status, 400);
+  }
+  assert.equal((await t.api(await t.login(SAM), 'activity_add', { bill_id: BILL, verb: 'x', detail: { a: '\\u0000 \u{1F355}' } })).status, 200, 'the same thing typed as text is fine');
 });
 
 test('admin code: once, for one person, limited tries, 24 hours', async () => {
@@ -87,7 +146,6 @@ test('admin code: once, for one person, limited tries, 24 hours', async () => {
   assert.equal(code(await t.api(await t.login(SAM), 'admin_pin_reset', { phone: SAM }, ADMIN)), 'not_admin');
   const { data } = await t.api(alex, 'admin_pin_reset', { phone: SAM }, ADMIN);
   assert.match(data.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  assert.ok(Math.abs(new Date(data.expires_at) - Date.now() - 864e5) < 60000);
   assert.equal(code(await signup(PAT, '4821', { code: data.code })), 'wrong_code');
   assert.equal(code(await signup(SAM, '4821', { code: 'AAAA-AAAA-AAAA' })), 'wrong_code');
   await t.sql(`update tab.user_secrets set reset_expires_at = now() - interval '1 minute' where phone = $1`, [SAM]);
@@ -110,7 +168,7 @@ test('the admin key opens admin accounts only', async () => {
 
 test('forgotten PIN: answers ignore case and spaces, old sessions end, tries are limited', async () => {
   await wipe();
-  const first = (await signup(SAM, '4821', { fingerprint: 'fp-sam' })).data.token;
+  const first = (await signup(SAM, '4821', { code: await adminCode(SAM) })).data.token;
   assert.deepEqual((await t.api(null, 'pin_questions', { phone: SAM })).data.questions, ['What was your first car?', 'What was the name of your first pet?']);
   assert.equal(code(await t.api(null, 'pin_reset', { phone: SAM, pin: '7351', answers: ['red beetle', 'max'] })), 'wrong_answers');
   assert.equal(code(await t.api(null, 'pin_reset', { phone: SAM, pin: '7351', answers: ['Rex', 'red beetle'] })), 'wrong_answers');
@@ -124,7 +182,7 @@ test('forgotten PIN: answers ignore case and spaces, old sessions end, tries are
 
 test('changing the PIN and questions needs the current PIN', async () => {
   await wipe();
-  const tok = (await signup(SAM, '4821', { fingerprint: 'fp-sam' })).data.token;
+  const tok = (await signup(SAM, '4821', { code: await adminCode(SAM) })).data.token;
   assert.equal(code(await t.api(tok, 'pin_change', { pin: '9999', new_pin: '7351' })), 'wrong_pin');
   assert.equal(code(await t.api(tok, 'pin_change', { pin: '4821', new_pin: '5555' })), 'weak_pin');
   assert.equal(code(await t.api(tok, 'questions_save', { pin: '9999', questions: Q })), 'wrong_pin');
@@ -154,6 +212,13 @@ test('tokens: old, forged, altered, and those of deleted accounts are refused', 
   assert.equal((await t.api(gone, 'me')).status, 401);
   assert.equal((await signup('5550100008', '4821')).status, 200);
   assert.equal((await t.api(gone, 'me')).status, 401, 'and stays refused when the number is used again');
+  // The same after PIN changes: versions never repeat in a pattern.
+  const ver = async () => (await t.sql(`select session_version v from tab.user_secrets where phone = '5550100008'`))[0].v;
+  const v1 = await ver(), kept = mintToken('5550100008', v1);
+  const changed = await t.api(kept, 'pin_change', { pin: '4821', new_pin: '7351' });
+  assert.ok(![v1, v1 + 1, 1, 2].includes(await ver()));
+  await t.sql(`delete from tab.users where phone = '5550100008'`); await signup('5550100008', '4821');
+  for (const old of [kept, changed.data.token]) assert.equal((await t.api(old, 'me')).status, 401);
 });
 
 test('a picked name works on that bill only, with no owner, account or group powers', async () => {
@@ -197,12 +262,11 @@ test('a picked name works on that bill only, with no owner, account or group pow
   await t.sql('update tab.bills set group_id = null where id = $1', [BILL]);
 });
 
-test('picking a name never makes a device recognised for it', async () => {
+test('picking a name never records the device', async () => {
   await wipe();
   const pick = async phone => (await t.api(null, 'session_pick', { bill_id: BILL, guest_id: await guestId(phone) })).data.token;
   await t.api(await pick(PAT), 'bill_join', { id: BILL, name: 'Pat', fingerprint: 'fp-thief' });
   await t.api(await pick(SAM), 'bill_join', { id: BILL, name: 'Sam', fingerprint: 'fp-thief' });
-  assert.equal((await t.api(null, 'session_check', { phone: PAT, fingerprint: 'fp-thief' })).data.state, 'code');
   assert.deepEqual((await t.sql('select device_fingerprint f from tab.guests where phone in ($1, $2) and bill_id = $3 order by phone', [SAM, PAT, BILL])).map(r => r.f), ['fp-sam', null]);
 });
 
@@ -239,11 +303,31 @@ test('joining from a link, old link guests, and moving into the account after si
   const g2 = (await t.api(null, 'session_guest', { bill_id: BILL, name: 'Sammy' })).data;
   for (const i of [0, 2]) await t.api(g2.token, 'claim_add', { bill_id: BILL, item_id: items[i].id, unit_index: 0, guest_phone: g2.user.phone });
   await t.api(sam, 'claim_add', { bill_id: BILL, item_id: items[0].id, unit_index: 0, guest_phone: SAM });
-  await t.sql(`update tab.bills set payers = $2::jsonb where id = $1`, [BILL, JSON.stringify([{ phone: g2.user.phone, amount: 5 }])]);
+  const merge = async token => (await t.api(sam, 'guest_merge', { bill_id: BILL, bill_token: token })).data.merged;
+  // Sam is on the bill already, so a name he only picked from the list stays put.
+  const picked = await t.api(null, 'session_pick', { bill_id: BILL, guest_id: await guestId(g2.user.phone) });
+  assert.equal(await merge(picked.data.token), false);
+  assert.equal(await merge((await t.api(null, 'session_resume', { bill_id: BILL, phone: g2.user.phone })).data.token), false);
+  // Nor does anyone who paid or covers someone, or anyone on a closed or settled bill.
+  for (const [on, off] of [
+    [`update tab.bills set payers = '[{"phone":"${g2.user.phone}","amount":5}]'`, `update tab.bills set payers = '[]'`],
+    [`update tab.bills set paid_by_phone = '${g2.user.phone}'`, 'update tab.bills set paid_by_phone = null'],
+    [`update tab.guests set covered_by_phone = '${g2.user.phone}' where phone = '${PAT}'`, 'update tab.guests set covered_by_phone = null'],
+    [`update tab.bills set status = 'closed'`, `update tab.bills set status = 'active'`],
+    [`with g as (update tab.groups set closed_at = now() returning id) update tab.bills set group_id = (select id from g limit 1) where id = '${BILL}'`, `with g as (update tab.groups set closed_at = null) update tab.bills set group_id = null`],
+  ]) {
+    await t.sql(on);
+    assert.equal(await merge(g2.token), false, on);
+    if (/closed/.test(on)) {
+      assert.equal(code(await t.api(null, 'session_guest', { bill_id: BILL, name: 'Late' })), 'bill_closed', on);
+      const fresh = (await signup('5550100060', '4821')).data?.token;
+      if (fresh) assert.deepEqual((await t.api(fresh, 'guest_merge', { bill_id: BILL, bill_token: g2.token })).data, { merged: false }, 'also for someone not on it yet');
+    }
+    await t.sql(off);
+  }
   assert.deepEqual((await t.api(sam, 'guest_merge', { bill_id: BILL, bill_token: g2.token })).data, { merged: true });
   assert.equal((await t.sql('select 1 from tab.claims where guest_phone = $1 and bill_id = $2', [SAM, BILL])).length, 2);
   assert.equal((await t.sql('select 1 from tab.guests where phone = $1', [g2.user.phone])).length, 0);
-  assert.equal((await t.sql('select payers from tab.bills where id = $1', [BILL]))[0].payers[0].phone, SAM);
 
   await t.sql(`update tab.bills set status = 'closed' where id = $1`, [BILL]);
   assert.equal(code(await t.api(null, 'session_guest', { bill_id: BILL, name: 'Late' })), 'bill_closed');

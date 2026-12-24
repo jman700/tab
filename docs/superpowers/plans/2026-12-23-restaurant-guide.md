@@ -30,7 +30,7 @@
 ### Partner and session ops
 | op | args | returns |
 |---|---|---|
-| `session_check` (public) | `phone, fingerprint` | `{ state: 'new' \| 'pin' \| 'choose' \| 'code' }` |
+| `session_check` (public) | `phone` | `{ state: 'new' \| 'pin' \| 'code' }` |
 | `session_login` (public) | `phone, pin, fingerprint` | `{ token, user: { name, phone } }`; errors `wrong_pin`, `locked` (message says when) |
 | `session_signup` (public) | `phone, name, pin, questions: [{ q, a }] x2, fingerprint, code?` | same; covers new accounts and existing ones choosing a first PIN |
 | `pin_questions` (public) | `phone` | `{ questions: [text, text] }` (the same made-up-but-stable pair for unknown phones) |
@@ -81,7 +81,7 @@ Photo     = { id, url, mine: bool, dish_id|null }
 
 ### 1. Sign-in, partners, profile, admin
 **Owns:** `lib/tab/core.js`, `ctx.js`, `router.js` (others: append only their import), `ops/session.js`, `ops/admin.js`, `ops/partners.js`, `partners.js`, `index.html`, `profile.html`, `admin.html`, `privacy.html`, `js/auth.js`, `js/api.js`, `docs/security-model.md`, `scripts/smoke-test.mjs` (replace), `tests/session.test.mjs`, `tests/partners.test.mjs`, `tests/rules.test.mjs`.
-- [ ] Everything in "Sessions" and "Partner and session ops". Old v1 tokens are rejected. `session_resume` only accepts an `@guest_` id that is already on the given bill. A bill-scoped session must never write `device_fingerprint`. A fingerprint counts as recognised only if it belongs to exactly one phone.
+- [ ] Everything in "Sessions" and "Partner and session ops". Old v1 tokens are rejected. `session_resume` only accepts an `@guest_` id that is already on the given bill. A bill-scoped session must never write `device_fingerprint`. Fingerprints never count as proof of who somebody is (security review).
 - [ ] Port the old smoke test's authorization checks to `tests/rules.test.mjs` on the local harness; delete `scripts/smoke-test.mjs`.
 - [ ] Pages: sign in (Option B look), create PIN with questions, forgot PIN, profile (name, payment methods, partner card, change PIN, questions, theme switch, sign out), admin (reset PIN with the code shown once, and existing features). Update `privacy.html` for PINs, partner sharing, guide data and photos.
 - [ ] After sign-in, bills claimed as an `@guest_` on this device merge into the account (op `guest_merge { bill_id, bill_token }`).

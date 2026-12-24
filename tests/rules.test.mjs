@@ -246,6 +246,29 @@ test('authorization rules', async () => {
   } finally { await t.stop(); }
 });
 
+test('deleting an account keeps visits someone else was at', async () => {
+  const t = await start({ seed: true }), key = { 'x-tab-admin': 'local-admin-key' }, A = '5550100001', S = '5550100002';
+  try {
+    const alex = await t.login(A), sam = await t.login(S);
+    await t.sql('delete from tab.partner_links'); await t.sql("insert into tab.partner_links (requester_phone, partner_phone, status) values ($1, $2, 'accepted')", [A, S]);
+    const slot = async tok => { const s = (await t.api(tok, 'guide_upload', { kind: 'photo' })).data; await t.upload(s); return s.path; };
+    const [{ id: city_id }] = await t.sql('select id from tab.cities limit 1');
+    const place = (await t.api(sam, 'place_save', { city_id, name: 'Zed Cafe', cuisine: '', neighborhood: '' })).data.id;
+    const save = async (people, extra) => { const r = await t.api(sam, 'visit_save', { restaurant_id: place, visited_on: '2026-12-01', people, currency: 'USD', dishes: [{ name: 'Soup', price: 5, quantity: 1, rating: { me: { score: 8 }, partner: { score: 6 } } }], ...extra }); assert.equal(r.status, 200, r.error?.message); return r.data.id; };
+    const mine = await slot(sam), receipt = await slot(sam), soloPic = await slot(sam), soloReceipt = await slot(sam), theirs = await slot(alex);
+    const joint = await save(['me', 'partner'], { rating: { me: { score: 9 }, partner: { score: 4 } }, receipt_paths: [receipt], photo_paths_add: [mine] });
+    const solo = await save(['me'], { dishes: [], rating: { me: { score: 7 } }, receipt_paths: [soloReceipt], photo_paths_add: [soloPic] });
+    assert.ok(joint && solo);
+    await t.sql('insert into tab.guide_photos (restaurant_id, visit_id, path, created_by) values ($1, $2, $3, $4)', [place, joint, theirs, A]);
+    assert.equal((await t.api(alex, 'admin_user_delete', { phone: S }, key)).status, 200);
+    assert.deepEqual(await t.sql('select id, created_by from tab.visits where id in ($1, $2)', [joint, solo]), [{ id: joint, created_by: A }]);
+    assert.deepEqual((await t.sql('select distinct phone from tab.ratings where visit_id = $1', [joint])), [{ phone: A }]);
+    assert.deepEqual([mine, receipt, soloPic, soloReceipt, theirs].map(p => t.backend.files.has(p)), [false, true, false, false, true]);
+    const seen = await t.api(alex, 'visit_get', { id: joint });
+    assert.equal(seen.status, 200); assert.equal(seen.data.dishes.length, 1); assert.equal(seen.data.can_delete, true); assert.equal(seen.data.receipts.length, 1);
+  } finally { await t.stop(); }
+});
+
 test('admin panel needs an admin account and the admin key', async () => {
   const t = await start({ seed: true }), key = { 'x-tab-admin': 'local-admin-key' };
   try {

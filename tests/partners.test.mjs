@@ -19,6 +19,8 @@ test('ask, accept, unlink', async () => {
   assert.deepEqual((await ask('a', 'b')).data, { ok: true });
   assert.deepEqual((await ask('a', 'b')).data, { ok: true }, 'asking twice is harmless');
   const b = await get('b');
+  assert.deepEqual(Object.keys(b.incoming[0]).sort(), ['id', 'last4', 'name']); assert.equal(b.incoming[0].last4, '0001');
+  assert.deepEqual(Object.keys((await get('a')).outgoing[0]).sort(), ['id', 'name'], 'the digits are for the person asked only');
   assert.equal(b.incoming.length, 1); assert.equal(b.incoming[0].name, 'Name a'); assert.equal(b.partner, null);
   assert.equal(await getPartner(P.a), null, 'nothing is shared before they accept');
   assert.equal((await api('a', 'partner_answer', { id: b.incoming[0].id, accept: true })).status, 404, 'the asker cannot accept');
@@ -74,7 +76,7 @@ test('limits and quiet answers', async () => {
   assert.equal((await ask('a', 'e')).status, 200);
 });
 
-test('no partner op ever returned a phone number', () => {
+test('no partner op ever returned a whole phone number', () => {
   assert.ok(seen.length > 40);
   for (const s of seen) assert.doesNotMatch(s, /555010\d{4}|\(555\)/);
 });

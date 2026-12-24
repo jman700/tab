@@ -27,9 +27,10 @@
   <div class="stack" id="gate"><div class="skeleton" style="height:60px;"></div><div class="skeleton" style="height:60px;"></div></div>
   <div class="stack hidden" id="lists">
     <div class="fld"><label for="search">Find someone</label><input class="in" id="search" type="search" autocomplete="off" placeholder="Name or phone number" /></div>
+    <div class="segmented" id="filter" role="group" aria-label="Who to show"><button type="button" data-f="" aria-pressed="true">Everyone</button><button type="button" data-f="nopin" aria-pressed="false">No PIN yet<span id="nopin-count"></span></button></div>
     <section class="panel"><h2>Accounts <span class="small" id="users-count"></span></h2><div class="people" id="users"></div></section>
-    <section class="panel"><h2>On bills, no account <span class="small" id="guests-count"></span></h2>
-      <p class="small">Added to a bill by phone number, but never signed up.</p><div class="people" id="guests"></div></section>
+    <section class="panel" id="guests-panel"><h2>On bills, no account <span class="small" id="guests-count"></span></h2>
+      <p class="small">Added to a bill by phone number but never signed up, or their account was deleted.</p><div class="people" id="guests"></div></section>
   </div>
 </main>
 
@@ -42,7 +43,7 @@
       <button class="iconbtn" type="button" id="person-close" aria-label="Close"><span data-icon="x"></span></button></div>
 
     <section class="stack" id="pin-section">
-      <p class="small">Call or text them before you reset, to be sure it is really them asking. Choosing a new PIN signs out their other devices.</p>
+      <p class="small" id="pin-help"></p>
       <div id="code-area" class="stack"></div>
     </section>
 
@@ -68,7 +69,7 @@
   const user = Auth.requireAuth();
   if (!user) throw new Error('Not signed in');
 
-  let users = [], guests = [], person = null; // person = { ...row, isGuest }
+  let users = [], guests = [], filter = '', person = null; // person = { ...row, isGuest }
 
   function gate(html) { setHTML('gate', html); show($('gate')); hide($('lists')); }
 
@@ -85,7 +86,8 @@
     }
     users = data.users;
     const seen = new Set(users.map(u => u.phone));
-    guests = data.guests.filter(g => !seen.has(g.phone) && seen.add(g.phone));
+    const owners = new Set(data.guests.filter(g => g.owns_bills).map(g => g.phone));
+    guests = data.guests.filter(g => !seen.has(g.phone) && seen.add(g.phone)).map(g => ({ ...g, owns_bills: owners.has(g.phone) }));
     hide($('gate')); show($('lists'));
     draw();
   }
@@ -107,11 +109,20 @@
     const hit = p => !q || p.name.toLowerCase().includes(q) || (digits && p.phone.includes(digits));
     const row = (p, tag) => `<button class="person" type="button" data-phone="${escHtml(p.phone)}"><span class="grow" style="flex:1;min-width:0;"><strong>${escHtml(p.name)}</strong><small>${escHtml(Auth.formatPhone(p.phone))}</small></span>${tag}${icon('chevron-right', 18)}</button>`;
     const list = (id, rows, none) => { setHTML(id, rows.join('') || `<p class="small">${none}</p>`); setText(id + '-count', rows.length || ''); };
-    list('users', users.filter(hit).map(u => row(u, (u.is_admin ? '<span class="tagged">Admin</span>' : '')
-      + (u.locked ? '<span class="tagged warn">Locked</span>' : u.has_pin ? '<span class="tagged good">PIN set</span>' : '<span class="tagged">No PIN yet</span>'))), 'Nobody found.');
-    list('guests', guests.filter(hit).map(g => row(g, '')), q ? 'Nobody found.' : 'Nobody right now.');
+    setText('nopin-count', ` (${users.filter(u => !u.has_pin).length})`);
+    $('guests-panel').classList.toggle('hidden', filter === 'nopin');
+    list('users', users.filter(u => hit(u) && (filter !== 'nopin' || !u.has_pin)).map(u => row(u, (u.is_admin ? '<span class="tagged">Admin</span>' : '')
+      + (u.locked ? '<span class="tagged warn">Locked</span>' : u.has_pin ? '<span class="tagged good">PIN set</span>' : '<span class="tagged">No PIN yet</span>'))), filter && !q ? 'Everyone has a PIN.' : 'Nobody found.');
+    list('guests', guests.filter(hit).map(g => row(g, g.owns_bills ? '<span class="tagged">Owns bills</span>' : '')), q ? 'Nobody found.' : 'Nobody right now.');
   }
   $('search').addEventListener('input', draw);
+  $('filter').addEventListener('click', e => {
+    const b = e.target.closest('[data-f]');
+    if (!b) return;
+    filter = b.dataset.f;
+    $$('#filter button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    draw();
+  });
   for (const id of ['users', 'guests']) $(id).addEventListener('click', e => { const b = e.target.closest('[data-phone]'); if (b) openPerson(b.dataset.phone, id === 'guests'); });
 
   // ── One person ──────────────────────────────────────────────
@@ -135,22 +146,28 @@
   $('person-backdrop').addEventListener('click', closePerson);
 
   function drawReset(problem = '') {
-    setHTML('code-area', `<p class="err" role="alert">${escHtml(problem)}</p><button class="pill soft" type="button" id="reset-pin">${icon('key-round')}${person?.has_pin ? 'Reset PIN' : 'Give a code to set a PIN'}</button>`);
+    setText('pin-help', person?.has_pin ? 'If they forgot their PIN, call them first to be sure it is really them asking. Choosing a new PIN signs out their other devices.'
+      : 'They have no PIN yet. Send them a one-time code so they can choose one.');
+    setHTML('code-area', `<p class="err" role="alert">${escHtml(problem)}</p><button class="pill soft" type="button" id="reset-pin">${icon('key-round')}Make a code</button>`);
     $('reset-pin').addEventListener('click', resetPin);
   }
+  // Opens the admin's own Messages app, ready to send. "?&body=" is the form both iPhone and Android understand.
+  const smsLink = (phone, text) => `sms:${phone.length === 10 ? '+1' + phone : '+' + phone}?&body=${encodeURIComponent(text)}`;
   async function resetPin() {
     const who = person;
     $('reset-pin').disabled = true;
     const { data, error } = await Api.call('admin_pin_reset', { phone: who.phone });
     if (person !== who) return;
+    const days = who.has_pin ? '24 hours' : '7 days';
     if (error) return drawReset(error.message);
-    setHTML('code-area', `<div class="codebox" tabindex="-1"><strong>One-time code, works until ${escHtml(new Date(data.expires_at).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' }))}</strong>
+    setHTML('code-area', `<div class="codebox" tabindex="-1"><strong>One-time code, works for ${days}</strong>
       <output>${escHtml(data.code)}</output>
-      <span>Give this to ${escHtml(who.name)} yourself. They open Tab, tap Forgot PIN, then I have a code. It is shown only now, and making another one cancels it.</span>
-      <button class="pill line small-pill" type="button" style="align-self:flex-start;">${icon('copy', 18)}Copy code</button></div>`);
+      <span>Give this to ${escHtml(who.name)} yourself. They open ${escHtml(location.host)}, tap Forgot PIN, then I have a code. It is shown only now, and making another one cancels it.</span>
+      <span class="row"><a class="pill small-pill" href="${escHtml(smsLink(who.phone, `Your one-time Tab code is ${data.code}. Open ${location.origin}/#code to enter it and choose your PIN. It works for ${days}.`))}">${icon('message-circle', 18)}Text it</a>
+      <button class="pill line small-pill" type="button" id="copy-code">${icon('copy', 18)}Copy code</button></span></div>`);
     const box = $('code-area').firstElementChild;
     box.focus();
-    box.querySelector('button').addEventListener('click', async () => {
+    $('copy-code').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(data.code); showToast('Code copied', 'success'); } catch { showToast('Could not copy. Press and hold the code instead.', 'error'); }
     });
   }
@@ -178,13 +195,13 @@
     const { error } = await Api.call('admin_user_create', { phone: person.phone, name: $('edit-name').value.trim() || person.name });
     btn.disabled = false;
     if (error) return showToast(error.message, 'error', 6000);
-    closePerson(); showToast('Account created. Open it to give them a code for their PIN.', 'success', 6000); await load();
+    closePerson(); showToast('Account created. Open it and make a code so they can choose a PIN.', 'success', 6000); await load();
   });
   $('remove').addEventListener('click', async () => {
     const p = person;
     const sure = await confirmDialog(p.isGuest
       ? { title: `Remove ${p.name} from all bills?`, message: 'Their claims are removed too. This cannot be undone.', confirmLabel: 'Remove', danger: true }
-      : { title: `Delete ${p.name}'s account?`, message: 'Their profile, PIN, guide visits, ratings and photos are deleted, and their partner link ends. Bills stay as they are. This cannot be undone.', confirmLabel: 'Delete', danger: true });
+      : { title: `Delete ${p.name}'s account?`, message: `Their profile, PIN, ratings, photos and solo visits are deleted. Visits someone else was at stay with that person. Bills and groups stay, and the ones they made pass to whoever has ${Auth.formatPhone(p.phone)} next. While those are here, nobody can sign up with that number until you create the account again and make a code. This cannot be undone.`, confirmLabel: 'Delete', danger: true });
     if (!sure) return;
     const { error } = await Api.call(p.isGuest ? 'admin_guest_delete' : 'admin_user_delete', { phone: p.phone });
     if (error) return showToast(error.message, 'error', 6000);

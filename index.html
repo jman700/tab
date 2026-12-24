@@ -57,7 +57,7 @@
       <div class="fld" id="setup-name-wrap"><label for="setup-name">Your name</label>
         <input class="in" id="setup-name" type="text" autocomplete="name" maxlength="100" /></div>
       <div class="fld" id="setup-code-wrap"><label for="setup-code">One-time code</label>
-        <input class="in code" id="setup-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From the admin" /></div>
+        <input class="in code" id="setup-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="From Antonio" /></div>
       <div class="pair">
         <div class="fld"><label for="setup-pin">PIN, 4 to 6 digits</label>
           <input class="in pin" id="setup-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" /></div>
@@ -100,7 +100,7 @@
     </form>
     <section class="panel">
       <h2>Can't remember the answers?</h2>
-      <p>Ask the person who runs Tab for a reset. They give you a one-time code that works for 24 hours.</p>
+      <p>Ask Antonio for a one-time code. It works for 24 hours.</p>
       <a class="pill line" href="#code"><span data-icon="key-round"></span>I have a code</a>
     </section>
   </main>
@@ -141,13 +141,12 @@
     if (phone.length < 10 || phone.length > 15) throw fieldError(input, 'Enter your full phone number, with area code.');
     return phone;
   }
-  const check = p => Api.pub('session_check', { phone: p, fingerprint: Auth.getFingerprint() }).then(must);
+  const check = p => Api.pub('session_check', { phone: p }).then(must);
 
-  // ── Views: #create, #choose, #code, #forgot, or sign in ─────
+  // ── Views: #create, #code, #forgot, or sign in ─────
   const SETUP = {
     create: { title: 'Create your account', text: 'Pick a PIN of 4 to 6 digits. You need it whenever you sign in on a new phone.', button: 'Create account', name: true },
-    choose: { title: 'Choose your PIN', text: 'Tab knows this phone, so you can choose your PIN right away. Your bills and groups stay as they are.', button: 'Save PIN' },
-    code:   { title: 'Use your one-time code', text: 'Enter the code the admin gave you, then choose your PIN. If you are the admin, use the admin key.', button: 'Save PIN', code: true },
+    code:   { title: 'Use your one-time code', text: 'Enter the code Antonio gave you, then choose your PIN. If you are the admin, use the admin key.', button: 'Save PIN', code: true },
   };
   let mode = 'create', readQuestions = null;
   function route() {
@@ -176,11 +175,10 @@
     $('signin-pin-wrap').classList.toggle('hidden', !yes);
     setText('signin-btn', yes ? 'Sign in' : label);
   }
-  const OLD_ACCOUNT = 'This number has an account from before Tab used PINs, and this phone is not one we recognize. Ask the admin for a one-time code, then choose your PIN here. If you are the admin, use the admin key.';
+  const OLD_ACCOUNT = 'Ask Antonio for your one-time code, then choose your PIN. Your bills are still here. If you are the admin, use the admin key as the code.';
   onSubmit($('signin-form'), 'One moment', async () => {
     const p = readPhone($('signin-phone')), { state } = await check(p);
     if (state === 'new') return openView('create', 'There is no account for this number yet. Check the number, or create one here with a PIN of 4 to 6 digits.');
-    if (state === 'choose') return openView('choose');
     if (state === 'code') return openView('code', OLD_ACCOUNT);
     const pin = $('signin-pin');
     showPin(true);
@@ -193,7 +191,7 @@
   // ── Create / first PIN / code ───────────────────────────────
   const readPin = pinPair($('setup-pin'), $('setup-pin2'));
   onSubmit($('setup-form'), 'Saving', async () => {
-    const args = { phone: readPhone($('setup-phone')), fingerprint: Auth.getFingerprint() }, s = SETUP[mode];
+    const args = { phone: readPhone($('setup-phone')) }, s = SETUP[mode];
     if (s.name && !(args.name = $('setup-name').value.trim())) throw fieldError($('setup-name'), 'Enter your name, so friends know who you are.');
     if (s.code && !(args.code = $('setup-code').value.trim())) throw fieldError($('setup-code'), 'Enter the one-time code.');
     args.pin = readPin();
@@ -231,9 +229,9 @@
       if (!oldToken) note('You were signed out. Enter your PIN to carry on.');
       try {
         const { state } = await check(last.phone);
-        if (state === 'choose' || state === 'code') {
-          note('Tab now uses a PIN, so only you can open your bills. Set yours up once and you are back in.');
-          if (Auth.normalizePhone($('signin-phone').value) === last.phone) showPin(false, state === 'choose' ? 'Choose your PIN' : 'Set up your PIN');
+        if (state === 'code') {
+          note('Tab now uses a PIN, so only you can open your bills. Ask Antonio for your one-time code, then choose your PIN. You only do this once.');
+          if (Auth.normalizePhone($('signin-phone').value) === last.phone) showPin(false, 'I have my code');
         } else if (oldToken) note('Tab now uses a PIN. Enter yours to carry on.');
       } catch { /* offline: the form still explains itself when used */ }
       return;

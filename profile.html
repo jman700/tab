@@ -114,8 +114,8 @@
         <button class="link red" type="button" data-act="unlink" style="align-self:flex-start;">Unlink</button>`;
     } else {
       body.innerHTML = incoming.map(r => `
-        <div class="note" style="flex-direction:column;"><span><strong>${escHtml(r.name)}</strong> asked to link with you in the guide. You would see each other's visits, ratings and notes.</span>
-          <span class="row"><button class="pill small-pill" type="button" data-act="accept" data-id="${escHtml(r.id)}">Accept</button><button class="pill line small-pill" type="button" data-act="decline" data-id="${escHtml(r.id)}">Decline</button></span></div>`).join('')
+        <div class="note" style="flex-direction:column;"><span><strong>${escHtml(r.name)}</strong>, phone number ending in <strong>${escHtml(r.last4)}</strong>, asked to link with you. Check that the number is your partner's.</span>
+          <span class="row"><button class="pill small-pill" type="button" data-act="accept" data-id="${escHtml(r.id)}" data-who="${escHtml(r.name)}" data-last4="${escHtml(r.last4)}">Accept</button><button class="pill line small-pill" type="button" data-act="decline" data-id="${escHtml(r.id)}">Decline</button></span></div>`).join('')
         + outgoing.map(r => `
         <div class="row"><span class="grow"><strong>${escHtml(r.name)}</strong><br><span class="small">Waiting for them to accept</span></span>
           <button class="link" type="button" data-act="cancel" data-id="${escHtml(r.id)}">Cancel</button></div>`).join('')
@@ -143,6 +143,7 @@
     const act = b.dataset.act;
     if (act === 'retry') return loadPartner();
     if (act === 'unlink' && !(await confirmDialog({ title: 'Unlink your partner?', message: 'You each keep your own ratings and the visits you made together. You stop seeing each other\'s other visits and notes.', confirmLabel: 'Unlink', danger: true }))) return;
+    if (act === 'accept' && !(await confirmDialog({ title: `Link with ${b.dataset.who}?`, message: `Their number ends in ${b.dataset.last4}. From now on you both see each other's visits, receipts, photos, ratings, places to try and notes, private notes too. Either of you can enter a rating for the other. You can unlink at any time.`, confirmLabel: 'Link' }))) return;
     b.disabled = true;
     const { error } = act === 'unlink' ? await Api.call('partner_unlink') : await Api.call('partner_answer', { id: b.dataset.id, accept: act === 'accept' });
     setText('partner-err', error ? error.message : '');
