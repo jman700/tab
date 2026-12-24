@@ -205,6 +205,7 @@
 
   (async () => {
     if (!Auth.requireAuth()) return;
+    if (state.only && !state.city) state.city = (await Api.call('place_get', { id: state.only })).data?.city?.id || '';
     const { data } = await Api.call('cities_list');
     cities = (data || []).filter(c => c.mine || c.id === state.city);
     if (!state.city) state.city = cities[0]?.id || '';

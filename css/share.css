@@ -63,6 +63,7 @@
 .share-card { padding: 6px 18px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); }
 .switch { display: flex; align-items: center; gap: 12px; min-height: 52px; font-weight: 500; cursor: pointer; }
 .switch + .switch { border-top: 1px solid var(--border); }
+.switch[hidden] + .switch { border-top: 0; }
 .switch > span { flex: 1; } .switch small { display: block; font-size: 13px; font-weight: 400; color: var(--text-muted); }
 .switch input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 48px; height: 28px; border-radius: 14px; background: var(--border-strong); cursor: pointer; transition: background .15s; }
 .switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--on-accent); transition: transform .15s; }
