@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { start } from '../scripts/local/harness.mjs';
-import { systemPrompt } from '../api/parse-expense.js';
+import parseExpense, { systemPrompt } from '../api/parse-expense.js';
+import { mintToken, mintBillToken } from '../lib/tab/core.js';
 
 // The browser scripts, loaded the way a page loads them.
 const page = vm.createContext({ document: { addEventListener() {} }, console, Intl, setTimeout, rates: {} });
@@ -158,4 +159,24 @@ test('group rules on the server', async (t) => {
     const r = await pay(a); assert.equal(r.status, 200);
     assert.equal((await h.api(s, 'settlement_delete', { settlement_id: r.data.id })).status, 200);
   });
+});
+
+test('parse-expense refuses signed-out and bill-link sessions before the paid AI', async () => {
+  const h = await start({ seed: true });
+  try {
+    const PHONE = '5550100001';
+    // Empty text: a session that gets past the check stops at 400, so the AI is never called.
+    const call = async token => {
+      const res = { setHeader() {}, status(c) { this.code = c; return this; }, json() { return this; }, end() { return this; } };
+      await parseExpense({ method: 'POST', headers: { origin: 'http://localhost:3000', authorization: 'Bearer ' + token }, body: {} }, res);
+      return res.code;
+    };
+    const old = mintToken(PHONE, 1);
+    await h.sql('delete from tab.user_secrets where phone = $1', [PHONE]);
+    assert.equal(await call(old), 400);
+    await h.sql("insert into tab.user_secrets (phone, session_version) values ($1, 2)", [PHONE]);
+    assert.equal(await call(old), 401);
+    assert.equal(await call(mintToken(PHONE, 2)), 400);
+    assert.equal(await call(mintBillToken(PHONE, '11111111-1111-4111-8111-111111111111')), 401);
+  } finally { await h.stop(); }
 });

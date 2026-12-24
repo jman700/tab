@@ -6,7 +6,7 @@
 // ============================================================
 
 import Anthropic from '@anthropic-ai/sdk';
-import { makeCtx } from '../lib/tab/ctx.js';
+import { loadCtx } from '../lib/tab/ctx.js';
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -50,9 +50,9 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST')   return res.status(405).json({ error: 'Method not allowed' });
   if (!allowedOrigin)          return res.status(403).json({ error: 'Forbidden' });
-  // Only people signed in to the app may spend Anthropic credit (session token from /api/tab).
+  // Only a current account session may spend Anthropic credit: not one from before a PIN change, not a bill link.
   let signedIn = false;
-  try { signedIn = !!makeCtx(req).phone; } catch { /* not configured -> refuse */ }
+  try { const ctx = await loadCtx(req); signedIn = !!(ctx.phone && !ctx.billScope); } catch { /* not configured -> refuse */ }
   if (!signedIn) return res.status(401).json({ error: 'Sign in required' });
 
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
