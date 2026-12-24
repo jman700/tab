@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Visit - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  const app = document.getElementById('app'), { $, names } = G, id = G.idFromPath();
+  let V = null, pics = [];
+
+  async function load() {
+    if (!V) app.innerHTML = '<div class="hero hero-none short" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    const [{ data, error }] = await Promise.all([Api.call('visit_get', { id }), G.people()]);
+    if (error) return G.fail(app, error, load);
+    V = data; document.title = V.restaurant.name + ', ' + G.date(V.visited_on) + ' - Tab'; draw();
+  }
+  const nums = r => ({ me: r?.me?.score, partner: r?.partner?.score });
+  function notes(r) {
+    return ['me', 'partner'].filter(w => names[w]).map(w => {
+      const by = G.enteredBy(w, r?.[w]), extra = [r?.[w]?.note && r[w].note_private && 'Private note', by && (w === 'me' ? 'Your rating entered by ' + names.partner : names.partner + "'s rating entered by you")].filter(Boolean).join('. ');
+      return G.noteBy(w, r?.[w]) + (extra ? '<p class="tiny">' + escHtml(extra) + '</p>' : '');
+    }).join('');
+  }
+  function draw() {
+    const both = V.people.includes('me') && V.people.includes('partner') && names.partner, who = both ? 'Both of you' : V.people.includes('partner') && names.partner ? 'Just ' + names.partner : 'Just you';
+    const placePics = V.photos.filter(p => !p.dish_id);
+    pics = [...placePics.map(p => ({ ...p, alt: V.restaurant.name })), ...V.dishes.flatMap(d => (d.photos || []).map(p => ({ ...p, alt: d.name })))].filter((p, i, a) => a.findIndex(x => x.id === p.id) === i);
+    const money = n => escHtml(fmtCurrency(n, V.currency)), line = (l, n) => n == null ? '' : '<div class="sum"><span>' + l + '</span><span>' + money(n) + '</span></div>';
+    const kept = sessionStorage.getItem('tab_visit_note:' + id); sessionStorage.removeItem('tab_visit_note:' + id);
+    const title = V.restaurant.name + ', ' + G.date(V.visited_on), hasScore = G.scores(nums(V.rating));
+    app.innerHTML = G.hero({ photo: pics[0]?.url, name: V.restaurant.name, cls: 'short',
+      top: G.back('/place/' + V.restaurant.id, 'Back to ' + V.restaurant.name) + '<a class="round" href="/log?visit=' + V.id + '" aria-label="Edit this visit">' + icon('pencil', 19) + '</a>', text: '<h1>' + escHtml(title) + '</h1>' }) +
+      '<main class="g-main roomy">' + (kept ? '<div class="note-box" role="status">' + icon('info', 20) + '<div class="small">' + escHtml(kept) + '</div></div>' : '') +
+      '<div class="head" style="align-items:flex-end">' + (hasScore ? G.scores(nums(V.rating), 'big') : '<span class="muted">Not rated yet</span>') + '<span class="muted">' + escHtml(who) + '</span></div>' +
+      notes(V.rating) +
+      (pics.length > 1 || (pics.length && !V.dishes.some(d => d.photos?.length)) ? '<div class="grid">' + pics.slice(0, 6).map((p, i) => '<button type="button" data-view="' + i + '" aria-label="Open photo ' + (i + 1) + ' of ' + pics.length + ', ' + escHtml(p.alt) + '"><img src="' + escHtml(p.url) + '" alt="">' + (i === 5 && pics.length > 6 ? '<span class="more">+' + (pics.length - 6) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
+      (V.dishes.length ? '<h2>Dishes</h2>' + V.dishes.map(d => {
+        const again = G.againWords(d.rating);
+        return '<article class="dish">' + photoTile(d.photos?.[0]?.url, d.name) + '<div><div class="dish-top"><h3>' + escHtml(d.name) + '</h3>' + (d.price != null ? '<span>' + (d.quantity > 1 ? d.quantity + ' for ' : '') + money(d.price * (d.quantity || 1)) + '</span>' : d.quantity > 1 ? '<span>' + d.quantity + '</span>' : '') + '</div>' + (G.scores(nums(d.rating)) || '<span class="tiny">Not rated</span>') + (again ? '<span class="again">' + escHtml(again) + '</span>' : '') + notes(d.rating) + '</div></article>';
+      }).join('') : '') +
+      ([V.subtotal, V.tax, V.tip, V.total].some(n => n != null) || V.receipts.length ? '<section class="panel" aria-label="Total and receipt">' + line('Dishes', V.subtotal) + line('Tax', V.tax) + line('Tip', V.tip) + (V.total != null ? '<div class="sum total"><span>Total</span><b>' + money(V.total) + '</b></div>' : '') +
+        (V.receipts.length ? '<button type="button" class="link" data-receipt>' + icon('receipt', 19) + 'See the receipt' + (V.receipts.length > 1 ? 's' : '') + '</button>' : '') + '</section>' : '') +
+      '<div class="stack" style="gap:12px"><p class="muted">' + (V.bill_id ? 'This visit is linked to a bill.' : 'Friends with you? Start a bill with these dishes already filled in.') + '</p><div class="btns">' +
+      (V.bill_id ? '<a class="pill" href="/bill/' + V.bill_id + '">' + icon('receipt', 20) + 'Open the bill</a>' : '<a class="pill" href="/setup?visit=' + V.id + '">' + icon('split', 20) + 'Split this visit</a>') + '</div></div>' +
+      '<div class="btns"><a class="pill soft" href="/log?visit=' + V.id + '">' + icon('pencil', 18) + 'Edit</a>' + (V.can_delete ? '<button type="button" class="pill plain danger" data-del>' + icon('trash-2', 18) + 'Delete</button>' : '') + '</div></main>';
+  }
+  app.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.view) G.viewer(pics, +b.dataset.view, async p => {
+      const { error } = await Api.call('photo_remove', { id: p.id });
+      if (error) { showToast(G.errText(error), 'error'); return false; }
+      showToast('Photo removed'); await load(); return true;
+    });
+    if ('receipt' in b.dataset) G.viewer(V.receipts.filter(r => r.url).map(r => ({ url: r.url, alt: 'Receipt' })));
+    if ('del' in b.dataset && await G.ask({ title: 'Delete this visit?', message: 'The ratings, notes, photos and receipt from this visit go too' + (names.partner && V.people.includes('partner') ? ', including what ' + names.partner + ' wrote' : '') + '. This cannot be undone.', yes: 'Delete', no: 'Keep it', danger: true })) {
+      b.disabled = true;
+      const { error } = await Api.call('visit_delete', { id });
+      if (error) { b.disabled = false; return showToast(G.errText(error), 'error'); }
+      location.replace('/place/' + V.restaurant.id);
+    }
+  });
+  addEventListener('pageshow', e => { if (e.persisted) load(); });
+  load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Place - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/vendor/supabase-2.58.0.js"></script>
+<script src="/js/config.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  const app = document.getElementById('app'), { $, names } = G, id = G.idFromPath();
+  let P = null;
+
+  async function load() {
+    if (!P) app.innerHTML = '<div class="hero hero-none" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    const [{ data, error }] = await Promise.all([Api.call('place_get', { id }), G.people()]);
+    if (error) return P ? showToast(G.errText(error), 'error') : G.fail(app, error, load);
+    P = data; document.title = P.name + ' - Tab'; draw();
+  }
+
+  function who(w) {
+    const r = P.rating?.[w], by = G.enteredBy(w, r);
+    return '<div class="who ' + w + '">' + (r?.score != null ? '<span class="n c-' + w + '">' + Number(r.score) + '</span>' : '<span class="none">Not rated yet</span>') +
+      '<span class="name">' + escHtml(names[w]) + '</span>' + (r?.note ? '<p class="serif">' + escHtml(r.note) + '</p>' : '') +
+      (r?.note && r.note_private ? '<span class="tiny">Private note</span>' : '') + (by ? '<span class="tiny">' + escHtml(by) + '</span>' : '') + '</div>';
+  }
+  function dish(d, big) {
+    const price = d.price != null ? '<span>' + escHtml(fmtCurrency(d.price, d.currency).replace(/\.00$/, '')) + '</span>' : '', again = G.againWords(d.rating);
+    const head = '<div class="dish-top"><h3>' + escHtml(d.name) + '</h3>' + price + '</div>';
+    const by = ['me', 'partner'].map(w => names[w] && G.enteredBy(w, d.rating?.[w])).filter(Boolean).map((t, i, a) => '<span class="tiny">' + escHtml((a.length > 1 || true) && t.startsWith('Entered by you') ? names.partner + "'s rating entered by you" : 'Your rating entered by ' + names.partner) + '</span>').join('');
+    const notes = G.noteBy('me', d.rating?.me) + (names.partner ? G.noteBy('partner', d.rating?.partner) : '');
+    if (big) return '<article class="dish-big"><div class="dish-pic"><img src="' + escHtml(d.photo_url) + '" alt="' + escHtml(d.name) + '">' + (again ? '<span class="tag">' + escHtml(again) + '</span>' : '') + '</div>' + head + G.scores(d.rating && { me: d.rating.me?.score, partner: d.rating.partner?.score }, 'mid') + notes + by + '</article>';
+    return '<article class="dish">' + photoTile(d.photo_url, d.name) + '<div>' + head + G.scores(d.rating && { me: d.rating.me?.score, partner: d.rating.partner?.score }) + (again ? '<span class="again">' + escHtml(again) + '</span>' : '') + notes + by + '</div></article>';
+  }
+  const visitWho = v => { const me = v.people.includes('me'), p = v.people.includes('partner') && names.partner; return me && p ? 'Both of you' : p ? names.partner : 'You'; };
+
+  function draw() {
+    const web = P.website && G.safeUrl(P.website), tel = String(P.phone || '').replace(/[^\d+]/g, ''), share = '/share?place=' + encodeURIComponent(P.id);
+    const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([P.name, P.address || [P.neighborhood, P.city?.name, P.city?.region].filter(Boolean).join(', ')].filter(Boolean).join(', '));
+    const pics = [...P.photos].sort((a, b) => (a.dish_id ? 1 : 0) - (b.dish_id ? 1 : 0)), shown = pics.slice(0, 3);
+    const dishes = [...P.dishes], lead = dishes.findIndex(d => d.photo_url);
+    if (lead > 0) dishes.unshift(...dishes.splice(lead, 1));
+    const src = P.source_url && G.safeUrl(P.source_url);
+
+    app.innerHTML = G.hero({
+      photo: P.photo_url, name: P.name,
+      top: G.back('/guide' + (P.city?.id ? '?city=' + P.city.id : ''), 'Back to guide') + '<a class="round" href="' + share + '" aria-label="Share ' + escHtml(P.name) + '">' + icon('share', 20) + '</a>',
+      text: '<h1 class="' + G.sizeOf(P.name) + '">' + escHtml(P.name) + '</h1>' + (G.about(P) ? '<span>' + escHtml(G.about(P)) + '</span>' : '') + (G.award(P) ? '<span class="gold">' + G.award(P) + '</span>' : ''),
+    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a><a class="pill soft" href="' + escHtml(maps) + '" target="_blank" rel="noopener noreferrer">' + icon('navigation', 19) + 'Directions</a></div>' +
+      '<div class="acts"><button type="button" class="fills" data-want="' + P.id + '" aria-pressed="' + !!P.want?.me + '">' + icon('bookmark', 19) + 'Want to try</button>' + (web ? '<a href="' + escHtml(web) + '" target="_blank" rel="noopener noreferrer">' + icon('globe', 19) + 'Website</a>' : '') + (tel ? '<a href="tel:' + tel + '">' + icon('phone', 19) + 'Call</a>' : '') + '</div>' +
+      (P.blurb ? '<p class="serif">' + escHtml(P.blurb) + '</p>' : '') +
+      (P.want?.partner && names.partner ? '<p class="small muted">' + escHtml(names.partner) + ' wants to try it.</p>' : '') +
+      (P.visits.length ? '<section class="duo ' + (names.partner ? '' : 'solo') + '">' + who('me') + (names.partner ? who('partner') : '') + '</section>' : '<div class="note-box">' + icon('utensils', 22) + '<div><b>No visits yet</b><p class="small muted">After you go, log what you ordered and what you thought.</p></div></div>') +
+      (dishes.length ? '<h2>What ' + (names.partner ? 'we' : 'you') + ' ordered</h2>' + dishes.map((d, i) => dish(d, i === 0 && d.photo_url)).join('') : '') +
+      '<section class="stack" style="gap:14px"><div class="head"><h2>Photos</h2><button type="button" class="link" data-photo>' + icon('camera', 18) + 'Add photos</button></div>' +
+      (pics.length ? '<div class="grid ' + (pics.length >= 3 ? 'lead' : '') + '">' + shown.map((p, i) => '<button type="button" data-view="' + i + '" aria-label="Open photo ' + (i + 1) + ' of ' + pics.length + '"><img src="' + escHtml(p.url) + '" alt="" loading="lazy">' + (i === 2 && pics.length > 3 ? '<span class="more">+' + (pics.length - 3) + '</span>' : '') + '</button>').join('') + '</div>' : '<p class="muted">No photos yet.</p>') + '<p class="small muted" data-up role="status" hidden></p></section>' +
+      (P.visits.length ? '<section><h2 style="margin-bottom:14px">Visits</h2>' + P.visits.map(v => '<a class="next" href="/visit/' + v.id + '"><span><b>' + escHtml(G.date(v.visited_on)) + '</b><span class="small">' + escHtml([visitWho(v), v.dishes_count && G.plural(v.dishes_count, 'dish', 'dishes'), v.has_receipt && 'receipt saved', v.bill_id && 'bill split'].filter(Boolean).join(', ')) + '</span></span>' + icon('chevron-right', 22) + '</a>').join('') + '</section>' : '') +
+      '<div>' + (P.address ? '<p class="small muted">' + escHtml(P.address) + '</p>' : '') + (P.mine ? '<button type="button" class="link" data-edit>' + icon('pencil', 16) + 'Edit this place</button>' : '') +
+      (src || P.checked_on ? '<p class="tiny">' + (src ? 'Details from <a href="' + escHtml(src) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">' + escHtml(new URL(src).hostname.replace(/^www\./, '')) + '</a>' : 'Details') + (P.checked_on ? (src ? ', checked ' : ' checked ') + escHtml(G.date(P.checked_on, true)) : '') + '.</p>' : '') + '</div></main>';
+    P._pics = pics;
+  }
+
+  async function addPhotos(files) {
+    const say = $('[data-up]'), btn = $('[data-photo]'), failed = [], paths = [];
+    btn.disabled = true; say.hidden = false;
+    for (const [i, f] of files.entries()) {
+      say.textContent = 'Uploading photo ' + (i + 1) + ' of ' + files.length;
+      try { paths.push(await G.upload(f)); } catch (e) { failed.push(e.unreadable ? null : f); }
+    }
+    const { error } = paths.length ? await Api.call('photo_add', { restaurant_id: P.id, paths }) : {};
+    if (error) { failed.length = 0; failed.push(...files); showToast(G.errText(error), 'error'); } else if (paths.length) { showToast(G.plural(paths.length, 'photo') + ' added'); await load(); }
+    const s = $('[data-up]'), again = failed.filter(Boolean); $('[data-photo]').disabled = false;
+    s.hidden = !failed.length;
+    if (failed.length) {
+      s.textContent = G.plural(failed.length, 'photo') + ' did not upload. ' + (again.length ? '' : 'The file could not be read. Try another one.');
+      if (again.length) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Try again'; b.addEventListener('click', () => addPhotos(again)); s.appendChild(b); }
+    }
+  }
+  app.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.view) G.viewer(P._pics.map(p => ({ ...p, alt: P.name })), +b.dataset.view, async p => {
+      const { error } = await Api.call('photo_remove', { id: p.id });
+      if (error) { showToast(G.errText(error), 'error'); return false; }
+      showToast('Photo removed'); await load(); return true;
+    });
+    if ('photo' in b.dataset) { const f = await G.pickPhotos('Photos of ' + P.name); if (f.length) addPhotos(f); }
+    if ('edit' in b.dataset && await G.placeSheet({ city: P.city, place: P })) { showToast('Saved'); load(); }
+  });
+  G.wireWants(app, (_, want) => { P.want.me = want; });
+  addEventListener('pageshow', e => { if (e.persisted) load(); });
+  load();
+})();
+</script>
+</body>
+</html>

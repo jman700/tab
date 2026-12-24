@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Pick for us - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  const app = document.getElementById('app'), { $ } = G;
+  let list = [], at = 0, cityId = G.params.get('city');
+  const home = () => '/guide' + (cityId ? '?city=' + encodeURIComponent(cityId) : '');
+
+  async function load() {
+    app.innerHTML = '<div class="hero hero-none full" aria-busy="true"></div>';
+    if (!cityId) { const h = await Api.call('guide_home'); if (h.error) return G.fail(app, h.error, load); cityId = h.data.city.id; }
+    const { data, error } = await Api.call('tonight', { city_id: cityId });
+    if (error) return G.fail(app, error, load);
+    list = data; draw();
+  }
+  function draw() {
+    if (!list.length) {
+      app.innerHTML = '<main>' + G.hero({ name: 'Pick', cls: 'full', top: G.back(home(), 'Back to guide'), text: '<h1 class="long">Nothing to pick from yet</h1><p>Save a few places you want to try, or rate where you have been, and we will choose one for you.</p><div class="btns"><a class="pill" href="/places?city=' + encodeURIComponent(cityId) + '">' + icon('search', 20) + 'Find places</a></div>' }) + '</main>';
+      return;
+    }
+    const { place: p, reason } = list[at];
+    app.innerHTML = '<main>' + G.hero({ photo: p.photo_url, name: p.name, cls: 'full', top: G.back(home(), 'Back to guide'),
+      text: '<div role="status" class="hero-text"><span class="gold">' + escHtml(reason) + '</span><h1 class="' + G.sizeOf(p.name) + '">' + escHtml(p.name) + '</h1><span style="font-size:17px">' + escHtml(G.about(p)) + '</span></div><div class="btns">' + (list.length > 1 ? '<button type="button" class="pill" data-next>' + icon('shuffle', 20) + 'Pick another</button>' : '') + '<a class="pill ' + (p.photo_url ? 'on-photo' : 'plain') + '" href="/place/' + p.id + '">See it</a></div>' }) + '</main>';
+  }
+  app.addEventListener('click', e => { if (e.target.closest('[data-next]')) { at = (at + 1) % list.length; draw(); $('[data-next]').focus({ preventScroll: true }); } });
+  load();
+})();
+</script>
+</body>
+</html>

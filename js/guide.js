@@ -1,0 +1,251 @@
+// ============================================================
+// TAB - shared pieces of the restaurant guide pages.
+// Depends on: auth.js, api.js, utils.js, ui.js. Photo uploads also need config.js (db).
+// Every value from people goes through escHtml; clicks are wired with data-* and addEventListener.
+// ============================================================
+const G = (() => {
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const params = new URLSearchParams(location.search);
+  const idFromPath = () => decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
+  const first = name => String(name || '').trim().split(/\s+/)[0];
+
+  // Who is looking, and their partner. Filled by people() or from guide_home.
+  const names = { me: '', partner: null };
+  async function people() {
+    names.me = first(Auth.getUser()?.name) || 'You';
+    const { data } = await Api.call('partner_get');
+    names.partner = data?.partner ? first(data.partner.name) : null;
+    return names;
+  }
+
+  // ── Words ─────────────────────────────────────────────────
+  const MICHELIN = { three: 'Michelin Three Stars', two: 'Michelin Two Stars', one: 'Michelin One Star', green: 'Michelin Green Star', bib: 'Bib Gourmand', recommended: 'Michelin Recommended' };
+  const award = p => MICHELIN[p.michelin] || '';
+  const about = (p, hood = true) => [p.cuisine, hood && p.neighborhood, p.price_level && '$'.repeat(p.price_level)].filter(Boolean).join(', ');
+  const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  // 'YYYY-MM-DD' is a calendar day, so it is read as local time (never UTC, which can show the day before).
+  const day = ymd => { const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+  const date = (ymd, withYear = day(ymd).getFullYear() !== new Date().getFullYear()) => day(ymd).toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
+  const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+  const sizeOf = name => name.length > 20 ? 'longer' : name.length > 9 ? 'long' : '';
+  const safeUrl = u => { try { const x = new URL(/^https?:/i.test(u) ? u : 'https://' + u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+
+  // The server's own words when it gave a reason; otherwise what to do next.
+  const errText = e => e?.code === 'network' ? 'No connection. Check it and try again.' : (e?.message && e.status >= 400 && e.status < 500) ? e.message : 'Something went wrong. Try again in a moment.';
+
+  // ── Pieces ────────────────────────────────────────────────
+  function scores(s, cls = '') {
+    const one = who => s?.[who] == null || !names[who] ? '' : `<span class="score c-${who}"><b>${Number(s[who])}</b><span>${escHtml(names[who])}</span></span>`;
+    const html = one('me') + one('partner');
+    return html ? `<span class="scores ${cls}">${html}</span>` : '';
+  }
+  const scoreWords = s => ['me', 'partner'].filter(w => s?.[w] != null && names[w]).map(w => `${names[w]} ${s[w]}`).join(', ');
+
+  const wantBtn = p => `<button type="button" class="want fills" data-want="${escHtml(p.id)}" aria-pressed="${!!p.want?.me}" aria-label="Want to try ${escHtml(p.name)}">${icon('bookmark', 24)}</button>`;
+  function placeRow(p, { want = true } = {}) {
+    const alsoWants = !p.want?.me && p.want?.partner && names.partner ? `<span class="row-gap">${escHtml(names.partner)} wants to try it</span>` : '';
+    return `<div class="row"><a class="row-link" href="/place/${encodeURIComponent(p.id)}">${photoTile(p.photo_url, p.name)}<span class="row-body"><span class="row-name">${escHtml(p.name)}</span>${about(p) ? `<span class="small muted">${escHtml(about(p))}</span>` : ''}${award(p) ? `<span class="row-award">${award(p)}</span>` : ''}${scores(p.scores)}${alsoWants}</span></a>${want ? wantBtn(p) : ''}</div>`;
+  }
+  // Clicks on any bookmark inside root save straight away and roll back if that fails.
+  function wireWants(root, after) {
+    root.addEventListener('click', async e => {
+      const b = e.target.closest('[data-want]');
+      if (!b || b.disabled) return;
+      const want = b.getAttribute('aria-pressed') !== 'true';
+      b.setAttribute('aria-pressed', want); b.disabled = true;
+      const { error } = await Api.call('place_want', { id: b.dataset.want, want });
+      b.disabled = false;
+      if (error) { b.setAttribute('aria-pressed', !want); showToast(errText(error), 'error'); return; }
+      showToast(want ? 'Added to want to try' : 'Taken off want to try');
+      after?.(b.dataset.want, want);
+    });
+  }
+
+  // Photo hero, or a warm panel with the initial when there is no photo. top and text are trusted markup.
+  function hero({ photo, name, top, text, cls = '', link = '' }) {
+    const body = link ? `<a class="hero-text" href="${escHtml(link)}">${text}</a>` : `<div class="hero-text">${text}</div>`;
+    return `<div class="hero ${photo ? '' : 'hero-none'} ${cls}">${photo ? `<img src="${escHtml(photo)}" alt="${escHtml(name)}"><span class="shade"></span>` : `<span class="initial" aria-hidden="true">${escHtml((name || '?').trim().charAt(0).toUpperCase())}</span>`}<div class="hero-in"><div class="hero-top">${top}</div>${body}</div></div>`;
+  }
+  const back = (href, label) => `<a class="round" href="${escHtml(href)}" aria-label="${escHtml(label)}">${icon('chevron-left', 22)}</a>`;
+  const noteBy = (who, r) => r?.note ? `<p class="serif">${escHtml(r.note)} <span class="by c-${who}">${escHtml(names[who])}</span></p>` : '';
+  // Who typed a rating, when it was not the person themselves.
+  const enteredBy = (who, r) => r?.entered_by_other ? (who === 'me' ? `Entered by ${names.partner || 'your partner'}` : 'Entered by you') : '';
+  function againWords(r) {
+    const me = r?.me?.again, p = names.partner ? r?.partner?.again : null;
+    if (me && p) return 'You both would order it again';
+    if (me) return 'You would order it again';
+    if (p) return `${names.partner} would order it again`;
+    if (me === false && p === false) return 'Neither of you would order it again';
+    return '';
+  }
+
+  const skeleton = (n = 3) => Array.from({ length: n }, () => '<div class="row" aria-hidden="true"><span class="ph skeleton"></span><span class="row-body"><span class="skeleton" style="height:26px;width:60%"></span><span class="skeleton" style="height:14px;width:80%"></span></span></div>').join('');
+  // Plain-words failure with a way forward.
+  function fail(el, error, retry) {
+    const gone = error?.status === 404 || error?.code === 'not_found';
+    el.innerHTML = `<main class="g-main"><div class="blank"><h1 class="title long">${gone ? 'We could not find that' : 'This did not load'}</h1><p class="muted">${gone ? 'It may have been deleted, or it belongs to someone else.' : escHtml(errText(error))}</p>${gone ? '' : '<button type="button" class="pill" data-retry>Try again</button>'}<a class="link" href="/guide">Back to your guide</a></div></main>`;
+    $('[data-retry]', el)?.addEventListener('click', retry);
+  }
+
+  // ── Sheets (native dialog) ────────────────────────────────
+  // sheet({ title, body, mount(dialog, close) }) -> promise of the value given to close().
+  function sheet({ title, body = '', mount, closable = true }) {
+    return new Promise(done => {
+      const d = document.createElement('dialog');
+      d.className = 'g-sheet g';
+      d.setAttribute('aria-label', title);
+      d.innerHTML = `<div class="head"><h2>${escHtml(title)}</h2>${closable ? `<button type="button" class="round" data-close aria-label="Close">${icon('x', 20)}</button>` : ''}</div>${body}`;
+      let value;
+      const close = v => { value = v; d.close(); };
+      d.addEventListener('close', () => { d.remove(); done(value); });
+      d.addEventListener('click', e => { if (e.target.closest('[data-close]') || (e.target === d && closable && outside(d, e))) close(); });
+      if (!closable) d.addEventListener('cancel', e => e.preventDefault());
+      document.body.appendChild(d); d.showModal(); mount?.(d, close);
+    });
+  }
+  const outside = (d, e) => { const r = d.getBoundingClientRect(); return e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right; };
+  const ask = ({ title, message, yes, no = 'Cancel', danger = false }) => sheet({
+    title, body: `<p class="muted">${escHtml(message)}</p><div class="btns"><button type="button" class="pill plain" data-no>${escHtml(no)}</button><button type="button" class="pill${danger ? ' plain danger' : ''}" data-yes>${escHtml(yes)}</button></div>`,
+    mount: (d, close) => { $('[data-no]', d).addEventListener('click', () => close(false)); $('[data-yes]', d).addEventListener('click', () => close(true)); },
+  }).then(v => v === true);
+
+  // Full-screen photos. photos: [{ url, alt?, mine?, id? }]; onRemove(photo) -> true when removed.
+  function viewer(photos, start = 0, onRemove) {
+    const d = document.createElement('dialog');
+    d.className = 'viewer g'; d.setAttribute('aria-label', 'Photos');
+    d.innerHTML = `<div class="viewer-top"><span data-n aria-live="polite"></span><button type="button" class="round" data-close aria-label="Close photos">${icon('x', 20)}</button></div><div class="viewer-strip" tabindex="0">${photos.map(p => `<img src="${escHtml(p.url)}" alt="${escHtml(p.alt || 'Photo')}">`).join('')}</div><div class="viewer-foot"><button type="button" class="round" data-go="-1" aria-label="Previous photo">${icon('chevron-left', 22)}</button><button type="button" class="link danger" data-rm hidden>${icon('trash-2', 18)}Remove photo</button><button type="button" class="round" data-go="1" aria-label="Next photo">${icon('chevron-right', 22)}</button></div>`;
+    document.body.appendChild(d); d.showModal();
+    const strip = $('.viewer-strip', d);
+    let at = start;
+    const show = () => {
+      $('[data-n]', d).textContent = photos.length > 1 ? `${at + 1} of ${photos.length}` : photos[at].alt || '';
+      $('[data-rm]', d).hidden = !(onRemove && photos[at].mine);
+      $('[data-go="-1"]', d).style.visibility = at > 0 ? '' : 'hidden';
+      $('[data-go="1"]', d).style.visibility = at < photos.length - 1 ? '' : 'hidden';
+    };
+    const go = i => { at = Math.max(0, Math.min(photos.length - 1, i)); strip.scrollTo({ left: at * strip.clientWidth }); show(); };
+    strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / strip.clientWidth); if (i !== at && photos[i]) { at = i; show(); } });
+    d.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); } });
+    d.addEventListener('click', async e => {
+      if (e.target.closest('[data-close]')) d.close();
+      const g = e.target.closest('[data-go]'); if (g) go(at + Number(g.dataset.go));
+      if (e.target.closest('[data-rm]') && await ask({ title: 'Remove this photo?', message: 'It is taken out of your guide for good.', yes: 'Remove', no: 'Keep it', danger: true }) && await onRemove(photos[at])) d.close();
+    });
+    d.addEventListener('close', () => d.remove());
+    go(start);
+  }
+
+  // ── Photos ────────────────────────────────────────────────
+  // Camera or library. Resolves to a list of files (empty when closed).
+  const pickPhotos = (title = 'Add photos') => sheet({
+    title, body: `<label class="pill wide file-btn">${icon('camera', 20)}Take a photo<input type="file" accept="image/*" capture="environment"></label><label class="pill soft wide file-btn">${icon('image', 20)}Choose from your photos<input type="file" accept="image/*" multiple></label>`,
+    mount: (d, close) => $$('input', d).forEach(i => i.addEventListener('change', () => { if (i.files.length) close([...i.files]); })),
+  }).then(v => v || []);
+  async function toJpeg(file, max = 1600, quality = 0.82) {
+    const b64 = await compressImage(file, max, quality), bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: 'image/jpeg' });
+  }
+  // Shrinks and uploads one photo. Returns its path, or throws an Error with a plain message.
+  async function upload(file, kind = 'photo') {
+    let blob;
+    try { blob = await toJpeg(file); } catch { throw Object.assign(new Error('This photo could not be read'), { unreadable: true }); }
+    const { data: slot, error } = await Api.call('guide_upload', { kind });
+    if (error) throw new Error(errText(error));
+    const put = await db.storage.from('receipts').uploadToSignedUrl(slot.path, slot.token, blob, { contentType: 'image/jpeg' });
+    if (put.error) throw new Error('The photo did not upload');
+    return slot.path;
+  }
+
+  // ── Cities ────────────────────────────────────────────────
+  // Pick, add, reorder and remove cities. Resolves to the chosen city id, or undefined when closed.
+  async function citySheet(currentId) {
+    const { data, error } = await Api.call('cities_list');
+    if (error) { showToast(errText(error), 'error'); return undefined; }
+    let mine = data.filter(c => c.mine), others = data.filter(c => !c.mine), editing = false, changed = false;
+    const picked = await sheet({
+      title: 'Your cities',
+      body: '<div data-list></div><form class="stack" data-add novalidate><h3 style="font-size:24px">Add a city</h3><div class="chips" data-others></div><div class="f-row"><div class="f"><label for="city-name">City</label><input class="g-input" id="city-name" maxlength="60" autocomplete="off"></div><div class="f"><label for="city-region">State or country</label><input class="g-input" id="city-region" maxlength="60" autocomplete="off"></div></div><p class="tiny">A new city starts empty. You fill it with places you add.</p><p class="f-err" role="alert" hidden></p><button class="pill wide">Add city</button></form>',
+      mount: (d, close) => {
+        const list = $('[data-list]', d), err = $('.f-err', d);
+        const say = m => { err.hidden = !m; err.textContent = m || ''; };
+        function draw() {
+          list.innerHTML = `<div class="sheet-list">${mine.map((c, i) => {
+            const label = `<span class="grow"><b>${escHtml(c.name)}</b><span class="tiny">${escHtml([c.region, plural(c.count || 0, 'place')].filter(Boolean).join(', '))}</span></span>`, n = escHtml(c.name);
+            return editing ? `<div class="sheet-row">${label}<button type="button" class="round up" data-mv="-1" data-i="${i}" aria-label="Move ${n} up"${i ? '' : ' disabled'}>${icon('chevron-down', 20)}</button><button type="button" class="round" data-mv="1" data-i="${i}" aria-label="Move ${n} down"${i < mine.length - 1 ? '' : ' disabled'}>${icon('chevron-down', 20)}</button><button type="button" class="round" data-del="${i}" aria-label="Remove ${n}"${mine.length > 1 ? '' : ' disabled'}>${icon('x', 20)}</button></div>`
+              : `<button type="button" class="sheet-row" data-pick="${escHtml(c.id)}"${c.id === currentId ? ' aria-current="true"' : ''}>${label}${c.id === currentId ? icon('check', 22) : ''}</button>`;
+          }).join('')}</div>${mine.length ? `<button type="button" class="link" data-edit>${editing ? 'Done' : 'Reorder or remove'}</button>` : ''}`;
+          const o = $('[data-others]', d);
+          o.hidden = !others.length;
+          o.innerHTML = others.map(c => `<button type="button" class="g-chip" data-join="${escHtml(c.id)}">${escHtml(c.name)}</button>`).join('');
+        }
+        async function saveOrder(next) {
+          const old = mine; mine = next; draw();
+          const { error: e } = await Api.call('cities_set', { ids: mine.map(c => c.id) });
+          if (e) { mine = old; draw(); say(errText(e)); return false; }
+          changed = true; say(''); return true;
+        }
+        async function add(name, region, btn) {
+          btn.disabled = true;
+          const { data: r, error: e } = await Api.call('city_add', { name, region });
+          btn.disabled = false;
+          if (e) return say(errText(e));
+          changed = true; close(r.id);
+        }
+        d.addEventListener('click', async e => {
+          const t = e.target.closest('button'); if (!t) return;
+          if (t.dataset.pick) close(t.dataset.pick);
+          else if ('edit' in t.dataset) { editing = !editing; draw(); $('[data-edit]', d).focus(); }
+          else if (t.dataset.mv) { const i = +t.dataset.i, j = i + Number(t.dataset.mv), n = [...mine]; [n[i], n[j]] = [n[j], n[i]]; await saveOrder(n); const same = $(`[data-mv="${t.dataset.mv}"][data-i="${j}"]`, d); (same?.disabled ? $('[data-edit]', d) : same)?.focus(); }
+          else if (t.dataset.del) { const c = mine[+t.dataset.del]; if (await saveOrder(mine.filter(x => x !== c))) { others = [...others, c]; draw(); showToast(`${c.name} removed. Your visits there are kept.`); } }
+          else if (t.dataset.join) { const c = others.find(x => x.id === t.dataset.join); add(c.name, c.region, t); }
+        });
+        $('[data-add]', d).addEventListener('submit', e => {
+          e.preventDefault();
+          const name = $('#city-name', d).value.trim();
+          if (!name) { say('Enter the name of the city.'); $('#city-name', d).focus(); return; }
+          add(name, $('#city-region', d).value.trim(), $('[data-add] .pill', d));
+        });
+        draw();
+      },
+    });
+    if (picked) return picked;
+    return changed ? (mine.some(c => c.id === currentId) ? currentId : mine[0]?.id) : undefined;
+  }
+
+  // ── Add or edit a place ───────────────────────────────────
+  // Resolves to { id, name } when saved.
+  function placeSheet({ city, place = {}, name = '' }) {
+    const v = k => escHtml(place[k] ?? '');
+    const f = (k, label, opt = true, extra = '') => `<div class="f"><label for="ps-${k}">${label}${opt ? ' <i>optional</i>' : ''}</label><input class="g-input" id="ps-${k}" name="${k}" value="${k === 'name' && !place.id ? escHtml(name) : v(k)}" autocomplete="off" ${extra}></div>`;
+    let price = place.price_level || null;
+    return sheet({
+      title: place.id ? 'Edit this place' : 'Add a place',
+      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${place.id ? '' : `In ${escHtml(city.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see places you add.</p>${f('name', 'Name', false, 'maxlength="120"')}<div class="f-row">${f('cuisine', 'Cuisine', true, 'maxlength="60"')}${f('neighborhood', 'Area', true, 'maxlength="60"')}</div><div class="f"><span class="f-label" id="ps-price">Price <i>optional</i></span><div class="segmented" role="group" aria-labelledby="ps-price">${[1, 2, 3, 4].map(n => `<button type="button" data-price="${n}" aria-label="Price level ${n} of 4" aria-pressed="${price === n}">${'$'.repeat(n)}</button>`).join('')}</div></div>${f('address', 'Address', true, 'maxlength="200"')}<div class="f-row">${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}${f('website', 'Website', true, 'type="url" inputmode="url" maxlength="300"')}</div><p class="f-err" role="alert" hidden></p><button class="pill wide">${place.id ? 'Save' : 'Add place'}</button></form>`,
+      mount: (d, close) => {
+        const form = $('form', d), err = $('.f-err', d);
+        d.addEventListener('click', e => {
+          const b = e.target.closest('[data-price]'); if (!b) return;
+          price = price === +b.dataset.price ? null : +b.dataset.price;
+          $$('[data-price]', d).forEach(x => x.setAttribute('aria-pressed', +x.dataset.price === price));
+        });
+        form.addEventListener('submit', async e => {
+          e.preventDefault();
+          const a = Object.fromEntries(['name', 'cuisine', 'neighborhood', 'address', 'phone', 'website'].map(k => [k, form.elements[k].value.trim()]));
+          const say = m => { err.textContent = m; err.hidden = false; };
+          if (!a.name) { say('Enter the name of the place.'); form.elements.name.focus(); return; }
+          if (a.website) { a.website = safeUrl(a.website); if (!a.website) { say('That website address does not look right.'); return; } }
+          const btn = $('.pill', form); btn.disabled = true;
+          const { data, error } = await Api.call('place_save', { ...(place.id ? { id: place.id } : {}), city_id: city.id, price_level: price, ...a });
+          btn.disabled = false;
+          if (error) return say(errText(error));
+          close({ id: data.id, name: a.name });
+        });
+        if (!place.id && !name) form.elements.name.focus();
+      },
+    });
+  }
+
+  return { $, $$, params, idFromPath, first, names, people, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet };
+})();

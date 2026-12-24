@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Guide - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  mountNav('guide');
+  const app = document.getElementById('app'), { $, names } = G;
+  let H = null, showAllBeen = false, showAllGaps = false;
+
+  async function load(cityId = G.params.get('city')) {
+    if (!H) app.innerHTML = '<div class="hero hero-none" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    let { data, error } = await Api.call('guide_home', cityId ? { city_id: cityId } : {});
+    if (error && cityId && error.status < 500 && error.status >= 400) ({ data, error } = await Api.call('guide_home')); // an old link to a city that is gone
+    if (error) return G.fail(app, error, () => load(cityId));
+    H = data;
+    names.me = G.first(H.me.name); names.partner = H.partner ? G.first(H.partner.name) : null;
+    draw();
+  }
+
+  const gapWords = d => {
+    const [hi, lo] = d.scores.me > d.scores.partner ? [names.me, names.partner] : [names.partner, names.me];
+    return hi + ' liked it more, by ' + G.plural(d.gap, 'point');
+  };
+  const gapRow = d => '<a class="row" href="/place/' + encodeURIComponent(d.restaurant_id) + '">' + photoTile(d.photo_url, d.dish || d.restaurant) +
+    '<span class="row-body"><span class="row-name">' + escHtml(d.dish || d.restaurant) + '</span>' + (d.dish ? '<span class="small muted">at ' + escHtml(d.restaurant) + '</span>' : '<span class="small muted">The restaurant</span>') +
+    G.scores(d.scores) + '<span class="row-gap">' + escHtml(gapWords(d)) + '</span></span></a>';
+
+  function draw() {
+    const c = H.city, been = H.been, want = H.want, fresh = !been.length;
+    const top = '<button type="button" class="city" data-city aria-label="' + escHtml(c.name) + ', change city">' + icon('map-pin', 18) + '<span>' + escHtml(c.name) + '</span>' + icon('chevron-down', 18) + '</button>' +
+      '<a class="round" href="/places?city=' + c.id + '" aria-label="Search places">' + icon('search', 20) + '</a>';
+    const star = H.top || been[0];
+    const hero = fresh
+      ? G.hero({ name: c.name, top, text: '<span class="strong">Your guide to</span><h1 class="' + G.sizeOf(c.name) + '">' + escHtml(c.name) + '</h1><span>Places you have been, what you ordered, and what each of you thought.</span>' })
+      : G.hero({ photo: star.photo_url, name: star.name, top, link: '/place/' + star.id,
+          text: '<span style="font-weight:500">' + (H.top ? 'Your top table' : 'Where you last went') + '</span><h1 class="' + G.sizeOf(star.name) + '">' + escHtml(star.name) + '</h1><span class="hero-line"><span>' + escHtml(G.about(star, true).replace(/, \$+$/, '')) + '</span><span class="strong">' + escHtml(G.scoreWords(star.scores)) + '</span></span>' });
+
+    const beenRows = been.filter(p => been.length === 1 || p.id !== star?.id);
+    const start = '<div class="stack" style="gap:16px"><h2>Start with one place</h2><p class="muted">' +
+      (H.catalog_count ? 'Browse ' + G.plural(H.catalog_count, 'place') + ' in ' + escHtml(c.name) + ' and save the ones you want to try, or log somewhere you have already been.' : 'Nothing is listed in ' + escHtml(c.name) + ' yet. Log somewhere you have been, or add places you want to try.') +
+      '</p><div class="btns"><a class="pill" href="/log">' + icon('plus', 20) + 'Log a visit</a><a class="pill soft" href="/places?city=' + c.id + '">' + icon('search', 20) + (H.catalog_count ? 'Browse places' : 'Add places') + '</a></div></div>';
+    const partnerCard = names.partner ? '' : '<div class="note-box">' + icon('user-plus', 22) + '<div><b>Eat out with someone?</b><p class="small muted">Link your partner and you each keep your own ratings, side by side.</p><a class="link" href="/profile.html#partner">Link a partner' + icon('chevron-right', 16) + '</a></div></div>';
+    const gaps = names.partner ? H.disagree : [];
+
+    app.innerHTML = hero + '<main class="g-main">' +
+      (fresh ? start : '<section class="stack" style="gap:22px"><div class="head"><h2>Been there</h2><a class="link" href="/places?city=' + c.id + '&status=been">See all ' + been.length + '</a></div>' + beenRows.slice(0, 3).map(p => G.placeRow(p, { want: false })).join('') + '</section>') +
+      (gaps.length ? '<div class="rule"></div><section class="stack" style="gap:22px"><div><h2>Where you two disagree</h2><p class="small muted" style="margin-top:4px">Biggest gaps first</p></div>' + gaps.slice(0, showAllGaps ? 99 : 3).map(gapRow).join('') +
+        (gaps.length > 3 ? '<button type="button" class="link" data-gaps>' + (showAllGaps ? 'Show fewer' : 'Show all ' + gaps.length) + '</button>' : '') + '</section>' : '') +
+      (partnerCard && fresh ? partnerCard : '') +
+      '<div class="rule"></div><section class="stack" style="gap:22px"><div class="head"><h2>Want to try</h2>' + (want.length || !fresh ? '<a class="link" href="/tonight?city=' + c.id + '">' + icon('shuffle', 18) + 'Pick for us</a>' : '') + '</div>' +
+      (want.length ? want.slice(0, 5).map(p => G.placeRow(p)).join('') + (want.length > 5 ? '<a class="link" href="/places?city=' + c.id + '&status=want">See all ' + want.length + '</a>' : '')
+        : '<p class="muted">Nothing saved yet. Tap the bookmark on any place to keep it here.</p><a class="pill soft wide" href="/places?city=' + c.id + '">Find somewhere new</a>') + '</section>' +
+      (partnerCard && !fresh ? partnerCard : '') +
+      (!fresh || want.length ? '<div class="rule"></div><section class="stack" style="gap:14px"><h2>Send it to a friend</h2><p class="muted">Choose what to include, then send a link, a picture or a PDF.</p><a class="pill soft wide" href="/share?city=' + c.id + '">' + icon('share', 20) + 'Share your list</a></section>' : '') +
+      '</main>';
+  }
+
+  app.addEventListener('click', async e => {
+    if (e.target.closest('[data-gaps]')) { showAllGaps = !showAllGaps; draw(); $('[data-gaps]').focus(); }
+    if (e.target.closest('[data-city]')) {
+      const id = await G.citySheet(H.city.id);
+      if (id) { history.replaceState(null, '', '/guide?city=' + id); await load(id); $('[data-city]')?.focus(); scrollTo(0, 0); }
+    }
+  });
+  G.wireWants(app, (id, want) => { if (!want) load(H.city.id); });
+  addEventListener('pageshow', e => { if (e.persisted) load(H?.city.id); });
+  load();
+})();
+</script>
+</body>
+</html>
