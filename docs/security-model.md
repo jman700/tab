@@ -1,4 +1,4 @@
-# Tab security model (C1 lockdown, 2026-10-22)
+# Tab security model (C1 lockdown 2026-10-22, PINs and partners 2026-12-23)
 
 The repo is public and the Supabase anon key is public by design, so **nothing in the browser may be trusted and the
 database must not be reachable from the browser at all.**
@@ -9,7 +9,7 @@ database must not be reachable from the browser at all.**
    `getPublicUrl` or a direct storage call reappears in browser code.
 2. `api/tab.js` -> `lib/tab/router.js` -> `lib/tab/ops/*` uses the **service role** key (env only, never committed).
    Every op authorizes against relationships it reads from the database:
-   - session token (HMAC, env `TAB_SESSION_SECRET`) gives the *phone*; the phone is never taken from a request body;
+   - session token (HMAC, env `TAB_SESSION_SECRET`) gives the *phone*; the phone is never taken from a request body (see Sign-in);
    - bill UUID in the share link = read/join capability; guests change only their own claims/confirmation/party size;
    - owner (`created_by_phone`) or unlocked admin for everything else on a bill;
    - groups: membership (`group_members.phone`), invite token to join, creator to finalize/delete/remove members;
@@ -21,28 +21,51 @@ database must not be reachable from the browser at all.**
    check; reads are 4-hour signed URLs embedded in server responses; stored paths are validated against the bill/group prefix.
 5. Realtime: no tables in the publication. The server sends Broadcast pings (`bill-<uuid>` / `group-<uuid>`, payload =
    changed table names only); clients refetch through the API.
-6. OCR endpoints require a valid session token in addition to the existing Origin check and rate limit.
+6. OCR endpoints require an account session token (bill sessions are refused by `makeCtx`) in addition to the existing Origin check and rate limit.
+
+## Sign-in
+Phone number + PIN (4 to 6 digits). No texts, no email. Code: `lib/tab/secrets.js`, `lib/tab/ops/session.js`, `lib/tab/ctx.js`.
+
+| session | token | reaches |
+|---|---|---|
+| account | `{ p: phone, v: session_version }` | everything the phone is allowed to do |
+| bill link | `{ p: phone or @guest, b: bill id }` | the ops in `BILL_OPS` (`router.js`) for that one bill, plus a `me` with no profile |
+
+- **Hashes.** PINs, security answers and one-time codes are scrypt with their own salt, in `tab.user_secrets` (never in `tab.users`).
+- **Guess limits.** `tab.secret_attempt` counts a try *before* the secret is looked at: 5 tries, then 15 minutes, 1 hour, 24 hours.
+  PIN tries and recovery tries (answers and codes together) are counted separately. A right answer clears the count.
+- **Signing out everywhere.** Every new PIN changes `session_version`; `loadCtx` compares it on each request. A missing row means version 1.
+  New accounts start at a random version, so a token from a deleted account with the same number never matches. v1 tokens (before PINs) are refused.
+- **First PIN on an account from before PINs** needs a browser whose device id is on bills under exactly that number and no other, or a
+  one-time code from the admin, or `TAB_ADMIN_KEY` when that account is an admin. Sign-up can never replace an existing PIN.
+- **Forgotten PIN:** both security answers, or a one-time code (60 bits, 24 hours, one use, shown once on /admin).
+- **Bill links stay PIN-free.** Picking a name gives a bill session. It is refused for the bill's owner, has no owner, admin or group powers,
+  never records the device id and never sees the bill's group. New ops are closed to bill sessions until added to `BILL_OPS`.
+  Ops that take a claim, guest or item id have the bill looked up from that row.
+- **Partners** (`ops/partners.js`): one accepted link per person, nothing shared before the other accepts, no op returns a phone number.
 
 ## Known limits (product decisions, not bugs)
-- **The phone number is still the credential.** Anyone who knows someone's phone can sign in as them, and co-guests on a
-  bill see each other's numbers (the login screen has always said so). Closing this needs an SMS/email one-time code:
-  only `session_login` / `session_resume` would change, not the 40 ops behind them.
-- Rate limiting on `session_*` is not implemented (serverless, no shared state); add Upstash/DB-backed limiting with OTP.
+- A number with **no account yet** can be claimed by anyone who types it first, even if it is already on bills. The admin can delete the account.
+- `session_check` says whether a number has an account, because the sign-in page needs to know which form to show. Exact-number search already did.
+  A pending partner request also shows in the asker's own list with that person's name.
+- Anyone can lock somebody's PIN by guessing wrong on purpose. The lock ends by itself; a new admin code lifts the recovery lock.
+- Anyone with a bill link can pick another guest's name on that bill (not the owner's), as before.
+- Co-guests on a bill see each other's phone numbers.
+- There is no per-IP rate limit on `/api/tab` (serverless, no shared state), so sign-up and bill-link joins are only limited per phone and per bill.
+- The scan endpoints read the token without the database, so an account token from before a PIN change can still scan until it expires (30 days).
 - Name autocomplete when adding guests only finds people you already share a bill/group with; typing a full phone number
-  still finds that account. (Previously it searched every account.)
-- Choosing a name on the zero-login picker gives that guest's session (as before); the phone number is not sent to the
-  browser until that choice is made.
+  still finds that account.
 
 ## Env vars (Vercel -> Project `tab` -> Production + Preview)
 | name | what |
 |---|---|
 | `TAB_SUPABASE_URL` | `https://xittuxwilxmzzawjdivd.supabase.co` |
 | `TAB_SUPABASE_SERVICE_KEY` | service-role key of that project (server only) |
-| `TAB_SESSION_SECRET` | 32+ random bytes (hex); rotating it signs everybody out, the app re-establishes sessions silently |
-| `TAB_ADMIN_KEY` | random string typed once on /admin per device |
+| `TAB_SESSION_SECRET` | 32+ random bytes (hex); rotating it signs everybody out (they sign in again with their PIN) and changes the made-up security questions shown for unknown numbers |
+| `TAB_ADMIN_KEY` | random string typed once on /admin per device; also works as the one-time code for admin accounts |
 | `ANTHROPIC_API_KEY` | existing |
 
 ## Local dev
-`.env.local` (gitignored) with the same names, then `node scripts/dev-server.mjs 3100`. `node scripts/smoke-test.mjs
-http://localhost:3100` runs ~90 authorization checks against the real database using clearly fake `ZZ ...` data and
-cleans up after itself.
+`npm run dev:local` runs everything on an in-memory database with sample people and touches nothing live
+(`/dev/login?as=5550100001` signs in without a PIN). `npm test` covers sessions, PINs, partners and who-may-do-what
+(`tests/session.test.mjs`, `partners.test.mjs`, `rules.test.mjs`). `node scripts/dev-server.mjs 3100` with `.env.local` uses the live project.

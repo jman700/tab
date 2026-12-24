@@ -3,7 +3,7 @@
 .acct h1 { font-size: 40px; font-weight: 600; line-height: 1; overflow-wrap: anywhere; }
 .acct h2 { font-size: 24px; }
 .acct p { color: var(--text-2); }
-.acct .small { font-size: 14px; color: var(--text-muted); }
+.acct .small, .sheet .small { font-size: 14px; color: var(--text-muted); }
 .acct form, .stack { display: flex; flex-direction: column; gap: 18px; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .row { display: flex; gap: 10px; align-items: center; }
@@ -32,7 +32,7 @@ select.in { padding-right: 8px; }
 
 .note { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--text); font-size: 15px; }
 .note .icon { margin-top: 1px; color: var(--accent-text); }
-.err { padding: 12px 14px; border-radius: 12px; background: var(--red-light); color: var(--red); font-weight: 500; }
+.err, .acct .err { padding: 12px 14px; border-radius: 12px; background: var(--red-light); color: var(--red); font-weight: 500; }
 .err:empty { display: none; }
 .tagged { flex: none; padding: 3px 9px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tagged.good { background: var(--green-light); color: var(--green); }
