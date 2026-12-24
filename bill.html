@@ -382,7 +382,7 @@
       : error.code === 'network' ? 'You seem to be offline. Check your connection and try again.' : 'Something went wrong on our side. Try again in a moment.');
     toggle('retry-btn', !gone);
     toggle('load-error-home', signedIn);
-    toggle('bill-view', false); toggle('load-error', true);
+    toggle('bill-view', false); toggle('share-btn', !gone); toggle('load-error', true);
   }
   $('retry-btn').addEventListener('click', () => location.reload());
 
