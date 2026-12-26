@@ -22,8 +22,10 @@ const Links = (() => {
   const appleMaps = (place, loc) => `https://maps.apple.com/?daddr=${q(where(place, loc))}` + (loc.address ? `&q=${q(place.name)}` : '');
   const googleMaps = (place, loc) => `https://www.google.com/maps/dir/?api=1&destination=${q(loc.address ? `${place.name}, ${loc.address}` : where(place, loc))}`;
   // Both open the app when it is installed. Uber: developer.uber.com, "deep links". Lyft: its Android SDK (DeepLink.java) names destination[address].
-  const uber = loc => `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff%5Bformatted_address%5D=${q(loc.address)}`;
-  const lyft = loc => `https://lyft.com/ride?id=lyft&destination%5Baddress%5D=${q(loc.address)}`;
+  // Coordinates, when we have them, go along too: an address alone may not fill in the destination.
+  const pt = (loc, a, b) => Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? a + loc.lat + b + loc.lng : "";
+  const uber = loc => `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff%5Bformatted_address%5D=${q(loc.address)}${pt(loc,"&dropoff%5Blatitude%5D=","&dropoff%5Blongitude%5D=")}`;
+  const lyft = loc => `https://lyft.com/ride?id=lyft&destination%5Baddress%5D=${q(loc.address)}${pt(loc,"&destination%5Blatitude%5D=","&destination%5Blongitude%5D=")}`;
   const instagram = h => /^[a-z0-9._]{1,30}$/i.test(h || '') ? `https://www.instagram.com/${h}/` : '';
 
   const PROVIDERS = [[/(^|\.)opentable\.(com|[a-z]{2}|com?\.[a-z]{2})$/, 'OpenTable'], [/(^|\.)resy\.com$/, 'Resy'], [/(^|\.)(exploretock|tock)\.com$/, 'Tock']];
