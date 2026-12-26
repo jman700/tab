@@ -29,6 +29,10 @@
       "destination": "/places.html"
     },
     {
+      "source": "/map",
+      "destination": "/map.html"
+    },
+    {
       "source": "/place/:id",
       "destination": "/place.html"
     },

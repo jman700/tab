@@ -1,5 +1,5 @@
 // LOCAL ONLY - look at a page in a hidden headless Chrome at phone width. Never opens a window or touches the real browser.
-//   node scripts/local/shot.mjs <out.png> <url> [--as 5550100001] [--dark] [--w 390] [--h 844] [--full] [--wait 800] [--js "expression"]...
+//   node scripts/local/shot.mjs <out.png> <url> [--as 5550100001] [--dark] [--w 390] [--h 844] [--full] [--wait 800] [--geo 28.55,-81.36 | --geo deny] [--calm] [--js "expression"]...
 // Several --js steps run in order (await allowed, 400 ms apart). Prints console errors, failed requests, third-party hosts and each step's result.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2), opt = { js: [], w: 390, h: 844, wait: 900 }, pos = [];
 for (let i = 0; i < argv.length; i++) {
   const k = argv[i].replace(/^--/, '');
-  if (!argv[i].startsWith('--')) pos.push(argv[i]); else if (k === 'js') opt.js.push(argv[++i]); else if (k === 'dark' || k === 'full') opt[k] = true; else opt[k] = argv[++i];
+  if (!argv[i].startsWith('--')) pos.push(argv[i]); else if (k === 'js') opt.js.push(argv[++i]); else if (k === 'dark' || k === 'full' || k === 'calm') opt[k] = true; else opt[k] = argv[++i];
 }
 const [out, url] = pos;
 if (!out || !url) { console.error('usage: shot.mjs <out.png> <url> [options]'); process.exit(2); }
@@ -35,7 +35,11 @@ try {
   const cdp = (method, params = {}) => new Promise(r => { const id = ++n; waiting.set(id, m => r(m.result ?? m.error)); ws.send(JSON.stringify({ id, method, params })); });
   await cdp('Runtime.enable'); await cdp('Network.enable'); await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: +opt.w, height: +opt.h, deviceScaleFactor: 2, mobile: +opt.w < 700 });
-  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: opt.dark ? 'dark' : 'light' }] });
+  await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: opt.dark ? 'dark' : 'light' }, ...(opt.calm ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [])] });
+  if (opt.geo) {
+    await cdp('Browser.setPermission', { permission: { name: 'geolocation' }, setting: opt.geo === 'deny' ? 'denied' : 'granted', origin });
+    if (opt.geo !== 'deny') { const [latitude, longitude] = opt.geo.split(',').map(Number); await cdp('Emulation.setGeolocationOverride', { latitude, longitude, accuracy: 20 }); }
+  }
   if (opt.as) { await cdp('Page.navigate', { url: `${origin}/dev/login?as=${opt.as}` }); await sleep(500); }
   await cdp('Page.navigate', { url }); await sleep(+opt.wait);
   for (const js of opt.js) {

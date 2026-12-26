@@ -1,0 +1,64 @@
+/* ============================================================
+   TAB - "Near me" on the places list, and the map page.
+   Leaflet's own stylesheet loads only after "Show map"; the rules here are more specific, so order does not matter.
+   ============================================================ */
+.title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.title-row > div { min-width: 0; }
+.g-chip.with-icon { display: inline-flex; align-items: center; gap: 7px; }
+.g-chip:disabled { opacity: .7; cursor: default; }
+.row-away { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--text); }
+.row-away .icon { color: var(--accent-text); }
+
+/* The question before anything is loaded */
+.map-ask { position: relative; overflow: hidden; border-radius: 20px; padding: 28px 22px 22px; background: var(--hero-warm); box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 12px; }
+.map-ask h2 { font-size: 34px; }
+.map-ask > .icon { position: absolute; right: -26px; top: -30px; color: var(--accent); opacity: .16; pointer-events: none; }
+.map-ask > :not(.icon) { position: relative; }
+
+.map-box { position: relative; height: min(58vh, 480px); height: min(58dvh, 480px); min-height: 340px; margin: 0 -20px; overflow: hidden; background: var(--surface-2); isolation: isolate; }
+.map-box > .leaflet-container { position: absolute; inset: 0; background: var(--surface-2); font: 400 13px var(--font-body); color: var(--text); }
+@media (min-width: 700px) { .map-box { margin: 0; border-radius: 20px; } }
+.map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+
+/* OpenStreetMap's pictures, warmed up to sit with the rest; dark mode turns them over. */
+.map-box .leaflet-tile-pane { filter: sepia(.28) saturate(.72) brightness(1.03); }
+[data-theme="dark"] .map-box .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) sepia(.3) saturate(.55) brightness(.88) contrast(.86); }
+
+.map-box .leaflet-container .leaflet-bar { border: 0; border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); }
+.map-box .leaflet-top.leaflet-right .leaflet-bar { margin: 14px 14px 0 0; }
+.map-box .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font: 500 22px/44px var(--font-body); background: var(--surface); color: var(--accent-text); border-bottom-color: var(--border); }
+.map-box .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface); color: var(--border-strong); }
+.map-box .leaflet-container .leaflet-control-attribution { padding: 3px 9px; border-radius: 10px 0 0 0; background: var(--surface); color: var(--text-2); font-size: 12px; }
+.map-box .leaflet-control-attribution a { color: var(--accent-text); }
+
+/* Pins. Been there: a solid drop with your score. Want to try: a small round one with a bookmark. */
+.map-box .pin { display: flex; align-items: flex-start; justify-content: center; background: none; border: 0; }
+.pin i { position: relative; display: flex; align-items: center; justify-content: center; font-style: normal; transform-origin: 50% 100%; }
+.pin.been i { width: 38px; height: 38px; border-radius: 50%; background: var(--accent-text); color: var(--bg); border: 2px solid var(--surface); box-shadow: 0 3px 10px rgba(40,25,5,.35); font: 600 22px/1 var(--font-display); }
+.pin.been i::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -5px; border: 5px solid transparent; border-top: 7px solid var(--accent-text); border-bottom: 0; }
+.pin.want-pin i { width: 32px; height: 32px; margin-top: 6px; border-radius: 50%; background: var(--surface); color: var(--accent-text); border: 2px solid var(--accent); box-shadow: 0 3px 8px rgba(40,25,5,.25); }
+.pin.on { z-index: 1000 !important; }
+.pin.on i { scale: 1.2; }
+.pin:focus-visible { outline-offset: 0; border-radius: 12px; }
+
+/* The same two pins, small, inside the filter buttons, so they explain the map */
+.map-key { width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--accent-text); }
+.map-key.want-key { background: var(--surface); border: 2px solid var(--accent); }
+
+.map-card { position: absolute; z-index: 1100; left: 12px; right: 12px; bottom: 34px; padding: 12px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: 8px; }
+.map-card a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.map-card .ph { width: 72px; height: 72px; }
+.map-card .ph-none { font-size: 42px; }
+.map-card .row-name { font-size: 24px; }
+.map-card .round { align-self: flex-start; background: none; margin: -6px -6px 0 0; }
+.map-card .score b { font-size: 24px; }
+@media (min-width: 700px) { .map-card { right: auto; width: 380px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pin i { transition: scale .5s var(--m-spring); }
+  .pin.fresh i { animation: map-drop .5s var(--m-spring) backwards; animation-delay: calc(var(--n, 0) * 28ms); }
+  .map-card.fresh { animation: map-card .34s var(--m-out); }
+  @keyframes map-drop { from { opacity: 0; translate: 0 -18px; scale: .5; } }
+  @keyframes map-card { from { opacity: 0; translate: 0 24px; } }
+}
+@media (prefers-reduced-motion: reduce) { .map-box .leaflet-tile, .map-box .leaflet-zoom-anim .leaflet-zoom-animated { transition: none !important; } }
