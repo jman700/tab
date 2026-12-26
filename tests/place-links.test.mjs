@@ -66,9 +66,9 @@ test('the links go where they should', () => {
 test('a button shows only when there is something behind it', () => {
   const keys = (p, l) => Links.actions(p, l, false).map(a => a.key);
   const bare = { name: 'X', city: place.city };
-  assert.deepEqual(keys(bare, { name: 'Area' }), ['directions']);
+  assert.deepEqual(keys(bare, { name: 'Area' }), []); // no address: no Directions either, a name search could land anywhere
   assert.deepEqual(keys(place, { ...loc, closed: true }), ['website', 'menu', 'instagram']);
-  assert.deepEqual(keys({ ...bare, website: 'javascript:alert(1)', menu_url: 'http://x.com', instagram: '"><b>' }, { name: 'A', booking_url: 'http://x.com', phone: 'none' }), ['directions']);
+  assert.deepEqual(keys({ ...bare, website: 'javascript:alert(1)', menu_url: 'http://x.com', instagram: '"><b>' }, { name: 'A', booking_url: 'http://x.com', phone: 'none' }), []);
   const html = Links.rowHtml(Links.actions(place, loc, false));
   assert.ok(!/href="(?!https?:|tel:)/.test(html)); assert.equal((html.match(/_blank/g) || []).length, (html.match(/noopener noreferrer/g) || []).length);
 });

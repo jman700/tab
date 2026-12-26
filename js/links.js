@@ -38,7 +38,7 @@ const Links = (() => {
     const out = [], add = (key, label, icon, href, more = {}) => { if (href || more.choose) out.push({ key, label, icon, href, ...more }); };
     const book = safe(loc.booking_url), apps = [['Apple Maps', appleMaps(place, loc)], ['Google Maps', googleMaps(place, loc)]];
     add('reserve', reserveLabel(book), 'calendar', book);
-    if (!loc.closed) add('directions', 'Directions', 'navigation', ios ? '' : googleMaps(place, loc), ios ? { choose: apps } : {});
+    if (!loc.closed && loc.address) add('directions', 'Directions', 'navigation', ios ? '' : googleMaps(place, loc), ios ? { choose: apps } : {});
     add('call', 'Call', 'phone', tel(loc.phone), { here: true });
     add('website', 'Website', 'globe', safe(place.website, true));
     add('menu', 'Menu', 'book-open', safe(place.menu_url));
