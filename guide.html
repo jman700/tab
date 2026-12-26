@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
   <link rel="stylesheet" href="/css/insights.css" />
+  <link rel="stylesheet" href="/css/home.css" />
   <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
@@ -28,7 +29,7 @@
   if (!Auth.requireAuth()) return;
   mountNav('guide');
   const app = document.getElementById('app'), { $, names } = G;
-  let H = null, X = null, showAllBeen = false, showAllGaps = false;
+  let H = null, X = null, T = null, showAllGaps = false, arrived = false;
 
   const feed = Api.feed(([data]) => {
     H = data;
@@ -38,7 +39,7 @@
   });
   async function load(cityId = G.params.get('city')) {
     const loading = feed([['guide_home', cityId ? { city_id: cityId } : {}]]); // draws straight away when this phone has a copy
-    if (!H) app.innerHTML = '<div class="hero hero-none" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    if (!H) app.innerHTML = '<div class="home-hero" style="height:380px" aria-hidden="true"></div><main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
     let error = await loading;
     if (error && cityId && error.status < 500 && error.status >= 400) error = await feed([['guide_home', {}]]); // an old link to a city that is gone
     if (error) return G.fail(app, error, () => { H = null; load(cityId); });
@@ -55,46 +56,83 @@
     '<span class="row-body"><span class="row-name">' + escHtml(d.dish || d.restaurant) + '</span>' + (d.dish ? '<span class="small muted">at ' + escHtml(d.restaurant) + '</span>' : '<span class="small muted">The restaurant</span>') +
     G.scores(d.scores) + '<span class="row-gap">' + escHtml(gapWords(d)) + '</span></span></a>';
 
+  // ── The home page ─────────────────────────────────────────
+  const hello = h => h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const ask = h => h < 11 ? 'Where to for brunch?' : h < 15 ? 'Where to for lunch?' : 'Where are we eating tonight?';
+  const ring = (cls, r) => '<circle class="' + cls + '" cx="215" cy="215" r="' + r + '" style="--len:' + Math.ceil(2 * Math.PI * r) + '"/>';
+  // One line of the menu: name, dotted leader, a figure (or an arrow), and a line underneath like a dish description.
+  const item = (href, name, desc, fig) => '<a class="menu-row" href="' + escHtml(href) + '"><span class="menu-name">' + escHtml(name) + '</span><i class="menu-dots" aria-hidden="true"></i><span class="menu-fig">' +
+    (fig == null || fig === '' ? icon('arrow-right', 20) : escHtml(String(fig))) + '</span><span class="menu-desc">' + escHtml(desc) + '</span></a>';
+  const part = (title, rows) => '<section class="menu-part"><h2 class="menu-h">' + title + '</h2>' + rows.join('') + '</section>';
+  const card = (p, line) => '<a class="rail-card" href="/place/' + encodeURIComponent(p.id) + '">' + photoTile(p.photo_url, p.name) + '<span class="row-name">' + escHtml(p.name) + '</span>' +
+    (line ? '<span class="small muted">' + escHtml(line) + '</span>' : '') + G.scores(p.scores) + '</a>';
+  const rail = (title, link, cards) => '<section class="rail-wrap"><div class="head"><h2>' + title + '</h2>' + link + '</div><div class="rail">' + cards.join('') + '</div></section>';
+
+  function tonightRows(c) {
+    const next = (T?.coming || []).filter(p => p.planned_on >= G.today())[0], pool = new Set([...H.been, ...H.want].map(p => p.id)).size;
+    const when = next && G.day(next.planned_on).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (next.planned_time ? ' at ' + new Date('2000-01-01T' + next.planned_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '');
+    return (next ? item('/tonight?city=' + c.id, next.name, 'Coming up: ' + when + '.', G.day(next.planned_on).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '') +
+      item('/tonight?city=' + c.id, 'Pick for us', pool ? 'Can\'t decide? Tab chooses from your list' + (names.partner ? ', and each of you gets one veto.' : '.') : 'Save a few places first, then let Tab choose.', pool || '');
+  }
+  function numbersRows() {
+    const m = X?.match, pct = m && m.percent != null ? m.percent + '%' : '';
+    return item('/insights', names.partner ? 'Taste match' : 'Spending', names.partner ? (pct ? 'How often you and ' + names.partner + ' agree, and what you spend.' : 'Rate a few places together to see how often you agree.') : 'What you spend, by month and by place.', pct) +
+      item('/review', 'Year in review', 'Your favorites, your firsts' + (names.partner ? ' and your biggest argument.' : ' and your busiest month.'), new Date().getFullYear());
+  }
+
   function draw() {
-    const c = H.city, been = H.been, want = H.want, fresh = !been.length;
-    const top = '<button type="button" class="city" data-city aria-label="' + escHtml(c.name) + ', change city">' + icon('map-pin', 18) + '<span>' + escHtml(c.name) + '</span>' + icon('chevron-down', 18) + '</button>' +
-      '<a class="round" href="/places?city=' + c.id + '" aria-label="Search places">' + icon('search', 20) + '</a>';
-    const star = H.top || been[0];
-    const hero = fresh
-      ? G.hero({ name: c.name, top, text: '<span class="strong">Your guide to</span><h1 class="' + G.sizeOf(c.name) + '">' + escHtml(c.name) + '</h1><span>Places you have been, what you ordered, and what each of you thought.</span>' })
-      : G.hero({ photo: star.photo_url, name: star.name, top, link: '/place/' + star.id,
-          text: '<span style="font-weight:500">' + (H.top ? 'Your top table' : 'Where you last went') + '</span><h1 class="' + G.sizeOf(star.name) + '">' + escHtml(star.name) + '</h1><span class="hero-line"><span>' + escHtml(G.about(star, true).replace(/, \$+$/, '')) + '</span><span class="strong">' + escHtml(G.scoreWords(star.scores)) + '</span></span>' });
+    const c = H.city, been = H.been, want = H.want, fresh = !been.length, now = new Date(), h = now.getHours(), me = names.me || '';
+    const all = H.catalog_count || 0, gaps = names.partner ? H.disagree : [];
+    const hero = '<header class="home-hero' + (arrived ? '' : ' home-new') + '"><svg class="home-plate" viewBox="0 0 430 430" aria-hidden="true">' + ring('glow', 150) + ring('rim', 205) + ring('well', 150) + '</svg><div class="home-in">' +
+      '<div class="home-top"><button type="button" class="city" data-city aria-label="' + escHtml(c.name) + ', change city">' + icon('map-pin', 18) + '<span>' + escHtml(c.name) + '</span>' + icon('chevron-down', 18) + '</button>' +
+      '<span class="home-day">' + now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '</span></div>' +
+      '<h1 class="' + (me.length > 9 ? 'long' : '') + '">' + hello(h) + (me ? ',<br>' + escHtml(me) + '.' : '.') + '</h1><p class="home-ask">' + ask(h) + '</p>' +
+      '<a class="home-search" href="/places?city=' + c.id + '">' + icon('search', 20) + '<span>' + (all ? 'Search ' + G.plural(all, 'place') + ' in ' + escHtml(c.name) : 'Search or add a place') + '</span></a></div></header>';
 
-    const beenRows = been.filter(p => been.length === 1 || p.id !== star?.id);
-    const start = '<div class="stack" style="gap:16px"><h2>Start with one place</h2><p class="muted">' +
-      (H.catalog_count ? 'Browse ' + G.plural(H.catalog_count, 'place') + ' in ' + escHtml(c.name) + ' and save the ones you want to try, or log somewhere you have already been.' : 'Nothing is listed in ' + escHtml(c.name) + ' yet. Log somewhere you have been, or add places you want to try.') +
-      '</p><div class="btns"><a class="pill" href="/log">' + icon('plus', 20) + 'Log a visit</a><a class="pill soft" href="/places?city=' + c.id + '">' + (H.catalog_count ? 'Browse places' : 'Add places') + '</a></div></div>';
+    const menu = '<nav class="menu' + (arrived ? '' : ' home-new') + '" aria-label="Everything in Tab">' +
+      part('Tonight', ['<span data-extra="tonight" style="display:contents">' + tonightRows(c) + '</span>']) +
+      part('The guide', [
+        item('/places?city=' + c.id, 'All places', all ? 'Michelin picks and local favorites in ' + c.name + ', with filters.' : 'Add the places you know in ' + c.name + '.', all || ''),
+        item('/places?city=' + c.id + '&status=been', 'Been there', been.length ? 'What you ordered and what ' + (names.partner ? 'each of you' : 'you') + ' thought.' : 'Nothing yet. Log your first visit with the gold button below.', been.length),
+        item('/places?city=' + c.id + '&status=want', 'Want to try', want.length ? 'Your shortlist for next time.' : 'Tap the bookmark on any place to save it here.', want.length),
+        item('/map?city=' + c.id, 'The map', 'Everywhere you have been and want to go, as pins.', ''),
+      ]) +
+      part('Your numbers', ['<span data-extra="numbers" style="display:contents">' + numbersRows() + '</span>',
+        item('/share?city=' + c.id, 'Share your list', 'Send friends a link, a picture or a PDF.', '')]) +
+      part('The bill', [
+        item('/setup', 'Split a bill', 'Snap the receipt and everyone claims their own items.', ''),
+        item('/dashboard.html', 'Your bills', 'Open and settled bills, and your groups.', ''),
+      ]) + '</nav>';
+
     const partnerCard = names.partner ? '' : '<div class="note-box">' + icon('user-plus', 22) + '<div><b>Eat out with someone?</b><p class="small muted">Link your partner and you each keep your own ratings, side by side.</p><a class="link" href="/profile.html#partner">Link a partner' + icon('chevron-right', 16) + '</a></div></div>';
-    const gaps = names.partner ? H.disagree : [];
-
-    app.innerHTML = hero + '<main class="g-main">' +
-      (fresh ? start : '<section class="stack" style="gap:22px"><div class="head"><h2>Been there</h2><a class="link" href="/places?city=' + c.id + '&status=been">See all ' + been.length + '</a></div>' + beenRows.slice(0, 3).map(p => G.placeRow(p, { want: false, hood: false })).join('') + '</section>') +
-      '<div data-extra="match"></div><section class="stack" style="gap:22px" data-extra="again"></section>' +
-      (gaps.length ? '<div class="rule"></div><section class="stack" style="gap:22px"><div><h2>Where you two disagree</h2><p class="small muted" style="margin-top:4px">Biggest gaps first</p></div>' + gaps.slice(0, showAllGaps ? 99 : 3).map(gapRow).join('') +
+    app.innerHTML = hero + '<main class="g-main roomy">' + menu +
+      (been.length ? rail('Lately', '<a class="link" href="/places?city=' + c.id + '&status=been">See all ' + been.length + '</a>', been.slice(0, 8).map(p => card(p, G.about(p, true)))) : '') +
+      '<div data-extra="again" style="display:contents"></div>' +
+      (want.length ? rail('Want to try', '<a class="link" href="/places?city=' + c.id + '&status=want">See all ' + want.length + '</a>', want.slice(0, 8).map(p => card(p, G.about(p, true)))) : '') +
+      (gaps.length ? '<section class="stack" style="gap:22px"><div><h2>Where you two disagree</h2><p class="small muted" style="margin-top:4px">Biggest gaps first</p></div>' + gaps.slice(0, showAllGaps ? 99 : 3).map(gapRow).join('') +
         (gaps.length > 3 ? '<button type="button" class="link" data-gaps>' + (showAllGaps ? 'Show fewer' : 'Show all ' + gaps.length) + '</button>' : '') + '</section>' : '') +
-      (partnerCard && fresh ? partnerCard : '') +
-      '<div class="rule"></div><section class="stack" style="gap:22px"><div class="head"><h2>Want to try</h2>' + (want.length || !fresh ? '<a class="link" href="/tonight?city=' + c.id + '">' + icon('shuffle', 18) + 'Pick for us</a>' : '') + '</div>' +
-      (want.length ? want.slice(0, 5).map(p => G.placeRow(p, { hood: false })).join('') + (want.length > 5 ? '<a class="link" href="/places?city=' + c.id + '&status=want">See all ' + want.length + '</a>' : '')
-        : '<p class="muted">Nothing saved yet. Tap the bookmark on any place to keep it here.</p><a class="pill soft wide" href="/places?city=' + c.id + '">Find somewhere new</a>') + '</section>' +
-      (partnerCard && !fresh ? partnerCard : '') +
-      (!fresh || want.length ? '<div class="rule"></div><section class="stack" style="gap:14px"><h2>Send it to a friend</h2><p class="muted">Choose what to include, then send a link, a picture or a PDF.</p><a class="pill soft wide" href="/share?city=' + c.id + '">' + icon('share', 20) + 'Share your list</a></section>' : '') +
-      '</main>';
+      partnerCard + '</main>';
+    arrived = true;
     extras();
   }
 
-  // Taste match and places to go back to. They come from their own read, so the guide never waits for them or fails with them.
+  // Taste match, places to go back to and the next planned night come from their own reads, so the home page never waits for them or fails with them.
   function extras() {
-    const match = $('[data-extra="match"]'), again = $('[data-extra="again"]');
-    if (!X || !match) return;
+    const numbers = $('[data-extra="numbers"]'), again = $('[data-extra="again"]'), tonight = $('[data-extra="tonight"]');
+    if (!numbers) return;
+    if (T) tonight.innerHTML = tonightRows(H.city);
+    if (!X) return;
+    numbers.innerHTML = numbersRows();
     const list = X.back[H.city.id] || [];
-    match.innerHTML = Insights.matchCard(X);
-    again.innerHTML = list.length ? '<div class="rule"></div><div><h2>Haven\'t been back in a while</h2><p class="small muted" style="margin-top:4px">Places you love, over 90 days ago</p></div>' + list.map(p => '<a class="row" href="/place/' + encodeURIComponent(p.id) + '">' + photoTile(p.photo_url, p.name) +
-      '<span class="row-body"><span class="row-name">' + escHtml(p.name) + '</span><span class="small muted">Last there ' + escHtml(G.date(p.last_visited_on)) + '</span>' + G.scores(p.scores) + '</span></a>').join('') : '';
+    again.innerHTML = list.length ? rail('Haven\'t been back in a while', '', list.map(p => card(p, 'Last there ' + G.date(p.last_visited_on)))) : '';
+  }
+  async function loadTonight() {
+    if (!H?.city) return;
+    const d = new Date(Date.now() - 4 * 3600000), night = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); // as the Tonight page counts it
+    const args = { city_id: H.city.id, night }, kept = Kept.get('tonight_get', args);
+    if (kept && !T) { T = kept.data; extras(); }
+    const { data } = await Api.call('tonight_get', args);
+    if (data) { T = data; extras(); }
   }
   async function loadExtras() {
     const kept = Kept.get('insights_home', {}), text = d => Kept.plain(JSON.stringify(d));
@@ -108,13 +146,14 @@
     if (e.target.closest('[data-gaps]')) { showAllGaps = !showAllGaps; draw(); $('[data-gaps]').focus(); }
     if (e.target.closest('[data-city]')) {
       const id = await G.citySheet(H.city?.id);
-      if (id) { history.replaceState(null, '', '/guide?city=' + id); await load(id); $('[data-city]')?.focus(); scrollTo(0, 0); }
+      if (id) { history.replaceState(null, '', '/guide?city=' + id); T = null; await load(id); loadTonight(); $('[data-city]')?.focus(); scrollTo(0, 0); }
     }
   });
   G.wireWants(app, (id, want) => { if (!want) load(H.city.id); });
-  addEventListener('pageshow', e => { if (e.persisted) { load(H?.city.id); loadExtras(); } });
+  addEventListener('pageshow', e => { if (e.persisted) { load(H?.city.id); loadExtras(); loadTonight(); } });
   loadExtras();
   await load();
+  loadTonight();
   // Have the likely next screens ready.
   if (H?.city) Api.warm([['places_search', { city_id: H.city.id, offset: 0 }], ['partner_get', {}], ['bills_mine', {}], ['groups_mine', {}], ['insights_get', {}],
     ...[...new Set([H.top, ...H.been.slice(0, 4), ...H.want.slice(0, 5)].filter(Boolean).map(p => p.id))].map(id => ['place_get', { id }])]);
