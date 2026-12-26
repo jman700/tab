@@ -51,7 +51,7 @@ async function makeBill(owner, guests = [], extra = {}) {
 }
 
 test('every op needs an account', async () => {
-  for (const op of ['guide_home', 'cities_list', 'city_add', 'cities_set', 'places_search', 'place_get', 'place_save', 'place_want', 'location_save', 'location_remove', 'visit_get', 'visit_save', 'visit_delete', 'visit_from_bill', 'guide_upload', 'photo_add', 'photo_remove', 'tonight']) {
+  for (const op of ['guide_home', 'cities_list', 'city_add', 'cities_set', 'places_search', 'place_get', 'place_save', 'place_want', 'location_save', 'location_remove', 'place_delete', 'visit_get', 'visit_save', 'visit_delete', 'visit_from_bill', 'guide_upload', 'photo_add', 'photo_remove', 'tonight']) {
     assert.equal((await t.api(null, op)).status, 401, op);
   }
 });
@@ -559,4 +559,86 @@ test('a write that fails part-way loses nothing stored, and trying again finishe
       assert.ok(t.backend.files.has(p2) && t.backend.files.has(p3) && !t.backend.files.has(r1));
     }
   } finally { t.backend.client.from = from; t.backend.client.rpc = rpc; console.error = log; }
+});
+
+test('deleting a place: only one I or my partner added, with everything on it; never someone else\'s records', async () => {
+  await fresh();
+  const add = (who, name) => good(who, 'place_save', { city_id: city, name }).then(r => r.id);
+  const gone = async id => assert.equal((await t.sql('select 1 from tab.restaurants where id = $1', [id])).length, 0);
+  assert.equal((await t.api(null, 'place_delete')).status, 401);
+
+  // The owner, with nothing on it.
+  const a = await add('alex', 'Ottos');
+  await fails(404, 'place_not_found', 'pat', 'place_delete', { id: a });
+  assert.deepEqual(await good('alex', 'place_delete', { id: a }), { ok: true, visits: 0 });
+  await gone(a);
+  await fails(404, 'place_not_found', 'alex', 'place_delete', { id: a });
+
+  // The shared list is nobody's to delete.
+  await fails(403, 'not_yours', 'alex', 'place_delete', { id: shared });
+
+  // The partner, with visits, dishes, ratings, photos, receipts, wants, a plan, a veto, a location and a place in a shared link.
+  const b = await add('alex', 'Bar Kim'), other = await add('alex', 'Stays');
+  const [photo, loose, receipt, keep] = [await upload('alex'), await upload('sam'), await upload('alex', 'receipt'), await upload('alex')];
+  const bill = await makeBill('alex', ['sam']);
+  const v1 = (await good('alex', 'visit_save', visit({ restaurant_id: b, bill_id: bill, receipt_paths: [receipt, `${bill}/1.jpg`], rating: { me: { score: 8 }, partner: { score: 6 } }, dishes: [dish('Laing', { me: { score: 7 } }, { photo_paths_add: [photo] })] }))).id;
+  await good('sam', 'visit_save', visit({ restaurant_id: b, people: ['me'], visited_on: '2026-05-02' }));
+  const stays = (await good('alex', 'visit_save', visit({ restaurant_id: other, photo_paths_add: [keep] }))).id;
+  await good('sam', 'photo_add', { restaurant_id: b, paths: [loose] });
+  await good('sam', 'place_want', { id: b, want: true });
+  await good('alex', 'location_save', { restaurant_id: b, name: 'Second door' });
+  await t.sql(`update tab.wants set planned_on = '2027-01-05' where restaurant_id = $1`, [b]);
+  await t.sql(`insert into tab.tonight_vetoes (phone, night, restaurant_id) values ($1, '2026-05-03', $2)`, [PHONES.alex, b]);
+  await t.sql(`insert into tab.wants (phone, restaurant_id) values ($1, $2)`, [PHONES.pat, b]); // a friend saved it from a shared list
+  await t.sql(`insert into tab.guide_shares (token, owner_phone, city_id, title, options) values ('tok-del', $1, $2, 'Mine', $3)`, [PHONES.alex, city, JSON.stringify({ include: 'both', whose: 'me', ids: [b, other] })]);
+  const copies = [...t.backend.files.keys()].filter(k => k.startsWith('guide/') && ![photo, loose, receipt, keep].includes(k)); // the bill's receipt, copied for the visit
+  assert.equal(copies.length, 1);
+  await fails(403, 'not_yours', 'pat', 'place_delete', { id: b }); // seeing it is not owning it
+  assert.deepEqual(await good('sam', 'place_delete', { id: b }), { ok: true, visits: 2 });
+  await gone(b);
+  for (const [table, col] of [['visits', 'restaurant_id'], ['wants', 'restaurant_id'], ['guide_photos', 'restaurant_id'], ['restaurant_locations', 'restaurant_id'], ['tonight_vetoes', 'restaurant_id']]) assert.equal((await t.sql(`select 1 from tab.${table} where ${col} = $1`, [b])).length, 0, table);
+  for (const table of ['visit_people', 'dishes', 'ratings']) assert.equal((await t.sql(`select 1 from tab.${table} where visit_id = $1`, [v1])).length, 0, table);
+  for (const f of [photo, loose, receipt, ...copies]) assert.ok(!t.backend.files.has(f), 'file removed');
+  // What was not at that place is untouched: the bill and its receipt, the other place and its visit, the link's other pick.
+  assert.ok(t.backend.files.has(`${bill}/1.jpg`) && t.backend.files.has(keep));
+  assert.equal((await t.sql('select 1 from tab.bills where id = $1', [bill])).length, 1);
+  assert.equal((await good('alex', 'visit_get', { id: stays })).photos.length, 1);
+  assert.deepEqual((await t.sql(`select options from tab.guide_shares where token = 'tok-del'`))[0].options.ids, [other]);
+  assert.ok(!(await good('alex', 'places_search', { city_id: city })).rows.some(p => p.id === b));
+  await fails(404, 'visit_not_found', 'alex', 'visit_get', { id: v1 });
+
+  // Someone outside the pair was at a visit there, or logged one: their records stay, so the place stays.
+  await unlink(); await link('alex', 'kim');
+  const c = await add('alex', 'Old Haunt');
+  const withKim = (await good('alex', 'visit_save', visit({ restaurant_id: c }))).id;
+  await unlink(); await link();
+  await fails(409, 'place_shared', 'alex', 'place_delete', { id: c });
+  await fails(409, 'place_shared', 'sam', 'place_delete', { id: c });
+  assert.equal((await good('alex', 'place_get', { id: c })).visits.length, 1);
+  assert.equal((await good('kim', 'visit_get', { id: withKim })).id, withKim);
+  await t.sql('delete from tab.visits where id = $1', [withKim]);
+  await t.sql(`insert into tab.visits (restaurant_id, created_by, visited_on) values ($1, $2, '2026-04-01')`, [c, PHONES.kim]); // logged by them, nobody on it
+  await fails(409, 'place_shared', 'alex', 'place_delete', { id: c });
+  await t.sql('delete from tab.visits where restaurant_id = $1', [c]);
+  // A photo someone else added there is theirs too.
+  await t.sql('insert into tab.wants (phone, restaurant_id) values ($1, $2)', [PHONES.kim, c]);
+  await good('kim', 'photo_add', { restaurant_id: c, paths: [await upload('kim')] });
+  await fails(409, 'place_shared', 'alex', 'place_delete', { id: c });
+  await t.sql('delete from tab.guide_photos where restaurant_id = $1', [c]);
+  await good('alex', 'place_delete', { id: c });
+
+  // Unlinked: the former partner cannot delete it any more.
+  const d = await add('alex', 'Solo');
+  await unlink();
+  await fails(404, 'place_not_found', 'sam', 'place_delete', { id: d });
+  await good('alex', 'place_delete', { id: d });
+});
+
+test('a place says which visit each score is from', async () => {
+  await fresh();
+  await good('alex', 'visit_save', visit({ visited_on: '2026-03-01', rating: { me: { score: 9 }, partner: { score: 4 } } }));
+  await good('alex', 'visit_save', visit({ visited_on: '2026-04-01', rating: { me: { score: 6 } } }));
+  const p = await good('alex', 'place_get', { id: shared });
+  assert.deepEqual([p.scores, p.rated_on], [{ me: 6, partner: 4 }, { me: '2026-04-01', partner: '2026-03-01' }]);
+  assert.deepEqual((await good('pat', 'place_get', { id: shared })).rated_on, { me: null, partner: null });
 });

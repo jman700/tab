@@ -70,8 +70,9 @@
   async function save(id) {
     if (!Auth.isSignedIn()) {
       session.set(`${token} ${id}`);
+      // The sign-in page says whose list this is and comes back here. Only the path of this page goes along: no name, no phone.
       try { sessionStorage.setItem('tab_return_url', location.pathname); } catch { /* private mode */ }
-      location.href = '/';
+      location.href = '/?next=' + encodeURIComponent(location.pathname);
       return;
     }
     if (busy) return;

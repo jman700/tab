@@ -90,6 +90,13 @@ const Auth = (() => {
     return window.location.pathname + (q ? '?' + q : '');
   }
 
+  // A return address is only ever a path on this site: one "/" first, then no second slash, backslash, space or control
+  // character, so it can never name another site ("//host", "/\\host", "https:..."). Anything else gives null.
+  function safePath(to) {
+    if (typeof to !== 'string' || to.length > 500 || !/^\/(?![\/\\])[^\\\s\u0000-\u001f\u007f]*$/.test(to)) return null;
+    try { return new URL(to, window.location.origin).origin === window.location.origin ? to : null; } catch { return null; }
+  }
+
   // Sign-in page, then back here. The phone number is kept so it can be filled in.
   function goSignIn() {
     if (window.location.pathname === '/') return;
@@ -127,7 +134,7 @@ const Auth = (() => {
   }
 
   return {
-    getUser, setUser, updateLocalUser, getFingerprint, logout, requireAuth, returnUrl, normalizePhone, formatPhone,
+    getUser, setUser, updateLocalUser, getFingerprint, logout, requireAuth, returnUrl, safePath, normalizePhone, formatPhone,
     isSignedIn, accountToken, lastUser, goSignIn, sessionEnded, pageBillId, billSessions, getBillSession, setBillSession, legacyGuest,
   };
 

@@ -172,7 +172,7 @@ const Install = (() => {
 .install-card .tx{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--text-2)}
 .install-card .tx b{display:block;font-size:15px;color:var(--text)}
 .install-card .tx .icon{vertical-align:-3px;margin:0 1px}
-.install-card .go{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font:inherit;font-weight:700;font-size:14px}
+.install-card .go{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--accent-fill);color:var(--on-accent,#fff);font:inherit;font-weight:700;font-size:14px}
 .install-card .no{flex:none;width:44px;height:44px;margin-right:-8px;border:0;background:none;color:var(--text-muted);display:flex;align-items:center;justify-content:center}
 @media (prefers-reduced-motion:reduce){.install-card{transition:none;transform:none}}`;
       document.head.appendChild(st);

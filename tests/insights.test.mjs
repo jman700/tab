@@ -57,11 +57,24 @@ test('review: counts, new places, date nights, currencies, ties', () => {
   const r = yearInReview(2026, visits, items, id => ({ a: 'Thai', b: 'Cuban', c: 'Thai' })[id]);
   assert.deepEqual([r.visits, r.places, r.new_places, r.date_nights], [4, 3, 2, 1]);
   assert.deepEqual(r.spent, [{ currency: 'USD', total: 25, visits: 2 }, { currency: 'CAD', total: 30, visits: 1 }]);
-  assert.deepEqual(r.top_places.map(i => i.restaurant), ['b', 'a']); assert.deepEqual(r.top_dishes.map(i => i.dish), ['Soup']);
+  assert.deepEqual(r.top_places.map(i => i.restaurant), ['a', 'b'], 'the place both scored goes before the one only one of them did'); assert.deepEqual(r.top_dishes.map(i => i.dish), ['Soup']);
   assert.equal(r.disagreement.dish, 'Soup');
   assert.deepEqual(r.cuisine, { name: 'Cuban', visits: 2 }, 'as many visits as Thai, but liked more');
   assert.deepEqual(r.busiest, { month: 5, visits: 2 }, 'the earlier of two equal months');
   assert.equal(r.match.percent, null);
+});
+
+test('review: the top favorite is a place both scored, looked for among all places and not only the best five', () => {
+  const solo = ['s1', 's2', 's3', 's4', 's5', 's6'].map(name => item(10, null, 'Thai', name));
+  const r = yearInReview(2026, [], [...solo, item(8, 8, 'Cuban', 'both'), item(10, 9, 'Cuban', 'both', 'Flan')], () => '');
+  assert.deepEqual(r.top_places.map(i => i.restaurant), ['both', 's1', 's2', 's3', 's4'], 'seventh by average, first as the favorite of two');
+  assert.deepEqual(r.top_dishes.map(i => i.dish), ['Flan']);
+  const best = yearInReview(2026, [], [...solo, item(8, 8, 'Cuban', 'ok'), item(9, 10, 'Cuban', 'loved')], () => '');
+  assert.equal(best.top_places[0].restaurant, 'loved', 'the best loved of the shared ones');
+  const low = yearInReview(2026, [], [...solo, item(8, 7, 'Cuban', 'fine')], () => '');
+  assert.deepEqual(low.top_places.map(i => i.restaurant), ['s1', 's2', 's3', 's4', 's5'], 'both scored it, but not highly enough to lead');
+  const alone = yearInReview(2026, [], solo, () => '');
+  assert.equal(alone.top_places[0].restaurant, 's1'); assert.equal(alone.top_places.length, 5);
 });
 
 test('review: an empty year', () => {

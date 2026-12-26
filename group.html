@@ -583,7 +583,7 @@
     return `<article class="soft-card">
       <div class="card-top"><h3>${paying ? 'You pay' : `${escHtml(t.fromName)} pays`} ${receiving ? 'you' : escHtml(t.toName)}</h3><span class="num">${money(t.amount, t.currency)}</span></div>
       ${paying || receiving || isOwner() ? `<div class="pair" style="margin-top:14px">
-        ${receiving ? `<a class="pill soft" href="${escHtml(smsReminderLink(ask))}">${icon('message-circle')}Remind</a>` : ''}
+        ${receiving ? `<a class="pill soft" href="${escHtml(smsReminderLink(ask, t.from))}">${icon('message-circle')}Remind</a>` : ''}
         <button class="pill${paying || receiving ? '' : ' soft'}" data-do="settle" data-id="${i}">${paying ? 'Pay or record' : receiving ? 'They paid me' : 'Record payment'}</button></div>` : ''}
     </article>`;
   }

@@ -239,32 +239,62 @@ const G = (() => {
   }
 
   // ── Add or edit a place ───────────────────────────────────
-  // Resolves to { id, name, location? } when saved. location = a new address of a place that was already in the guide.
+  // Lifts a sheet above the phone's keyboard, so what is pinned to its bottom edge stays in reach while typing.
+  function aboveKeyboard(d) {
+    const vv = window.visualViewport; if (!vv) return;
+    const fit = () => {
+      const under = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
+      d.style.marginBottom = under > 60 ? under + 'px' : ''; d.style.maxHeight = under > 60 ? Math.max(200, vv.height - 8) + 'px' : '';
+    };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    d.addEventListener('close', () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); });
+  }
+  // Short at first: the name, cuisine and area. The rest waits behind "More details"; the save button never leaves the screen.
+  // Resolves to { id, name, location? } when saved (location = a new address of a place that was already in the guide),
+  // or { deleted: true } when a place the person added was deleted.
   function placeSheet({ city, place = {}, name = '' }) {
     const v = k => escHtml(place[k] ?? '');
     const f = (k, label, opt = true, extra = '') => `<div class="f"><label for="ps-${k}">${label}${opt ? ' <i>optional</i>' : ''}</label><input class="g-input" id="ps-${k}" name="${k}" value="${k === 'name' && !place.id ? escHtml(name) : v(k)}" autocomplete="off" ${extra}></div>`;
+    const MORE = ['address', 'phone', 'website', 'booking_url', 'menu_url', 'instagram'];
     let price = place.price_level || null;
+    const open = !!place.id && (!!price || MORE.some(k => place[k]));
     return sheet({
       title: place.id ? 'Edit this place' : 'Add a place',
-      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${place.id ? '' : `In ${escHtml(city.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see places you add.</p>${f('name', 'Name', false, 'maxlength="120"')}<div class="f-row">${f('cuisine', 'Cuisine', true, 'maxlength="60"')}${f('neighborhood', 'Area', true, 'maxlength="60"')}</div><div class="f"><span class="f-label" id="ps-price">Price <i>optional</i></span><div class="segmented" role="group" aria-labelledby="ps-price">${[1, 2, 3, 4].map(n => `<button type="button" data-price="${n}" aria-label="Price level ${n} of 4" aria-pressed="${price === n}">${'$'.repeat(n)}</button>`).join('')}</div></div>${f('address', 'Address', true, 'maxlength="200"')}<div class="f-row">${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}${f('website', 'Website', true, 'type="url" inputmode="url" maxlength="300"')}</div>${f('booking_url', 'Reservation link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}<div class="f-row">${f('menu_url', 'Menu link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}${f('instagram', 'Instagram', true, 'maxlength="100" autocapitalize="none" placeholder="@name"')}</div><p class="f-err" role="alert" hidden></p><button class="pill wide">${place.id ? 'Save' : 'Add place'}</button></form>`,
+      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${place.id ? '' : `In ${escHtml(city.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see places you add.</p>${f('name', 'Name', false, 'maxlength="120"')}<div class="f-row">${f('cuisine', 'Cuisine', true, 'maxlength="60"')}${f('neighborhood', 'Area', true, 'maxlength="60"')}</div>` +
+        `<button type="button" class="link more-btn" data-details aria-expanded="${open}" aria-controls="ps-more"><span>More details</span>${icon('chevron-down', 18)}</button>` +
+        `<div class="stack" style="gap:16px" id="ps-more"${open ? '' : ' hidden'}><p class="tiny">Address, price, phone and links. All optional.</p>${f('address', 'Address', true, 'maxlength="200"')}<div class="f"><span class="f-label" id="ps-price">Price <i>optional</i></span><div class="segmented" role="group" aria-labelledby="ps-price">${[1, 2, 3, 4].map(n => `<button type="button" data-price="${n}" aria-label="Price level ${n} of 4" aria-pressed="${price === n}">${'$'.repeat(n)}</button>`).join('')}</div></div><div class="f-row">${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}${f('website', 'Website', true, 'type="url" inputmode="url" maxlength="300"')}</div>${f('booking_url', 'Reservation link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}<div class="f-row">${f('menu_url', 'Menu link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}${f('instagram', 'Instagram', true, 'maxlength="100" autocapitalize="none" placeholder="@name"')}</div></div>` +
+        (place.id && place.mine ? `<button type="button" class="link danger" data-del style="align-self:flex-start">${icon('trash-2', 16)}Delete this place</button>` : '') +
+        `<div class="sheet-foot"><p class="f-err" role="alert" hidden></p><button class="pill wide">${place.id ? 'Save' : 'Add place'}</button></div></form>`,
       mount: (d, close) => {
-        const form = $('form', d), err = $('.f-err', d);
+        const form = $('form', d), err = $('.f-err', d), more = $('#ps-more', d), toggle = $('[data-details]', d), del = $('[data-del]', d);
+        d.classList.add('has-foot'); aboveKeyboard(d);
+        const say = m => { err.textContent = m || ''; err.hidden = !m; };
+        const show = on => { more.hidden = !on; toggle.setAttribute('aria-expanded', on); };
         d.addEventListener('click', e => {
           const b = e.target.closest('[data-price]'); if (!b) return;
           price = price === +b.dataset.price ? null : +b.dataset.price;
           $$('[data-price]', d).forEach(x => x.setAttribute('aria-pressed', +x.dataset.price === price));
         });
+        toggle.addEventListener('click', () => { show(more.hidden); if (!more.hidden) more.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
         form.addEventListener('submit', async e => {
           e.preventDefault();
-          const a = Object.fromEntries(['name', 'cuisine', 'neighborhood', 'address', 'phone', 'website', 'booking_url', 'menu_url', 'instagram'].map(k => [k, form.elements[k].value.trim()]));
-          const say = m => { err.textContent = m; err.hidden = false; };
+          const a = Object.fromEntries(['name', 'cuisine', 'neighborhood', ...MORE].map(k => [k, form.elements[k].value.trim()]));
           if (!a.name) { say('Enter the name of the place.'); form.elements.name.focus(); return; }
-          if (a.website) { a.website = safeUrl(a.website); if (!a.website) { say('That website address does not look right.'); return; } }
-          const btn = $('.pill', form); btn.disabled = true;
+          if (a.website) { a.website = safeUrl(a.website); if (!a.website) { show(true); say('That website address does not look right.'); form.elements.website.focus(); return; } }
+          const btn = $('.sheet-foot .pill', form); btn.disabled = true; say('');
           const { data, error } = await Api.call('place_save', { ...(place.id ? { id: place.id } : {}), city_id: city.id, price_level: price, ...a });
           btn.disabled = false;
-          if (error) return say(errText(error));
+          if (error) { if (MORE.some(k => a[k])) show(true); return say(errText(error)); } // the field it is about may be folded away
           close({ id: data.id, name: data.name || a.name, extra: data.new_location });
+        });
+        del?.addEventListener('click', async () => {
+          const n = place.visits?.length || 0, goes = n ? `Its ${plural(n, 'visit')}, ratings and photos go too. ` : place.photos?.length ? 'Its photos go too. ' : '';
+          if (!await ask({ title: `Delete ${place.name}?`, message: `${goes}This cannot be undone.`, yes: 'Delete', no: 'Keep it', danger: true })) return;
+          del.disabled = true;
+          const { error } = await Api.call('place_delete', { id: place.id });
+          del.disabled = false;
+          if (error) return say(errText(error));
+          close({ deleted: true });
         });
         if (!place.id && !name) form.elements.name.focus();
       },

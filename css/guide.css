@@ -277,3 +277,19 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .acts { grid-auto-columns: auto; }
 .acts > * { white-space: nowrap; }
 .save-bar:has(.f-err:not([hidden])) { background: var(--bg); box-shadow: 0 -1px 0 var(--border); } /* an error is read on a solid ground, never over the form behind it */
+
+/* A sheet with a pinned bottom: the fields scroll, the save button stays on screen on a solid ground. */
+dialog.g-sheet.has-foot { padding-bottom: 0; }
+.sheet-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; background: var(--bg); box-shadow: 0 -1px 0 var(--border); }
+.more-btn { align-self: flex-start; }
+.more-btn .icon { transition: transform .2s var(--ease); }
+.more-btn[aria-expanded="true"] .icon { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .more-btn .icon { transition: none; } }
+
+/* A row of chips that runs past the screen fades out at that edge, until it is scrolled all the way there. */
+.chips.fade-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 64px), transparent); }
+.chips.fade-start { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px); mask-image: linear-gradient(to right, transparent, #000 48px); }
+.chips.fade-start.fade-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 64px), transparent); }
+
+/* Which visit a score on the restaurant page is from. */
+.who .name .tiny { margin-left: 6px; font-weight: 400; }

@@ -236,6 +236,10 @@ ALTER TABLE tab.bills  ADD COLUMN IF NOT EXISTS tip_usd_amount     NUMERIC DEFAU
 ALTER TABLE tab.guests ADD COLUMN IF NOT EXISTS covered_by_phone   TEXT;
 ALTER TABLE tab.users  ADD COLUMN IF NOT EXISTS payment_methods    JSONB DEFAULT '[]';
 
+-- ── Guest "I paid" (supabase/migrations/20261226a_guest_says_paid.sql, not applied to live yet as of 2026-12-26) ──
+-- That file also adds tab.claims_split_rest / tab.claims_remove_many and replaces tab.bill_edit.
+ALTER TABLE tab.guests ADD COLUMN IF NOT EXISTS says_paid_at       TIMESTAMPTZ;
+
 -- Storage bucket setup:
 -- 1. Create a bucket named "receipts" and set it to Public (allows public reads).
 -- 2. Run these policies so the anon key can upload from the browser:

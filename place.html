@@ -52,8 +52,10 @@
 
   function who(w) {
     const r = P.rating?.[w], by = G.enteredBy(w, r);
+    // The number is from one visit, not an average: with several visits, say which.
+    const on = P.rated_on?.[w], from = r?.score != null && on && P.visits.length > 1 ? (on === P.visits[0].visited_on ? 'Last visit' : G.date(on)) : '';
     return '<div class="who ' + w + '">' + (r?.score != null ? '<span class="n c-' + w + '">' + Number(r.score) + '</span>' : '<span class="none">Not rated yet</span>') +
-      '<span class="name">' + escHtml(names[w]) + '</span>' + (r?.note ? '<p class="serif">' + escHtml(r.note) + '</p>' : '') +
+      '<span class="name">' + escHtml(names[w]) + (from ? ' <span class="tiny">' + escHtml(from) + '</span>' : '') + '</span>' + (r?.note ? '<p class="serif">' + escHtml(r.note) + '</p>' : '') +
       (r?.note && r.note_private ? '<span class="tiny">Private note</span>' : '') + (by ? '<span class="tiny">' + escHtml(by) + '</span>' : '') + '</div>';
   }
   function dish(d, big) {
@@ -173,7 +175,11 @@
     if ('photo' in b.dataset) { const f = await G.pickPhotos('Photos of ' + P.name); if (f.length) addPhotos(f); }
     if ('addloc' in b.dataset && await G.locationSheet({ place: P })) { showToast('Location added'); load(); }
     if (b.dataset.loc) { const r = await G.locationSheet({ place: P, location: P.locations.find(l => l.id === b.dataset.loc) }); if (r) { showToast(r.removed ? 'Location removed' : 'Saved'); load(); } }
-    if ('edit' in b.dataset && await G.placeSheet({ city: P.city, place: P })) { showToast('Saved'); load(); }
+    if ('edit' in b.dataset) {
+      const r = await G.placeSheet({ city: P.city, place: P });
+      if (r?.deleted) { flash('Place deleted'); location.replace('/places' + (P.city?.id ? '?city=' + P.city.id : '')); }
+      else if (r) { showToast('Saved'); load(); }
+    }
   });
   G.wireWants(app, (_, want) => { P.want.me = want; });
   addEventListener('pageshow', e => { if (e.persisted) load(); });

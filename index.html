@@ -51,6 +51,7 @@
   <nav class="topbar"><a href="#"><span data-icon="chevron-left"></span>Sign in</a></nav>
   <main class="acct">
     <h1 id="setup-title" tabindex="-1"></h1>
+    <div class="note hidden" id="setup-note" role="status"><span data-icon="info" data-size="20"></span><span id="setup-note-text"></span></div>
     <p id="setup-text"></p>
     <form id="setup-form" novalidate>
       <div class="fld"><label for="setup-phone">Phone number</label>
@@ -115,12 +116,30 @@
 <script src="/js/account.js"></script>
 <script>
   // Where to go once signed in: the page that asked, if it is one of ours.
+  // It comes as /?next=<path> or was kept for this tab by the page that sent them here. Only a path on this site counts.
+  const next = Auth.safePath(new URLSearchParams(location.search).get('next'));
+  function cameFrom() {
+    if (next) return next;
+    try { return Auth.safePath(sessionStorage.getItem('tab_return_url')) || ''; } catch { return ''; }
+  }
   function goOn() {
-    let to = null;
-    try { to = sessionStorage.getItem('tab_return_url'); sessionStorage.removeItem('tab_return_url'); } catch { /* ignore */ }
-    let ok = false;
-    try { ok = !!to && new URL(to, location.origin).origin === location.origin && to.startsWith('/'); } catch { /* not a URL */ }
-    location.replace(ok ? to : '/guide');
+    const to = cameFrom();
+    try { sessionStorage.removeItem('tab_return_url'); } catch { /* ignore */ }
+    location.replace(Auth.safePath(to) || '/guide');
+  }
+  // Why they are here, when a shared list or a bill sent them: looked up again from the link, never carried in the address.
+  const owners = by => { const n = (by || []).map(x => String(x).trim().split(/\s+/)[0]).filter(Boolean); return n.length < 2 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; };
+  async function reason() {
+    const from = cameFrom(), list = /^\/r\/([A-Za-z0-9_-]{22})$/.exec(from), bill = /^\/bill\/([0-9a-f-]{36})/i.exec(from);
+    if (list) {
+      const { data } = await Api.pub('share_view', { token: list[1] });
+      if (!data) return '';
+      const who = owners(data.by);
+      return `Sign in or create an account to save ${who ? who + "'s list" : data.title ? `"${data.title}"` : 'this list'} to your guide.`;
+      // (the create account page drops the first four words)
+    }
+    if (bill) { const { data } = await Api.pub('bill_peek', { id: bill[1] }); return data?.bill?.name ? `Sign in to open "${data.bill.name}".` : ''; }
+    return '';
   }
 
   async function signedIn(session) {
@@ -233,13 +252,17 @@
   (async () => {
     if (Auth.isSignedIn()) return goOn();
     route();
+    const why = reason().catch(() => '');
+    // The create account page says it too: a new person goes straight there.
+    why.then(text => { if (/^Sign in or create/.test(text)) { setText('setup-note-text', text.replace('Sign in or create', 'Create')); $('setup-note').classList.remove('hidden'); } });
     const last = Auth.lastUser(), oldToken = (() => { try { return (localStorage.getItem('tab_token') || '').startsWith('v1.'); } catch { return false; } })();
     if (last && !last.phone.startsWith('@')) {
       phones.forEach(p => { p.value = Auth.formatPhone(last.phone); });
       setText('hero-title', 'Good to see you again');
       if (!oldToken) note('You were signed out. Enter your PIN to carry on.');
       try {
-        const { state } = await check(last.phone);
+        const [{ state }, text] = [await check(last.phone), await why];
+        if (text) note(text);
         if (state === 'choose' || state === 'code') {
           note(state === 'choose' ? 'Tab now uses a PIN, so only you can open your bills. Choose yours now. You only do this once.' : 'Tab now uses a PIN. ' + NEEDS_CODE);
           if (Auth.normalizePhone($('signin-phone').value) === last.phone) showPin(false, state === 'choose' ? 'Choose my PIN' : 'I have my code');
@@ -247,13 +270,9 @@
       } catch { /* offline: the form still explains itself when used */ }
       return;
     }
-    // Sent here from a bill link: say which bill.
-    let from = '';
-    try { from = sessionStorage.getItem('tab_return_url') || ''; } catch { /* ignore */ }
-    const m = /^\/bill\/([0-9a-f-]{36})/i.exec(from);
-    if (!m) return;
-    const { data } = await Api.pub('bill_peek', { id: m[1] });
-    if (data?.bill?.name) note(`Sign in to open "${data.bill.name}".`);
+    // Sent here from a shared list or a bill link: say why.
+    const text = await why;
+    if (text) note(text);
   })();
 </script>
 <i id="page-end" hidden></i>

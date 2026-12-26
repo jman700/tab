@@ -464,6 +464,8 @@ function describeActivity(a) {
     case 'joined':          return `${who} joined the bill`;
     case 'guest_added':     return `${who} added ${d.name || 'a guest'}`;
     case 'guest_removed':   return `${who} removed ${d.name || 'a guest'}`;
+    case 'split_rest':      return `${who} split ${d.items === 1 ? 'the last unclaimed item' : `${d.items || 'the'} unclaimed items`} between everyone`;
+    case 'said_paid':       return `${who} said they paid`;
     case 'closed':          return `${who} closed the bill`;
     case 'reopened':        return `${who} reopened ${d.what || 'the bill'}`;
     case 'expense_added':   return `${who} added "${d.description || 'an expense'}" (${d.amount || ''})`;

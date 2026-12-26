@@ -137,6 +137,7 @@
     </div>
     <p id="claim-hint" class="hint hidden" style="margin:-6px 0 14px;">Tap + on what you had. Tap an item someone else took to split it.</p>
     <p id="unclaimed-notice" class="hidden" style="font-weight:600;color:var(--accent-text);margin:-6px 0 12px;"></p>
+    <button type="button" class="btn btn-secondary btn-sm split-rest hidden" id="split-rest-btn" data-act="splitRest"><span data-icon="users" data-size="18"></span>Split what's left with everyone</button>
     <p id="rate-note" class="hint hidden" style="margin:-6px 0 12px;"></p>
     <div id="items-list">
       <div class="bill-card-skeleton"><div class="skeleton" style="height:22px;width:45%;margin-bottom:14px;"></div><div class="skeleton" style="height:44px;width:120px;border-radius:22px;"></div></div>
@@ -369,6 +370,9 @@
   const colorOf   = phone => getPersonColor(Math.max(0, guests.findIndex(g => g.phone === phone)));
   const avatar    = (name, color, cls = 'avatar') => `<span class="${cls} person" style="--c:${color}" aria-hidden="true">${escHtml(getInitials(name))}</span>`;
   const plural    = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+  const ownerName = () => guestByPhone(bill.created_by_phone)?.name || bill.created_by_name || 'the owner';
+  const saidPaid  = g => !!g?.says_paid_at && !g.has_paid;                                // "I paid", not confirmed by the owner yet
+  const headCount = () => guests.reduce((n, g) => n + (g.headcount || 1), 0);
 
   // Replace a list without losing keyboard focus: focusable things in it carry a data-key.
   function setList(id, html) {
@@ -453,7 +457,7 @@
     writing--; changes++;
     if (r.error) {
       if (undo) { undo(); render(); }
-      const why = r.error.code === 'network' ? 'You seem to be offline.' : ['bill_closed', 'group_closed', 'conflict', 'forbidden'].includes(r.error.code) ? r.error.message : 'Try again.';
+      const why = r.error.code === 'network' ? 'You seem to be offline.' : ['bill_closed', 'group_closed', 'conflict', 'forbidden', 'not_ready'].includes(r.error.code) ? r.error.message : 'Try again.';
       showToast(`${fail}. ${why}`, 'error', 5000);
     }
     if (!writing && (r.error || stale)) { stale = false; refresh(); }
@@ -607,10 +611,10 @@
     setText('guest-count', guests.length);
     const v = view(), edit = !locked();
     setList('guests-list', guests.map(g => {
-      const isMe = g.phone === user.phone, party = (g.headcount || 1) >= 2, cover = g.covered_by_phone && guestByPhone(g.covered_by_phone);
+      const isMe = g.phone === user.phone, party = (g.headcount || 1) >= 2, cover = g.covered_by_phone && guestByPhone(g.covered_by_phone), said = saidPaid(g);
       const pill = (act, label, cls = '', ic = '', more = '') => `<button type="button" class="claim-for-btn ${cls}" data-act="${act}" data-id="${g.id}" data-key="${act}-${g.id}" ${more}>${ic ? icon(ic, 16) : ''}${label}</button>`;
       const pills = [
-        isOwner && !isMe ? `<button type="button" class="paid-toggle ${g.has_paid ? 'paid' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="paid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : 'Mark paid'}</button>` : '',
+        isOwner && !isMe ? `<button type="button" class="paid-toggle ${g.has_paid ? 'paid' : said ? 'asked' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="paid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : said ? 'Confirm paid' : 'Mark paid'}</button>` : '',
         isOwner && edit && !isMe ? pill('claimFor', 'Claim for them') : '',
         isMe && !isOwner && edit ? (party ? pill('unparty', 'Party of 2', 'on', 'x') : pill('party', 'Party of 2')) : '',
         isOwner && edit ? pill('more', 'More', '', 'ellipsis', `aria-haspopup="dialog" aria-label="More for ${escHtml(g.name)}"`) : '',
@@ -624,6 +628,7 @@
             <div class="guest-amount">${shown(v.owes[g.phone] || 0)}</div>
           </div>
           ${bits.length ? `<div class="guest-row-sub">${bits.join(', ')}</div>` : ''}
+          ${said ? `<div class="guest-row-sub said-paid">${icon('clock', 16)}<span>${isMe ? `You said you paid. Waiting for ${escHtml(ownerName())} to confirm.` : `${escHtml(g.name)} says they paid`}</span></div>` : ''}
           ${pills ? `<div class="guest-row-pills">${pills}</div>` : ''}
         </div>`;
     }).join('') || '<p class="hint" style="padding:0 20px 16px;">No guests yet.</p>');
@@ -666,6 +671,7 @@
     toggle('unclaimed-notice', !v.allClaimed && v.units > 0);
     setText('unclaimed-notice', `${plural(v.unclaimedUnits, 'item')} ${!lock ? 'not claimed yet' : v.unclaimedUnits === 1 ? 'was never claimed' : 'were never claimed'}, ${shown(v.unclaimed)} with tax and tip`);
     toggle('all-claimed-banner', v.allClaimed && !lock);
+    toggle('split-rest-btn', canSplitRest());
   }
 
   function renderConfirmBanner() {
@@ -698,6 +704,9 @@
     claim: d => toggleClaim(d.item, Number(d.unit)),
     editItem: (d, el) => editItem(d.id, d.field, el),
     paid: d => togglePaid(d.id),
+    iPaid: () => sayPaid(true),
+    notPaid: () => sayPaid(false),
+    splitRest: () => splitRest(),
     claimFor: d => claimFor(d.id),
     removeGuest: d => removeGuest(d.id),
     more: d => guestMore(d.id),
@@ -773,14 +782,47 @@
   }
 
   // ── Guests ───────────────────────────────────────────────
-  function patchGuest(id, patch, fail) {
+  // shows = what the row looks like meanwhile, when that is more than the patch itself
+  function patchGuest(id, patch, fail, shows = patch) {
     const g = guests.find(x => x.id === id);
     if (!g) return { error: true };
-    const old = Object.fromEntries(Object.keys(patch).map(k => [k, g[k]]));
+    const old = Object.fromEntries(Object.keys(shows).map(k => [k, g[k]]));
     const put = v => () => { const x = guests.find(y => y.id === id); if (x) Object.assign(x, v); };
-    return change({ op: 'guest_update', args: { guest_id: id, patch }, fail, now: put(patch), undo: put(old) });
+    return change({ op: 'guest_update', args: { guest_id: id, patch }, fail, now: put(shows), undo: put(old) });
   }
-  const togglePaid = id => patchGuest(id, { has_paid: !guests.find(g => g.id === id)?.has_paid }, 'Could not change that');
+  // The owner has the final word. "Not paid" also takes back what the guest said, as the server does.
+  const setPaid    = (id, on) => patchGuest(id, { has_paid: on }, 'Could not change that', on ? { has_paid: true } : { has_paid: false, says_paid_at: null });
+  const togglePaid = id => setPaid(id, !guests.find(g => g.id === id)?.has_paid);
+  // "I paid" from a guest only tells the owner; the owner's own tap counts at once.
+  async function sayPaid(on) {
+    if (!myGuest) return;
+    if (isOwner) return setPaid(myGuest.id, on);
+    const { error } = await patchGuest(myGuest.id, { says_paid: on }, on ? 'That was not saved' : 'That was not undone', { says_paid_at: on ? new Date().toISOString() : null });
+    if (!error && on) logActivity({ billId, verb: 'said_paid' });
+  }
+
+  // ── Split what's left with everyone ──────────────────────
+  const canSplitRest = () => isOwner && !locked() && guests.length > 1 && shares.unclaimedUnits > 0;
+  async function splitRest() {
+    if (!canSplitRest()) return;
+    const v = view(), people = headCount();
+    if (!(await confirmDialog({ title: `Split ${plural(v.unclaimedUnits, 'unclaimed item')} (${shown(v.unclaimed)}) evenly between all ${people} people?`,
+      message: 'Everyone gets an equal part of each one. People who already confirmed are asked to confirm again.', confirmLabel: 'Split' }))) return;
+    const { data, error } = await change({ op: 'claim_split_rest', args: { id: billId }, fail: 'The items were not split' });
+    if (error) return;
+    if (!data.claims.length) { showToast('Everything was claimed already'); return refresh(); }
+    const have = new Set(claims.map(c => c.id));
+    claims.push(...data.claims.filter(c => !have.has(c.id)));
+    guests.forEach(g => { g.has_confirmed = false; });
+    render();
+    logActivity({ billId, verb: 'split_rest', detail: { items: data.units } });
+    const ids = data.claims.map(c => c.id);
+    showToast(`${plural(data.units, 'item')} split between ${people} people`, 'success', 9000, { label: 'Undo', run: async () => {
+      const r = await change({ op: 'claim_split_undo', args: { id: billId, claim_ids: ids }, fail: 'The split was not undone',
+        now: () => { claims = claims.filter(c => !ids.includes(c.id)); } });
+      if (!r.error) { showToast('Split undone'); refresh(); }
+    } });
+  }
   const setCover   = (id, phone) => patchGuest(id, { covered_by_phone: phone }, 'Could not change who pays');
   $('confirm-btn').addEventListener('click', () => myGuest && patchGuest(myGuest.id, { has_confirmed: true }, 'Could not confirm'));
 
@@ -863,7 +905,18 @@
     const v = view(), who = payers.map(p => p.phone === user.phone ? 'you' : nameOf(p.phone)), last = who.pop();
     const covers = `${who.length ? `${who.join(', ')} and ${last} cover` : last === 'you' ? 'you cover' : `${last} covers`} it`;
     const left = !v.unclaimedUnits ? '' : v.unclaimed > 0 ? `${shown(v.unclaimed)} is not claimed, so ${covers}. ` : `${plural(v.unclaimedUnits, 'item is', 'items are')} still not claimed. `;
-    if (await confirmDialog({ title: 'Close this bill?', message: `${left}Nobody can change claims after that. You can reopen it.`, confirmLabel: 'Close bill' })) setStatus('closed');
+    const d = openDialog(`
+      <h2>Close this bill?</h2>
+      <p>${escHtml(`${left}Nobody can change claims after that. You can reopen it.`)}</p>
+      ${canSplitRest() ? `<button type="button" class="btn btn-secondary btn-full dialog-extra" data-pick="split">${icon('users', 18)}Split what's left with everyone</button>` : ''}
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn btn-primary" data-pick="close" autofocus>Close bill</button>
+      </div>`);
+    d.el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) d.close(b.dataset.pick); });
+    const pick = await d.done;
+    if (pick === 'close') setStatus('closed');
+    if (pick === 'split') splitRest();
   });
   $('reopen-bill-btn').addEventListener('click', async () => {
     if (await confirmDialog({ title: 'Reopen this bill?', message: 'Guests can change their claims again.', confirmLabel: 'Reopen' })) setStatus('active');
@@ -1003,7 +1056,8 @@
     const people = guests.map(g => {
       const owes = v.owes[g.phone] || 0, isMe = g.phone === user.phone, isPayer = payers.some(p => p.phone === g.phone);
       const cover = g.covered_by_phone && guestByPhone(g.covered_by_phone), pct = v.total > 0 ? owes / v.total * 100 : 0;
-      const state = cover ? `Covered by ${escHtml(cover.name)}` : isPayer ? 'Paid the restaurant' : g.has_paid ? 'Paid' : `${pct.toFixed(0)}% of the bill`;
+      const said = saidPaid(g) && !cover && !isPayer;
+      const state = cover ? `Covered by ${escHtml(cover.name)}` : isPayer ? 'Paid the restaurant' : g.has_paid ? 'Paid' : said ? (isMe ? 'You said you paid' : 'Says they paid') : `${pct.toFixed(0)}% of the bill`;
       const chase = isOwner && !isMe && !isPayer && !cover && owes > 0;
       const text = `Hi ${g.name.split(' ')[0]}, your part of "${bill.name}" is ${big(owes)}. Claim and pay here: ${location.origin}/bill/${billId}`;
       return `
@@ -1011,14 +1065,14 @@
           ${avatar(g.name, colorOf(g.phone))}
           <div class="summary-info">
             <div class="summary-name">${escHtml(g.name)}${isMe ? ' <span class="hint">(you)</span>' : ''}</div>
-            <div class="summary-pct"${g.has_paid && !isPayer && !cover ? ' style="color:var(--green);font-weight:600;"' : ''}>${state}</div>
+            <div class="summary-pct${said ? ' said-paid' : ''}"${g.has_paid && !isPayer && !cover ? ' style="color:var(--green);font-weight:600;"' : ''}>${state}</div>
             <div class="bar mt-4"><i style="width:${Math.min(100, Math.max(0, pct))}%;"></i></div>
           </div>
           <div class="summary-amount person-ink">${big(owes)}${local(shares.owes[g.phone] || 0)}</div>
         </div>
         ${chase ? `<div class="summary-actions">
-          ${g.has_paid ? '' : `<a class="claim-for-btn" href="${escHtml(smsReminderLink(text, g.phone))}">${icon('message-circle', 16)}Remind</a>`}
-          <button type="button" class="paid-toggle ${g.has_paid ? 'paid' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="spaid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : 'Mark paid'}</button>
+          ${g.has_paid || said ? '' : `<a class="claim-for-btn" href="${escHtml(smsReminderLink(text, g.phone))}">${icon('message-circle', 16)}Remind</a>`}
+          <button type="button" class="paid-toggle ${g.has_paid ? 'paid' : said ? 'asked' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="spaid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : said ? 'Confirm paid' : 'Mark paid'}</button>
         </div>` : ''}`;
     }).join('');
     const missing = v.unclaimedUnits ? `
@@ -1063,10 +1117,12 @@
     const cover = myGuest?.covered_by_phone && guestByPhone(myGuest.covered_by_phone);
     if (cover) return setHTML('pay-wrap', `<p class="panel mt-20">${escHtml(cover.name)} is covering you. You owe nothing.</p>`);
     if (!mine.length) return setHTML('pay-wrap', '');
-    if (myGuest?.has_paid) return setHTML('pay-wrap', `<p class="panel mt-20" style="display:flex;gap:8px;align-items:center;color:var(--green);font-weight:600;">${icon('circle-check')}You are marked as paid.</p>`);
+    const undo = `<button type="button" class="btn btn-secondary btn-sm" data-act="notPaid" data-key="not-paid">${icon('rotate-ccw', 16)}Undo</button>`;
+    if (myGuest?.has_paid) return setList('pay-wrap', `<div class="panel mt-20 paid-note" style="color:var(--green);font-weight:600;">${icon('circle-check')}<span>You are marked as paid.</span>${isOwner ? undo : ''}</div>`);
+    if (saidPaid(myGuest)) return setList('pay-wrap', `<div class="panel mt-20 paid-note">${icon('clock')}<span><strong>You said you paid.</strong> Waiting for ${escHtml(ownerName())} to confirm.</span>${undo}</div>`);
 
     const inDollars = v === usdShares || billCurrency === 'USD';
-    setHTML('pay-wrap', mine.map(p => {
+    setList('pay-wrap', mine.map(p => {
       const name = nameOf(p.to), methods = methodsOf(p.to);
       const ways = methods.map(m => {
         const label = PAYMENT_METHODS_CONFIG[m.type]?.label || m.type, handle = paymentNormalizeHandle(m.type, m.handle), hdl = paymentDisplayHandle(m.type, handle);
@@ -1077,7 +1133,9 @@
       }).join('');
       return `<div class="panel mt-20"><p style="margin-bottom:12px;">You owe ${escHtml(name)}<br><span style="font:600 38px/1.1 var(--font-display);">${big(p.amount)}</span></p>
         ${methods.length ? `<div class="stack">${ways}</div>` : `<p class="hint">Ask ${escHtml(name)} how they would like to be paid.</p>`}</div>`;
-    }).join(''));
+    }).join('') + (myGuest ? `
+      <button type="button" class="btn btn-secondary btn-full mt-12" data-act="iPaid" data-key="i-paid">${icon('check', 18)}I paid</button>
+      ${isOwner ? '' : `<p class="hint" style="margin-top:8px;text-align:center;">Tap it once you have paid, so ${escHtml(ownerName())} knows.</p>`}` : ''));
   }
 
   // ── Breakdown: one person's items, then their part of everything else ──

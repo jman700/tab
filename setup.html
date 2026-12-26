@@ -257,7 +257,7 @@
   }
 
   async function loadBill() {
-    setText('page-title', 'Edit bill'); setText('page-intro', 'People keep the items they have claimed.');
+    setText('page-title', 'Edit bill'); setText('page-intro', 'People keep the items they have claimed. If you change or remove one, they are asked to confirm again.');
     setText('publish-btn', 'Save changes');
     document.title = 'Edit bill | Tab';
     $('back-link').href = `/bill/${billId}`;

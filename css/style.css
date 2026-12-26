@@ -316,7 +316,10 @@
   --accent:         #B8872A;
   --accent-text:    #8A6418;   /* gold dark enough to pass AA as small text */
   --accent-light:   rgba(184,135,42,0.10);
-  --accent-hover:   #9A7022;
+  /* Filled gold that carries white text (buttons, the + in the bottom bar). The accent itself is 3.2:1 under white;
+     these are 4.64:1 and 5.79:1. The same in both themes. Checked by scripts/check-contrast.mjs. */
+  --accent-fill:        #9A6C16;
+  --accent-fill-hover:  #865E13;
   --danger:         #BE3A2A;   /* alias — some templates reference --danger */
   --red:            #BE3A2A;
   --red-light:      rgba(190,58,42,0.08);
@@ -436,8 +439,8 @@ h3 { font-size: 23px; }
   user-select: none;
 }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn-primary  { background: var(--accent); color: var(--on-accent); }
-.btn-primary:not(:disabled):hover { background: var(--accent-hover); }
+.btn-primary  { background: var(--accent-fill); color: var(--on-accent); }
+.btn-primary:not(:disabled):hover, .btn-primary:not(:disabled):active { background: var(--accent-fill-hover); }
 .btn-secondary {
   background: var(--surface);
   color: var(--text);
@@ -1491,7 +1494,7 @@ cursor: pointer;
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--on-accent);
   display: flex;
   align-items: center;
@@ -1549,7 +1552,6 @@ cursor: pointer;
   --accent-text:    #E3B863;
   --accent-light:   rgba(227,184,99,0.14);
   --accent-soft:    #3A301C;
-  --accent-hover:   #C99836;
   --danger:         #F08A7C;
   --red:            #F08A7C;
   --red-light:      rgba(240,138,124,0.14);
@@ -1577,8 +1579,8 @@ cursor: pointer;
 @media (min-width: 700px) { .dock { left: 50%; right: auto; transform: translateX(-50%); width: 560px; border: 1px solid var(--border); border-bottom: 0; border-radius: 20px 20px 0 0; } }
 .dock-link { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 600; color: var(--text-muted); text-decoration: none; }
 .dock-link[aria-current="page"] { color: var(--accent-text); }
-.dock-add { justify-self: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
-.dock-add:hover { background: var(--accent-hover); }
+.dock-add { justify-self: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+.dock-add:hover, .dock-add:active { background: var(--accent-fill-hover); }
 
 .segmented { display: flex; gap: 6px; }
 .segmented button { flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: 600 14px var(--font-body); cursor: pointer; }
@@ -1588,8 +1590,8 @@ cursor: pointer;
 .ph-none { display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-text); font: 600 54px/1 var(--font-display); }
 
 /* Pill buttons used across the photo-led pages. */
-.pill { flex: 1; min-height: 54px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 27px; background: var(--accent); color: var(--on-accent); font: 600 16px var(--font-body); text-decoration: none; cursor: pointer; }
-.pill:hover { background: var(--accent-hover); }
+.pill { flex: 1; min-height: 54px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 27px; background: var(--accent-fill); color: var(--on-accent); font: 600 16px var(--font-body); text-decoration: none; cursor: pointer; }
+.pill:hover, .pill:active { background: var(--accent-fill-hover); }
 .pill.soft { background: var(--accent-soft); color: var(--accent-text); }
 .pill:disabled { opacity: .55; cursor: default; }
 
@@ -1635,3 +1637,14 @@ cursor: pointer;
 .pay-row > .err { order: 2; flex: 1 0 100%; padding: 8px 12px; font-size: 14px; }
 .has-dock .toast-container { bottom: calc(var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px)); } /* clear of the bottom bar */
 body:has(.bill-footer) .toast-container { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); } /* clear of the total and Summary */
+
+/* ── Bills: "I paid" and splitting what is left (2026-12-26) ── */
+.guest-row-sub.said-paid { display: flex; align-items: flex-start; gap: 6px; color: var(--accent-text); font-weight: 600; }
+.guest-row-sub.said-paid .icon { flex: none; margin-top: 2px; }
+.summary-pct.said-paid { color: var(--accent-text); font-weight: 600; }
+.paid-toggle.asked { border-color: var(--accent); background: var(--accent-light); color: var(--accent-text); }
+.paid-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.paid-note > .icon { flex: none; }
+.paid-note > span { flex: 1 1 180px; min-width: 0; }
+.split-rest { margin: -2px 0 14px; white-space: normal; text-align: left; }
+.dialog-extra { margin: -4px 0 12px; white-space: normal; }

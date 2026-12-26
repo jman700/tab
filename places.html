@@ -48,6 +48,15 @@
     '<p class="small muted" data-count role="status"></p><div class="stack" style="gap:22px" data-rows></div></main>';
   $('#q').value = F.q;
 
+  // The chip rows scroll sideways: a soft fade marks the side that has more, and goes once that end is reached.
+  function edges() {
+    // 22 = the row's own side padding: less than that hidden is no chip hidden.
+    $$('.chips', app).forEach(c => { const left = c.scrollWidth - c.clientWidth - c.scrollLeft; c.classList.toggle('fade-end', left > 22); c.classList.toggle('fade-start', c.scrollLeft > 22); });
+  }
+  app.addEventListener('scroll', e => { if (e.target.classList?.contains('chips')) edges(); }, { capture: true, passive: true });
+  addEventListener('resize', edges);
+  document.fonts?.ready.then(edges);
+
   function marks() {
     $('[data-title]').textContent = city.name; $('[data-title]').className = 'title ' + (city.name.length > 12 ? 'long' : '');
     $('[data-map]').href = '/map?city=' + city.id;
@@ -57,7 +66,7 @@
     $('[data-michelin]').setAttribute('aria-pressed', F.michelin);
     $('#cuisine').classList.toggle('on', !!F.cuisine);
     $('[data-near]').setAttribute('aria-pressed', !!here); $('[data-near]').disabled = asking; $('[data-near] span').textContent = asking ? 'Finding you' : 'Near me';
-    occasionChips();
+    occasionChips(); edges();
   }
   // One chip for each occasion the pair has logged in this city. None yet, or a server that does not know them: no row at all.
   function occasionChips() {
@@ -116,6 +125,7 @@
       ? rows.map(p => Geo.row(p, here)).join('') + (rows.length < total ? '<button type="button" class="pill soft wide" data-more>Load more</button>' : '')
       : emptyHtml();
     if (more) $$('.row-link', box)[had]?.focus({ preventScroll: true });
+    edges();
   }
 
   // Showing a kept copy, or coming back from a restaurant: new scores and bookmarks appear in place, without losing the spot in the list.
@@ -130,7 +140,7 @@
     got = arrange(got);
     const old = $$('.row', $('[data-rows]'));
     if (got.length !== rows.length || got.some((p, i) => p.id !== rows[i].id)) return fill({ rows: got, total, occasions: occ, cuisines: [...$('#cuisine').options].map(o => o.value).filter(Boolean) });
-    rows = got; found = occ || []; occasionChips();
+    rows = got; found = occ || []; occasionChips(); edges();
     rows.forEach((p, i) => {
       const t = document.createElement('template'); t.innerHTML = Geo.row(p, here);
       const wanted = $('[data-want]', old[i]).getAttribute('aria-pressed') === 'true';

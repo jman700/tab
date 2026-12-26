@@ -18,6 +18,7 @@ const Kept = (() => {
     [/^(visit_(save|delete)|photo_|place_save|location_|share_save)/, ['place_get', 'visit_get', 'tonight_get']],
     [/^(visit_(save|delete)|place_save)/, ['insights_get', 'review_get']],
     [/^(plan_|tonight_veto)/, ['tonight_get', 'place_get']],
+    [/^place_delete/, ['guide_home', 'places_search', 'place_get', 'visit_get', 'tonight_get', 'insights_home', 'insights_get', 'review_get']],
     [/^(partner_(request|answer|unlink)|cit(y_add|ies_set)|profile_save)/, ['guide_home', 'places_search', 'place_get', 'visit_get', 'tonight_get', 'partner_get', 'me', 'insights_home', 'insights_get', 'review_get']],
     [/^(bill_(?!load|peek|profiles|join)|claim_|item_|guest_|session_)/, ['bill_load']],
     [/^(expense_|settlement_|group_(?!get|members$|expenses|bills|recap)|bill_(group|save|status|delete))/, ['group_get', 'group_members', 'group_expenses', 'group_bills', 'settlements_get']],

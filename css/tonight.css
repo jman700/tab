@@ -13,7 +13,7 @@
 .tonight .f-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tonight .f-chip .icon { flex: none; }
 .tonight .hero-none .f-chip { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
-.g .hero .f-chip.set { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.g .hero .f-chip.set { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .g-chip .n { font-weight: 400; opacity: .75; }
 
 /* Planned nights */
