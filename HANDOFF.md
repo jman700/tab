@@ -1,4 +1,12 @@
 # Tab: Session Handoff
+## 2026-12-26: "elevate" set (branch `elevate`)
+
+Built by five agents and merged: restaurant page buttons + order again / skip next time + share picture; occasion tags; planned nights with add to calendar; Tonight filters and veto; near me; /map; /insights (taste match, spending); /review; "haven't been back" on the guide; home screen card (`Install` in js/ui.js).
+
+Going live needs, in this order: migrations `20261226a_place_links`, `20261226b_plans_occasions`, `20261226c_coordinates`; then the SQL from `node scripts/import-links.mjs` and `node scripts/geocode.mjs --sql`; then the code. Code deployed before 20261226b breaks logging a visit.
+
+Known gaps: 38 places have no coordinates (list in place-coords run; add by hand to the JSON), 43 have no booking link, 63 booking links refuse automated checks so were confirmed from search results only. Uber/Lyft destination fill-in, .ics opening and the share sheet are not tried on a real phone.
+
 
 ## Status: LIVE since 2026-12-23
 The restaurant guide, PIN sign-in, partner linking, sharing and the audit fixes are on `main` and at tab-gray.vercel.app.

@@ -24,7 +24,9 @@ Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vis
 | `guide.html` | `/guide` | Guide home: top table, been there, where you two disagree, want to try |
 | `places.html`, `place.html` | `/places`, `/place/:id` | City list with filters, one restaurant |
 | `log.html`, `visit.html` | `/log`, `/visit/:id` | Log or edit a visit, read one |
-| `tonight.html` | `/tonight` | Picks from Want to try |
+| `tonight.html` | `/tonight` | Picks from Want to try: filters, one veto each per night, planned nights with add to calendar |
+| `map.html` | `/map` | Pins for been there and want to try; OpenStreetMap pictures load only after "Show map" |
+| `insights.html`, `review.html` | `/insights`, `/review` | Taste match, spending; year in review with a shareable picture |
 | `share.html`, `shared.html` | `/share`, `/r/:token` | Make and manage shared lists, public view |
 
 ## Key Files
@@ -35,6 +37,9 @@ Real-time bill splitter plus a restaurant guide. Upload a receipt → Claude Vis
 - `scripts/` — `dev-server.mjs` (`--local` = in-memory sample data), `local/` (test harness, headless screenshots), `build-seed.mjs` (Orlando list), guards. Tests: `npm test`
 - `lib/sw-template.js`, `api/sw.js` — service worker (`/sw.js`): app files and guide photos open from the phone
 - `js/auth.js` — session management, `updateLocalUser()`
+- `js/links.js`, `js/place-card.js` — restaurant page buttons (directions, call, website, reserve, menu, ride, Instagram) and the share picture
+- `js/geo.js`, `js/calendar.js`, `js/insights.js` — distance on the phone only, .ics files, insights pages
+- `scripts/data/place-links.json`, `place-coords.json` + `scripts/import-links.mjs`, `scripts/geocode.mjs --sql` — one-time data for the shared list; both print SQL and never connect to a database
 - `js/motion.js`, `css/motion.css` — page transitions, button and sheet motion; off with "reduce motion"
 - `js/utils.js` — `fmt`, `fmtCurrency`, `getPersonShare`, etc.
 - `css/style.css` — full design system
