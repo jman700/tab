@@ -12,6 +12,7 @@
   <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/place-actions.css" />
   <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
@@ -21,11 +22,15 @@
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/guide.js"></script>
+<script src="/js/links.js"></script>
+<script src="/js/share-list.js"></script>
+<script src="/js/share-image.js"></script>
+<script src="/js/place-card.js"></script>
 <script>
 (async () => {
   if (!Auth.requireAuth()) return;
   const app = document.getElementById('app'), { $, names } = G, id = G.idFromPath();
-  let P = null;
+  let P = null, at = null; // at = the location the buttons are for
   const feed = Api.feed(([data, people], kept) => {
     const seen = Motion.arrived(), first = !P;
     G.setPeople(people);
@@ -61,19 +66,27 @@
   }
   const visitWho = v => { const me = v.people.includes('me'), p = v.people.includes('partner') && names.partner; return me && p ? 'Both of you' : p ? names.partner : 'You'; };
 
-  const telOf = l => String(l.phone || '').replace(/[^\d+]/g, '');
-  const mapOf = l => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([P.name, l.address || [l.name, P.city?.name, P.city?.region].filter(Boolean).join(', ')].filter(Boolean).join(', '));
+  const selected = () => P.locations.find(l => l.id === at && !l.closed) || P.locations.find(l => !l.closed) || P.locations[0];
+  // The buttons that lead out of the app, for the chosen location.
+  function actions() {
+    const l = selected(), open = P.locations.filter(x => !x.closed);
+    return (P.locations.length > 1 && open.length ? '<div class="chips" role="group" aria-label="Location">' + open.map(x => '<button type="button" class="g-chip" data-at="' + escHtml(x.id) + '" aria-pressed="' + (x === l) + '">' + escHtml(x.name) + '</button>').join('') + '</div>' + (l.address && l.address !== l.name ? '<p class="small muted">' + escHtml(l.address) + '</p>' : '') : '') +
+      Links.rowHtml(Links.actions(P, l));
+  }
+  function picks() {
+    const list = PlacePicks.of(P.dishes, !!names.partner), part = (cls, ic, title, rows) => rows.length ? '<div class="pick-list ' + cls + '"><h2>' + icon(ic, 20) + title + '</h2><ul>' + rows.map(d => '<li><span>' + escHtml(d.name) + '</span>' + G.scores(d.scores) + '</li>').join('') + '</ul></div>' : '';
+    const html = part('again-list', 'heart', 'Order again', list.again) + part('skip-list', 'circle-alert', 'Skip next time', list.skip);
+    return html ? '<section class="picks">' + html + '</section>' : '';
+  }
   function place(l) {
-    const tel = telOf(l), n = escHtml(l.name);
+    const n = escHtml(l.name), go = Links.actions(P, l).filter(a => ['directions', 'call', 'reserve'].includes(a.key));
     return '<article class="loc"><div class="head"><h3>' + n + '</h3>' + (l.mine ? '<button type="button" class="round" data-loc="' + escHtml(l.id) + '" aria-label="Edit ' + n + '">' + icon('pencil', 18) + '</button>' : '') + '</div>' +
       (l.closed ? '<p class="small muted">This location has closed.</p>' : l.address ? '<p class="small muted">' + escHtml(l.address) + '</p>' : '') + G.scores(l.scores) +
-      (l.closed ? '' : '<div class="loc-links"><a class="link" href="' + escHtml(mapOf(l)) + '" target="_blank" rel="noopener noreferrer" aria-label="Directions to ' + n + '">' + icon('navigation', 17) + 'Directions</a>' + (tel ? '<a class="link" href="tel:' + tel + '" aria-label="Call ' + n + '">' + icon('phone', 17) + 'Call</a>' : '') + '</div>') + '</article>';
+      (go.length ? '<div class="loc-links">' + Links.linksHtml(go, l) + '</div>' : '') + '</article>';
   }
 
   function draw() {
     const many = P.locations.length > 1;
-    const web = P.website && G.safeUrl(P.website), tel = many ? '' : telOf(P), share = '/share?place=' + encodeURIComponent(P.id);
-    const go = many ? '<a class="pill soft" href="#locations">' + icon('map-pin', 19) + P.locations.length + ' locations</a>' : '<a class="pill soft" href="' + escHtml(mapOf({ ...P, name: P.neighborhood })) + '" target="_blank" rel="noopener noreferrer">' + icon('navigation', 19) + 'Directions</a>';
     const pics = [...P.photos].sort((a, b) => (a.dish_id ? 1 : 0) - (b.dish_id ? 1 : 0)), shown = pics.slice(0, 3);
     const dishes = [...P.dishes], lead = dishes.findIndex(d => d.photo_url);
     if (lead > 0) dishes.unshift(...dishes.splice(lead, 1));
@@ -81,10 +94,10 @@
 
     app.innerHTML = G.hero({
       photo: P.photo_url, name: P.name,
-      top: G.back('/guide' + (P.city?.id ? '?city=' + P.city.id : ''), 'Back to guide') + '<a class="round" href="' + share + '" aria-label="Share ' + escHtml(P.name) + '">' + icon('share', 20) + '</a>',
+      top: G.back('/guide' + (P.city?.id ? '?city=' + P.city.id : ''), 'Back to guide') + '<button type="button" class="round" data-share aria-label="Share ' + escHtml(P.name) + '">' + icon('share', 20) + '</button>',
       text: '<h1 class="' + G.sizeOf(P.name) + '">' + escHtml(P.name) + '</h1>' + (G.about(P) ? '<span>' + escHtml(G.about(P)) + '</span>' : '') + (G.award(P) ? '<span class="gold">' + G.award(P) + '</span>' : ''),
-    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a>' + go + '</div>' +
-      '<div class="acts"><button type="button" class="fills" data-want="' + P.id + '" aria-pressed="' + !!P.want?.me + '">' + icon('bookmark', 19) + 'Want to try</button>' + (web ? '<a href="' + escHtml(web) + '" target="_blank" rel="noopener noreferrer">' + icon('globe', 19) + 'Website</a>' : '') + (tel ? '<a href="tel:' + tel + '">' + icon('phone', 19) + 'Call</a>' : '') + '</div>' +
+    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a><button type="button" class="pill soft fills" data-want="' + P.id + '" aria-pressed="' + !!P.want?.me + '">' + icon('bookmark', 19) + 'Want to try</button></div>' +
+      '<div class="place-acts" data-acts>' + actions() + '</div>' + picks() +
       (P.blurb ? '<p class="serif">' + escHtml(P.blurb) + '</p>' : '') +
       (P.want?.partner && names.partner ? '<p class="small muted">' + escHtml(names.partner) + ' wants to try it.</p>' : '') +
       (P.visits.length ? '<section class="duo ' + (names.partner ? '' : 'solo') + '">' + who('me') + (names.partner ? who('partner') : '') + '</section>' : '<div class="note-box">' + icon('utensils', 22) + '<div><b>No visits yet</b><p class="small muted">After you go, log what you ordered and what you thought.</p></div></div>') +
@@ -114,8 +127,44 @@
       if (again.length) { const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Try again'; b.addEventListener('click', () => addPhotos(again)); s.appendChild(b); }
     }
   }
+  // The picture is made while the sheet opens, so the tap on the button can hand it straight to the phone's share sheet.
+  function shareSheet() {
+    let url = '';
+    const file = PlaceCard.make(P, names).then(blob => new File([blob], PlaceCard.fileName(P.name), { type: 'image/jpeg' }));
+    return G.sheet({
+      title: 'Share this place',
+      body: '<div class="card-shot" data-card><span class="skeleton"></span></div><button type="button" class="pill wide" data-go disabled></button><p class="small muted" role="status" data-say>Notes never go with the picture.</p><a class="link" style="align-self:center" href="/share?place=' + encodeURIComponent(P.id) + '">' + icon('link', 18) + 'Send a link or a PDF instead</a>',
+      mount: async (d, close) => {
+        const go = $('[data-go]', d), say = $('[data-say]', d);
+        const label = can => { go.innerHTML = icon(can ? 'share' : 'download', 20) + (can ? 'Share picture' : 'Save picture'); };
+        label(!!navigator.canShare);
+        let f; try { f = await file; } catch (e) { console.error(e); $('[data-card]', d).hidden = true; say.textContent = 'The picture could not be made. Send a link instead.'; return; }
+        if (!d.isConnected) return;
+        url = URL.createObjectURL(f);
+        const img = new Image(); img.alt = 'Picture of ' + P.name + ' with your ratings'; img.src = url; $('[data-card]', d).replaceChildren(img);
+        const can = (() => { try { return !!navigator.share && !!navigator.canShare?.({ files: [f] }); } catch { return false; } })();
+        label(can); go.disabled = false;
+        const save = () => { const a = document.createElement('a'); a.href = url; a.download = f.name; d.append(a); a.click(); a.remove(); say.textContent = 'Saved to your downloads.'; };
+        go.addEventListener('click', async () => {
+          if (!can) return save();
+          try { await navigator.share({ files: [f] }); close(); } catch (e) { if (e.name !== 'AbortError') save(); }
+        });
+      },
+    }).then(() => { if (url) setTimeout(() => URL.revokeObjectURL(url), 60000); });
+  }
   app.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.at) {
+      at = b.dataset.at;
+      const box = $('[data-acts]'), x = $('.chips', box).scrollLeft;
+      box.innerHTML = actions(); $('.chips', box).scrollLeft = x;
+      const now = $('.g-chip[aria-pressed="true"]', box); now.focus({ preventScroll: true }); now.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    if (b.dataset.choose) {
+      const l = P.locations.find(x => x.id === b.dataset.for) || selected(), a = Links.actions(P, l).find(x => x.key === b.dataset.choose);
+      if (a) G.sheet({ title: a.key === 'ride' ? 'Get a ride' : 'Directions', body: Links.chooseHtml(a, l), mount: (d, close) => d.addEventListener('click', ev => { if (ev.target.closest('a')) setTimeout(close, 300); }) });
+    }
+    if ('share' in b.dataset) shareSheet();
     if (b.dataset.view) G.viewer(P._pics.map(p => ({ ...p, alt: P.name })), +b.dataset.view, async p => {
       const { error } = await Api.call('photo_remove', { id: p.id });
       if (error) { showToast(G.errText(error), 'error'); return false; }
