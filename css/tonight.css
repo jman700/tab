@@ -1,0 +1,63 @@
+/* ============================================================
+   TAB - Tonight: the pick, planned nights as tickets, filters, the veto. Loaded after guide.css, before motion.css.
+   Things on top of the photo have a solid background of their own, so they read on any picture.
+   ============================================================ */
+/* Grows instead of cutting anything off on a small phone or with large text. */
+.tonight .hero.full, .tonight .hero.full .hero-in { height: auto; min-height: 100vh; min-height: 100dvh; }
+.tonight .hero.full .hero-in { gap: 28px; }
+.tonight .hero-top { flex-wrap: wrap; justify-content: flex-start; gap: 14px 10px; }
+.tonight .hero-top > .chips { flex: 1; min-width: 0; margin: 0 -20px 0 0; padding-left: 2px; }
+
+/* Filters */
+.tonight .f-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 0 12px 0 16px; border-color: transparent; background: var(--photo-btn); color: var(--photo-btn-tx); }
+.tonight .f-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tonight .f-chip .icon { flex: none; }
+.tonight .hero-none .f-chip { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.g .hero .f-chip.set { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.g-chip .n { font-weight: 400; opacity: .75; }
+
+/* Planned nights */
+.coming { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.coming > b { font-weight: 600; }
+.hero:not(.hero-none) .coming > b { text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+.tickets { display: flex; gap: 10px; margin: 0 -20px -14px; padding: 2px 20px 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; }
+.tickets::-webkit-scrollbar { display: none; }
+.ticket { flex: 0 0 100%; min-width: 0; display: flex; align-items: stretch; scroll-snap-align: start; border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); overflow: hidden; }
+.tickets.many .ticket { flex-basis: min(87%, 340px); }
+.ticket button { border: 0; background: none; cursor: pointer; }
+.ticket-main { flex: 1; min-width: 0; padding: 12px 0 12px 16px; display: flex; align-items: center; gap: 14px; text-align: left; }
+.ticket-day { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; color: var(--accent-text); }
+.ticket-day b { font: 600 38px/.9 var(--font-display); color: var(--text); }
+.ticket-tx { min-width: 0; padding-left: 14px; border-left: 1px dashed var(--border-strong); display: flex; flex-direction: column; gap: 3px; }
+.ticket-tx b { font: 600 23px/1.05 var(--font-display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ticket-tx span { font-size: 14px; color: var(--text-2); }
+.ticket-go { flex: none; min-width: 60px; padding: 0 16px 0 10px; display: inline-flex; align-items: center; justify-content: center; font: 600 14px/1.2 var(--font-body); text-align: center; }
+.g .ticket .ticket-go { color: var(--accent-text); }
+
+/* The pick. On a short phone the words reach the bright part of the photo, so they bring their own shade. */
+.tonight .hero:not(.hero-none) .shade::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 22%, rgba(20,12,4,.5) 58%); }
+.tonight .hero:not(.hero-none) .hero-text { text-shadow: 0 1px 10px rgba(20,12,4,.6); }
+.tonight .hero .btns { text-shadow: none; }
+.tonight .minor { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; }
+.tonight .hero:not(.hero-none) :is(.minor, .veto-said) .link { color: var(--photo-text); }
+.tonight .veto-said { margin-top: -4px; display: flex; flex-direction: column; font-size: 14px; }
+.tonight .veto-said > span { min-height: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.tonight .veto-said .link { text-decoration: underline; text-underline-offset: 3px; }
+
+/* The stamp. It is only there while a veto lands. */
+.stamp { position: absolute; z-index: 3; left: 50%; top: 40%; translate: -50% -50%; rotate: -11deg; padding: 10px 26px 14px; border: 4px solid currentColor; border-radius: 14px; background: var(--surface); color: var(--red); font: 600 58px/1 var(--font-display); pointer-events: none; }
+
+/* Plan sheet */
+.plan-when { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan-when input { appearance: none; -webkit-appearance: none; text-align: left; }
+.plan-when input::-webkit-date-and-time-value { text-align: left; }
+.plan-sum { display: flex; flex-direction: column; gap: 4px; }
+.plan-sum .big { font: 600 34px/1.05 var(--font-display); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp { animation: t-stamp .8s var(--m-out) both; }
+  @keyframes t-stamp { 0% { opacity: 0; scale: 2.1; } 26% { opacity: 1; scale: .94; } 38% { scale: 1.03; } 48%, 86% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
+  .ticket-main, .ticket-go { transition: scale .5s var(--m-spring); }
+  .ticket-main:active, .ticket-go:active { scale: .97; transition-duration: .09s; }
+}
+@media (max-width: 359px) { .plan-when { grid-template-columns: minmax(0, 1fr); } .ticket-main { gap: 10px; } }

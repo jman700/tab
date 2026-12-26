@@ -38,7 +38,7 @@
   const blank = () => ({ score: null, note: '', note_private: false, again: null, touched: false });
   const rating = r => r ? { score: r.score, note: r.note || '', note_private: !!r.note_private, again: r.again, by_other: r.entered_by_other, existing: true, touched: false } : blank();
   const card = (o = {}) => ({ key: uid(), rating: { me: blank(), partner: blank() }, photos: [], ...o });
-  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, location: null, receipts: [], removed: [], removedReceipts: [], place: card(), dishes: [] });
+  const fresh = () => ({ id: null, visited_on: G.today(), dateSet: false, people: names.partner ? 'both' : 'me', rater: 'me', currency: 'USD', subtotal: '', tax: '', tip: '', total: '', bill_id: null, location: null, occasion: null, receipts: [], removed: [], removedReceipts: [], place: card(), dishes: [] });
   const cards = () => [S.place, ...S.dishes];
   const cardName = c => c === S.place ? place.name : c.name || 'A dish';
   const allPhotos = () => [...S.receipts, ...cards().flatMap(c => c.photos)];
@@ -144,6 +144,7 @@
       ${can.details ? '' : `<p class="muted">You can change your own ratings, notes and photos. The rest belongs to ${escHtml(p || 'the person who logged this visit')}.</p>`}
       ${p && can.people ? seg('people', S.people, [['both', 'Both of us'], ['me', 'Just me'], ['partner', 'Just ' + p]], 'Who was there') : ''}
       <div data-where></div>
+      ${can.details ? `<div class="stack"><b style="font-weight:600" id="why">Occasion <span class="muted" style="font-weight:400">optional</span></b><div class="chips" role="group" aria-labelledby="why">${Object.entries(G.OCCASIONS).map(([k, l]) => `<button type="button" class="g-chip" data-occ="${k}" aria-pressed="${S.occasion === k}">${escHtml(l)}</button>`).join('')}</div></div>` : ''}
       <div class="btns">${can.details ? `<button type="button" class="pill soft" data-bill>${icon('receipt', 20)}From a bill</button>` : ''}<button type="button" class="pill soft" data-receipt>${icon('camera', 20)}Add receipt</button></div>
       <div data-receipts></div>
       <div data-rater></div>
@@ -152,6 +153,7 @@
       <div data-totals></div>` : ''}
       <div class="save-bar"><p class="f-err" role="alert" data-err hidden style="margin-bottom:8px"></p><button type="button" class="pill wide" data-save>${S.id ? 'Save changes' : 'Save visit'}</button></div></main>`;
     drawWhere(); drawReceipts(); drawRater(); drawCards(); if (can.details) drawTotals();
+    const occ = $('[data-occ][aria-pressed="true"]'); if (occ) occ.parentElement.scrollLeft = occ.offsetLeft - occ.parentElement.offsetLeft - 20;
   }
   // Which location: only asked when there is more than one. A closed one shows when this visit was there.
   function drawWhere() {
@@ -291,7 +293,7 @@
     return {
       ...(S.id ? { id: S.id } : {}),
       ...(can.people ? { people: who } : {}),
-      ...(can.details ? { restaurant_id: place.id, ...(place.locations.length > 1 ? { location: S.location } : {}), visited_on: S.visited_on, currency: S.currency,
+      ...(can.details ? { restaurant_id: place.id, ...(place.locations.length > 1 ? { location: S.location } : {}), visited_on: S.visited_on, occasion: S.occasion, currency: S.currency,
       subtotal: num(S.subtotal), tax: num(S.tax), tip: num(S.tip), total: num(S.total) ?? (parts().length ? added() : null), bill_id: S.bill_id } : {}),
       receipt_paths: S.receipts.filter(r => r.path).map(r => r.path), receipt_paths_remove: S.removedReceipts, rating: rate(S.place), photo_paths_add: add(S.place), photo_ids_remove: S.removed,
       dishes: S.dishes.map(d => ({ ...(d.id ? { id: d.id } : {}), name: d.name.trim(), price: num(d.price), quantity: Math.max(1, parseInt(d.quantity, 10) || 1), rating: rate(d), photo_paths_add: add(d) })),
@@ -394,6 +396,7 @@
         drawCards();
       }
       else if (d.at) { S.location = S.location === d.at ? null : d.at; changed(); drawWhere(); $(`[data-at="${d.at}"]`).focus(); }
+      else if (d.occ) { S.occasion = S.occasion === d.occ ? null : d.occ; changed(); $$('[data-occ]').forEach(x => x.setAttribute('aria-pressed', x.dataset.occ === S.occasion)); }
       else if ('addloc' in d) {
         const l = await G.locationSheet({ place });
         if (l) { place.locations.push(l); S.location = l.id; changed(); drawWhere(); $(`[data-at="${l.id}"]`).focus(); }
@@ -441,7 +444,7 @@
       if (!x.can_edit) { location.replace('/visit/' + x.id); return; }
       can = { details: x.can_edit_details, people: x.can_edit_people, partner: x.can_rate_partner };
       const s = k => x[k] == null ? '' : String(x[k]);
-      Object.assign(S, { id: x.id, location: x.location, visited_on: x.visited_on, dateSet: true, people: x.people.length > 1 && names.partner ? 'both' : x.people.includes('partner') && names.partner ? 'partner' : 'me', currency: x.currency || 'USD', subtotal: s('subtotal'), tax: s('tax'), tip: s('tip'), total: s('total'), bill_id: x.bill_id,
+      Object.assign(S, { id: x.id, location: x.location, occasion: x.occasion ?? null, visited_on: x.visited_on, dateSet: true, people: x.people.length > 1 && names.partner ? 'both' : x.people.includes('partner') && names.partner ? 'partner' : 'me', currency: x.currency || 'USD', subtotal: s('subtotal'), tax: s('tax'), tip: s('tip'), total: s('total'), bill_id: x.bill_id,
         receipts: x.receipts.map(r => ({ key: uid(), path: r.path, url: r.url, status: 'done', saved: true, fixed: !r.can_remove })),
         place: card({ rating: { me: rating(x.rating?.me), partner: rating(x.rating?.partner) }, photos: ph(x.photos.filter(p => !p.dish_id)) }),
         dishes: x.dishes.map(d => card({ id: d.id, name: d.name, price: d.price ?? '', quantity: d.quantity || 1, rating: { me: rating(d.rating?.me), partner: rating(d.rating?.partner) }, photos: ph(d.photos) })) });
@@ -452,6 +455,10 @@
       const { data, error } = await Api.call('place_get', { id: place.id });
       if (error) return G.fail(app, error, start);
       S.location = place.location || null; // a location just added from the first step
+      // From a planned night: its date and location are filled in.
+      const on = G.params.get('on'), spot = G.params.get('at');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(on) && on <= G.today()) Object.assign(S, { visited_on: on, dateSet: true });
+      if (data.locations.length > 1 && data.locations.some(l => l.id === spot)) S.location = spot;
       place = { id: data.id, name: data.name, locations: data.locations }; knownVisits = data.visits.map(x => x.id);
     }
     document.title = `${S.id ? 'Edit' : 'Log'} a visit to ${place.name} - Tab`;

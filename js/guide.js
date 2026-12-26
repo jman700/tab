@@ -21,6 +21,8 @@ const G = (() => {
 
   // ── Words ─────────────────────────────────────────────────
   const MICHELIN = { three: 'Michelin Three Stars', two: 'Michelin Two Stars', one: 'Michelin One Star', green: 'Michelin Green Star', bib: 'Bib Gourmand', recommended: 'Michelin Recommended' };
+  // Why they went. The server keeps the same list (lib/tab/guide/save.js).
+  const OCCASIONS = { date_night: 'Date night', friends: 'With friends', family: 'Family', birthday: 'Birthday', anniversary: 'Anniversary', celebration: 'Celebration', work: 'Work', casual: 'Casual' };
   const award = p => MICHELIN[p.michelin] || '';
   const areas = p => p.more_locations ? [p.neighborhood, `${p.more_locations} more`].filter(Boolean).join(' and ') : p.neighborhood;
   const about = (p, hood = true) => [p.cuisine, hood && areas(p), p.price_level && '$'.repeat(p.price_level)].filter(Boolean).join(', ');
@@ -289,5 +291,5 @@ const G = (() => {
     });
   }
 
-  return { $, $$, params, idFromPath, first, names, people, setPeople, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
+  return { OCCASIONS, $, $$, params, idFromPath, first, names, people, setPeople, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
 })();

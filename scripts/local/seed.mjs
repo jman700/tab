@@ -72,8 +72,8 @@ async function seedGuide(be) {
   const rate = async (visit, dish, r) => {
     for (const [who, [score, note = null, again = null, priv = false, by = who]] of Object.entries(r)) await be.sql(`insert into tab.ratings (visit_id, dish_id, phone, score, note, again, note_private, entered_by) values ($1, $2, $3, $4, $5, $6, $7, $8)`, [visit, dish, who, score, note, again, priv, by]);
   };
-  const visit = async ({ at, by, on, people, money = [], rating, dishes, colours }) => {
-    const v = (await one(`insert into tab.visits (restaurant_id, created_by, visited_on, subtotal, tax, tip, total) values ($1, $2, $3, $4, $5, $6, $7) returning id`, [R[at], by, on, ...[0, 1, 2, 3].map(i => money[i] ?? null)])).id;
+  const visit = async ({ at, by, on, occasion = null, people, money = [], rating, dishes, colours }) => {
+    const v = (await one(`insert into tab.visits (restaurant_id, created_by, visited_on, occasion, subtotal, tax, tip, total) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`, [R[at], by, on, occasion, ...[0, 1, 2, 3].map(i => money[i] ?? null)])).id;
     for (const p of people) await be.sql(`insert into tab.visit_people (visit_id, phone) values ($1, $2)`, [v, p]);
     await rate(v, null, rating);
     let position = 0;
@@ -85,21 +85,29 @@ async function seedGuide(be) {
     if (colours) await photo(by, R[at], v, null, colours);
   };
   const both = [A, S];
-  await visit({ at: 'Kaya', by: A, on: '2026-11-14', people: both, money: [79, 5.14, 15.8, 99.94], colours: ['#7a3e1d', '#c9782f', '#7d9a4b'],
+  await visit({ at: 'Kaya', by: A, on: '2026-11-14', occasion: 'date_night', people: both, money: [79, 5.14, 15.8, 99.94], colours: ['#7a3e1d', '#c9782f', '#7d9a4b'],
     rating: { [A]: [9, 'Sit in the garden. Ask what came in that morning.', true], [S]: [8, 'Lovely room, slow start.', true] },
     dishes: [['Chicken inasal', 28, { [A]: [9, 'Smoky and juicy.', true], [S]: [8] }, ['#5b2f1a', '#d08a3c', '#f0c36a']], ['Kinilaw', 19, { [A]: [9, 'Bright and sharp.', true], [S]: [4, 'Far too sour for me.', false] }, ['#8a5a34', '#e6b39a', '#6f8f45']], ['Laing', 16, { [A]: [7], [S]: [8, null, true] }], ['Ube cake', 16, { [S]: [9, 'Save room for this.', true] }]] });
   await visit({ at: 'Zaru', by: S, on: '2026-10-03', people: both, money: [47, 3.06, 9.4, 59.46], colours: ['#4a3322', '#e3c48f', '#a8552a'],
     rating: { [A]: [9, 'Best noodles in town.', true], [S]: [5, 'Good, but I would not drive for it.', false] },
     dishes: [['Niku udon', 19, { [A]: [10, 'Perfect chew.', true], [S]: [6] }, ['#6d4a2f', '#dcb57a', '#8b3f1f']], ['Shrimp tempura', 14, { [A]: [8], [S]: [7] }], ['Chicken karaage', 14, { [A]: [6], [S]: [8, 'Mine next time.', true] }]] });
-  await visit({ at: 'Prato', by: A, on: '2026-08-22', people: both, money: [71, 4.62, 14.2, 89.82],
+  await visit({ at: 'Prato', by: A, on: '2026-08-22', occasion: 'anniversary', people: both, money: [71, 4.62, 14.2, 89.82],
     rating: { [A]: [7, 'Loud on Fridays, book the patio.', true], [S]: [8, 'He was tired and grumpy, I had a great time.', true, true] },
     dishes: [['Shishito peppers', 13, { [A]: [7], [S]: [7] }], ['Mustard spaghetti', 27, { [A]: [6], [S]: [9, null, true] }, ['#8f4a22', '#e7b04a', '#b5432a']], ['Meatballs', 31, { [A]: [8, null, null, false, S] }]] });
-  await visit({ at: 'Camille', by: S, on: '2026-09-12', people: [S], money: [185, 12.03, 37, 234.03], colours: ['#33261c', '#b96f3b', '#dcc06b'],
+  await visit({ at: 'Camille', by: S, on: '2026-09-12', occasion: 'birthday', people: [S], money: [185, 12.03, 37, 234.03], colours: ['#33261c', '#b96f3b', '#dcc06b'],
     rating: { [S]: [10, 'The best meal of my year. Alex has to come.', true] },
     dishes: [['Tasting menu', 185, { [S]: [10, 'The duck course.', true] }, ['#513220', '#9c4a2c', '#e2a65a']]] });
   await visit({ at: 'Domu', by: A, on: '2026-06-12', people: both, rating: { [A]: [9, 'Get the wings.', true], [S]: [8] }, dishes: [['Richie Rich ramen', 17, { [A]: [9], [S]: [8] }]] });
   await visit({ at: 'Domu', by: A, on: '2026-10-20', people: both, rating: { [A]: [7, 'Louder than the first one.', true], [S]: [8] }, dishes: [['Domu wings', 14, { [A]: [9, null, true], [S]: [9, null, true] }]] });
   await be.sql(`update tab.visits set at_first = true where restaurant_id = $1 and visited_on = '2026-06-12'`, [R.Domu]);
   await be.sql(`update tab.visits set location_id = (select id from tab.restaurant_locations where restaurant_id = $1 and name = 'Lake Nona') where restaurant_id = $1 and visited_on = '2026-10-20'`, [R.Domu]);
-  await visit({ at: 'Lola', by: A, on: '2026-07-04', people: [A], rating: { [A]: [8, 'Cash only, bring a chair.', true] }, dishes: [['Smoked ribs', 18, { [A]: [9] }]] });
+  await visit({ at: 'Lola', by: A, on: '2026-07-04', occasion: 'friends', people: [A], rating: { [A]: [8, 'Cash only, bring a chair.', true] }, dishes: [['Smoked ribs', 18, { [A]: [9] }]] });
+
+  // Tonight: more to pick from, a night coming up at the second Domu, one that has passed, and Sam's veto for tonight.
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, night = new Date(Date.now() - 4 * 36e5).toLocaleDateString('en-CA');
+  for (const [who, name] of [[A, 'Soseki'], [S, 'Soseki'], [S, 'The Ravenous Pig'], [A, 'Tori Tori'], [S, 'Otto\'s High Dive']]) await be.sql(`insert into tab.wants (phone, restaurant_id) values ($1, $2)`, [who, R[name]]);
+  await be.sql(`insert into tab.wants (phone, restaurant_id, planned_on, planned_time, planned_location) values ($1, $2, $3, '19:30', (select id::text from tab.restaurant_locations where restaurant_id = $2 and name = 'Lake Nona'))`, [S, R.Domu, day(2)]);
+  await be.sql(`update tab.wants set planned_on = $3, planned_time = '18:00' where phone = $1 and restaurant_id = $2`, [A, R.Kadence, day(-3)]);
+  await be.sql(`insert into tab.tonight_vetoes (phone, night, restaurant_id) values ($1, $2, $3)`, [S, night, R['Otto\'s High Dive']]);
+  await photo(S, R.Soseki, null, null, ['#3d2a1e', '#c86f4a', '#8fa15a']);
 }
