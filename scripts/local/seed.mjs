@@ -1,6 +1,7 @@
 // LOCAL TESTS ONLY - sample people, a bill and a group. Alex (555) 010-0001 and Sam (555) 010-0002.
 import crypto from 'node:crypto';
 import { opaqueId } from '../../lib/tab/core.js';
+import { seedInsights } from './seed-insights.mjs';
 
 export async function seed(be) {
   await be.pg.exec(`
@@ -97,4 +98,5 @@ async function seedGuide(be) {
   await be.sql(`update tab.visits set at_first = true where restaurant_id = $1 and visited_on = '2026-06-12'`, [R.Domu]);
   await be.sql(`update tab.visits set location_id = (select id from tab.restaurant_locations where restaurant_id = $1 and name = 'Lake Nona') where restaurant_id = $1 and visited_on = '2026-10-20'`, [R.Domu]);
   await visit({ at: 'Lola', by: A, on: '2026-07-04', people: [A], rating: { [A]: [8, 'Cash only, bring a chair.', true] }, dishes: [['Smoked ribs', 18, { [A]: [9] }]] });
+  await seedInsights({ be, visit, R, A, S });
 }

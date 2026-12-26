@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Insights - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/insights.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script src="/js/insights.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  mountNav('guide');
+  const app = document.getElementById('app'), { $, names, plural } = G, I = Insights;
+  let D = null, currency = null, moved = false;
+
+  const feed = Api.feed(([data]) => { D = data; I.setNames(D); draw(); });
+  async function load() {
+    const loading = feed([['insights_get', {}]]);
+    if (!D) app.innerHTML = top('') + '<main class="g-main" aria-busy="true">' + G.skeleton() + '</main>';
+    const error = await loading;
+    if (error) return G.fail(app, error, () => { D = null; load(); });
+  }
+  const top = body => '<div class="in-hero"><div><div class="hero-top">' + G.back('/guide', 'Back to guide') + '<b>Insights</b><i></i></div>' + body + '</div></div>';
+
+  function hero() {
+    const m = D.match;
+    if (!m) return I.circles(null) + '<h1>How alike are your tastes?</h1><p>Link your partner. You each score what you eat, and Tab works out how closely you agree.</p><a class="pill" href="/profile.html#partner">' + icon('user-plus', 20) + 'Link a partner</a>';
+    const legend = '<div class="legend"><span class="c-me">' + escHtml(names.me) + '</span><span class="c-partner">' + escHtml(names.partner) + '</span></div>';
+    if (m.percent == null) return I.circles(null) + legend + '<h1>Your taste match is on its way</h1><p>' + (m.shared ? 'You have both scored ' + plural(m.shared, 'thing') + ' so far. ' : '') + I.moreWords(m) + '</p><a class="pill" href="/log">' + icon('plus', 20) + 'Log a visit</a>';
+    return I.circles(m.percent) + legend + '<h1><span class="sr-only">Taste match ' + m.percent + ' percent. </span>' + I.matchWords(m.percent) + '</h1><p>From ' + plural(m.shared, 'place or dish', 'places and dishes') + ' you both scored. At 100% you would give every one the same score.</p>';
+  }
+  function cuisines() {
+    const c = D.match?.cuisines || [];
+    if (!c.length) return '';
+    const split = c.length > 1 && c[0].percent > c.at(-1).percent;
+    const shown = c.length > 8 ? [...c.slice(0, 4), ...c.slice(-4)] : c;
+    return '<section class="stack" style="gap:20px"><div><h2>By cuisine</h2>' + (split ? '<p class="muted" style="margin-top:6px">You agree most on ' + escHtml(c[0].cuisine) + ' and least on ' + escHtml(c.at(-1).cuisine) + '.</p>' : '') + '</div><div class="meters">' +
+      shown.map(x => '<div class="meter"><b>' + escHtml(x.cuisine) + '</b><span>' + x.percent + '%</span><span class="bar"><i style="width:' + x.percent + '%"></i></span><small>' + plural(x.shared, 'shared score') + '</small></div>').join('') + '</div></section><div class="rule"></div>';
+  }
+  function extremes() {
+    const m = D.match;
+    if (!m?.agree) return '';
+    const lean = Math.abs(m.lean) >= .3 ? '<p class="muted">' + escHtml(m.lean > 0 ? names.me : names.partner) + ' is the kinder critic, by ' + Math.abs(m.lean) + (Math.abs(m.lean) === 1 ? ' point' : ' points') + ' on average.</p>' : '';
+    return '<section class="stack" style="gap:22px"><h2>Closest and furthest</h2>' + I.itemRow(m.agree, 'You agree most') + (m.disagree ? I.itemRow(m.disagree, 'You disagree most') : '') + lean + '</section><div class="rule"></div>';
+  }
+  function spending() {
+    const all = D.spending;
+    if (!all.length) return '<section class="stack" style="gap:14px"><h2>Spending</h2><p class="muted">Nothing to add up yet. Put the total on a visit, or scan its receipt, and it shows here by month.</p><a class="pill soft wide" href="/log">' + icon('plus', 20) + 'Log a visit</a></section>';
+    const s = all.find(x => x.currency === currency) || all[0], first = I.monthRow(s.months[0].month, 0, '', 0).label, last = I.monthRow(s.months.at(-1).month, 0, '', 0).label, from = first.slice(-4) === last.slice(-4) ? first.slice(0, -5) : first;
+    return '<section class="stack" style="gap:22px" data-spend><div><h2>Spending</h2><p class="small muted" style="margin-top:4px">' + (names.partner ? 'You and ' + escHtml(names.partner) + ' together, ' : '') + from + ' to ' + last + '</p></div>' +
+      (all.length > 1 ? '<div class="segmented" role="group" aria-label="Currency">' + all.map(x => '<button type="button" data-cur="' + escHtml(x.currency) + '" aria-pressed="' + (x === s) + '">' + escHtml(x.currency) + '</button>').join('') + '</div>' : '') +
+      '<div class="big-sum"><div><b>' + escHtml(I.money(s.total, s.currency)) + '</b><span class="small muted">over ' + plural(s.visits, 'visit') + '</span></div><div><b>' + escHtml(I.money(s.average, s.currency)) + '</b><span class="small muted">a visit</span></div></div>' +
+      I.chart(s.months.map(m => I.monthRow(m.month, m.total, I.money(m.total, s.currency), m.visits)), 'Spending by month') +
+      '<div><h3 style="font-size:26px;margin-bottom:10px">Where it went</h3><ul class="top-list">' + s.top.map(t => '<li><a href="/place/' + encodeURIComponent(t.restaurant_id) + '"><span><b>' + escHtml(t.name) + '</b><span class="small muted">' + plural(t.visits, 'visit') + '</span></span><span>' + escHtml(I.money(t.total, s.currency)) + '</span></a></li>').join('') + '</ul></div>' +
+      '<p class="tiny">Only visits with a total are counted.</p></section>';
+  }
+  function draw() {
+    const year = new Date().getFullYear();
+    app.innerHTML = top(hero()) + '<main class="g-main roomy">' + cuisines() + extremes() + spending() +
+      '<div class="rule"></div><section class="year-card"><h2>Your year in review</h2><strong>' + year + '</strong><p class="muted">Your favorites, your firsts' + (names.partner ? ' and your biggest argument' : '') + ', ready to share.</p><a class="pill" href="/review">See your year' + icon('arrow-right', 20) + '</a></section></main>';
+    if (!moved) { moved = true; I.slideIn(app); I.growBars(app); }
+  }
+  I.wireCharts(app);
+  app.addEventListener('click', e => {
+    const b = e.target.closest('[data-cur]'); if (!b || b.dataset.cur === currency) return;
+    currency = b.dataset.cur; $('[data-spend]').outerHTML = spending(); I.growBars($('[data-spend]')); $('[data-cur][aria-pressed="true"]').focus({ preventScroll: true });
+  });
+  addEventListener('pageshow', e => { if (e.persisted) load(); });
+  await load();
+  if (D) Api.warm([['review_get', { year: new Date().getFullYear() }]]);
+})();
+</script>
+<i id="page-end" hidden></i>
+</body>
+</html>

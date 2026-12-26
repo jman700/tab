@@ -12,6 +12,7 @@
   <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/insights.css" />
   <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
@@ -21,12 +22,13 @@
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/guide.js"></script>
+<script src="/js/insights.js"></script>
 <script>
 (async () => {
   if (!Auth.requireAuth()) return;
   mountNav('guide');
   const app = document.getElementById('app'), { $, names } = G;
-  let H = null, showAllBeen = false, showAllGaps = false;
+  let H = null, X = null, showAllBeen = false, showAllGaps = false;
 
   const feed = Api.feed(([data]) => {
     H = data;
@@ -72,6 +74,7 @@
 
     app.innerHTML = hero + '<main class="g-main">' +
       (fresh ? start : '<section class="stack" style="gap:22px"><div class="head"><h2>Been there</h2><a class="link" href="/places?city=' + c.id + '&status=been">See all ' + been.length + '</a></div>' + beenRows.slice(0, 3).map(p => G.placeRow(p, { want: false, hood: false })).join('') + '</section>') +
+      '<div data-extra="match"></div><section class="stack" style="gap:22px" data-extra="again"></section>' +
       (gaps.length ? '<div class="rule"></div><section class="stack" style="gap:22px"><div><h2>Where you two disagree</h2><p class="small muted" style="margin-top:4px">Biggest gaps first</p></div>' + gaps.slice(0, showAllGaps ? 99 : 3).map(gapRow).join('') +
         (gaps.length > 3 ? '<button type="button" class="link" data-gaps>' + (showAllGaps ? 'Show fewer' : 'Show all ' + gaps.length) + '</button>' : '') + '</section>' : '') +
       (partnerCard && fresh ? partnerCard : '') +
@@ -81,6 +84,24 @@
       (partnerCard && !fresh ? partnerCard : '') +
       (!fresh || want.length ? '<div class="rule"></div><section class="stack" style="gap:14px"><h2>Send it to a friend</h2><p class="muted">Choose what to include, then send a link, a picture or a PDF.</p><a class="pill soft wide" href="/share?city=' + c.id + '">' + icon('share', 20) + 'Share your list</a></section>' : '') +
       '</main>';
+    extras();
+  }
+
+  // Taste match and places to go back to. They come from their own read, so the guide never waits for them or fails with them.
+  function extras() {
+    const match = $('[data-extra="match"]'), again = $('[data-extra="again"]');
+    if (!X || !match) return;
+    const list = X.back[H.city.id] || [];
+    match.innerHTML = Insights.matchCard(X);
+    again.innerHTML = list.length ? '<div class="rule"></div><div><h2>Haven\'t been back in a while</h2><p class="small muted" style="margin-top:4px">Places you love, over 90 days ago</p></div>' + list.map(p => '<a class="row" href="/place/' + encodeURIComponent(p.id) + '">' + photoTile(p.photo_url, p.name) +
+      '<span class="row-body"><span class="row-name">' + escHtml(p.name) + '</span><span class="small muted">Last there ' + escHtml(G.date(p.last_visited_on)) + '</span>' + G.scores(p.scores) + '</span></a>').join('') : '';
+  }
+  async function loadExtras() {
+    const kept = Kept.get('insights_home', {}), text = d => Kept.plain(JSON.stringify(d));
+    if (kept && !X) { X = kept.data; if (H?.city) extras(); }
+    const { data } = await Api.call('insights_home');
+    if (!data || (X && kept?.links && text(X) === text(data))) return;
+    X = data; if (H?.city) extras();
   }
 
   app.addEventListener('click', async e => {
@@ -91,10 +112,11 @@
     }
   });
   G.wireWants(app, (id, want) => { if (!want) load(H.city.id); });
-  addEventListener('pageshow', e => { if (e.persisted) load(H?.city.id); });
+  addEventListener('pageshow', e => { if (e.persisted) { load(H?.city.id); loadExtras(); } });
+  loadExtras();
   await load();
   // Have the likely next screens ready.
-  if (H?.city) Api.warm([['places_search', { city_id: H.city.id, offset: 0 }], ['partner_get', {}], ['bills_mine', {}], ['groups_mine', {}],
+  if (H?.city) Api.warm([['places_search', { city_id: H.city.id, offset: 0 }], ['partner_get', {}], ['bills_mine', {}], ['groups_mine', {}], ['insights_get', {}],
     ...[...new Set([H.top, ...H.been.slice(0, 4), ...H.want.slice(0, 5)].filter(Boolean).map(p => p.id))].map(id => ['place_get', { id }])]);
 })();
 </script>
