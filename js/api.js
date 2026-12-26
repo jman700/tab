@@ -11,12 +11,13 @@
 const Kept = (() => {
   const PRE = 'tab_kept:', DAY = 86400000, LINKS_OK = 2 * 3600000; // photo links work for 4 hours
   // The reads worth keeping. A typed search or a later page of a list is not one of them.
-  const OPS = new Set(['guide_home', 'places_search', 'place_get', 'visit_get', 'partner_get', 'bills_mine', 'groups_mine', 'me', 'bill_load', 'group_get', 'group_members', 'group_expenses', 'group_bills', 'settlements_get']);
+  const OPS = new Set(['guide_home', 'places_search', 'place_get', 'visit_get', 'tonight_get', 'partner_get', 'bills_mine', 'groups_mine', 'me', 'bill_load', 'group_get', 'group_members', 'group_expenses', 'group_bills', 'settlements_get']);
   const wanted = (op, a) => OPS.has(op) && !a.q && !a.offset && !a.for_edit;
   // What a change makes wrong enough that the old copy should not be shown, even for a moment.
   const SPOILS = [
-    [/^(visit_(save|delete)|photo_|place_save|location_|share_save)/, ['place_get', 'visit_get']],
-    [/^(partner_(request|answer|unlink)|cit(y_add|ies_set)|profile_save)/, ['guide_home', 'places_search', 'place_get', 'visit_get', 'partner_get', 'me']],
+    [/^(visit_(save|delete)|photo_|place_save|location_|share_save)/, ['place_get', 'visit_get', 'tonight_get']],
+    [/^(plan_|tonight_veto)/, ['tonight_get', 'place_get']],
+    [/^(partner_(request|answer|unlink)|cit(y_add|ies_set)|profile_save)/, ['guide_home', 'places_search', 'place_get', 'visit_get', 'tonight_get', 'partner_get', 'me']],
     [/^(bill_(?!load|peek|profiles|join)|claim_|item_|guest_|session_)/, ['bill_load']],
     [/^(expense_|settlement_|group_(?!get|members$|expenses|bills|recap)|bill_(group|save|status|delete))/, ['group_get', 'group_members', 'group_expenses', 'group_bills', 'settlements_get']],
   ];
@@ -53,7 +54,7 @@ const Kept = (() => {
   }
   function changed(op, args) {
     changes++;
-    if (op === 'place_want') return wants(args.id, args.want);
+    if (op === 'place_want') { keys(PRE + 'tonight_get:').forEach(drop); return wants(args.id, args.want); } // the picks follow the bookmarks
     for (const [re, ops] of SPOILS) if (re.test(op)) ops.forEach(o => keys(PRE + o + ':').forEach(drop));
   }
   // A bookmark is set in every kept screen that shows the place.

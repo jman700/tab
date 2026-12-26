@@ -54,7 +54,7 @@
     note ??= sessionStorage.getItem('tab_visit_note:' + id); sessionStorage.removeItem('tab_visit_note:' + id);
     const title = V.restaurant.name + ', ' + G.date(V.visited_on), hasScore = G.scores(nums(V.rating));
     app.innerHTML = G.hero({ photo: pics[0]?.url, name: V.restaurant.name, cls: 'short',
-      top: G.back('/place/' + V.restaurant.id, 'Back to ' + V.restaurant.name) + (V.can_edit ? '<a class="round" href="/log?visit=' + V.id + '" aria-label="Edit this visit">' + icon('pencil', 19) + '</a>' : ''), text: '<h1>' + escHtml(title) + '</h1>' }) +
+      top: G.back('/place/' + V.restaurant.id, 'Back to ' + V.restaurant.name) + (V.can_edit ? '<a class="round" href="/log?visit=' + V.id + '" aria-label="Edit this visit">' + icon('pencil', 19) + '</a>' : ''), text: (G.OCCASIONS[V.occasion] ? '<span class="gold">' + escHtml(G.OCCASIONS[V.occasion]) + '</span>' : '') + '<h1>' + escHtml(title) + '</h1>' }) +
       '<main class="g-main roomy">' + (note ? '<div class="note-box" role="status">' + icon('info', 20) + '<div class="small">' + escHtml(note) + '</div></div>' : '') +
       '<div class="head" style="align-items:flex-end">' + (hasScore ? G.scores(nums(V.rating), 'big') : '<span class="muted">Not rated yet</span>') + '<span class="muted" style="text-align:right">' + (V.location_name ? escHtml(V.location_name) + '<br>' : '') + escHtml(who) + '</span></div>' +
       notes(V.rating) +
