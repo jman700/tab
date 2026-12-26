@@ -12,6 +12,7 @@
   <script src="/js/motion.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/map.css" />
   <link rel="stylesheet" href="/css/motion.css" />
 </head>
 <body class="g">
@@ -21,6 +22,7 @@
 <script src="/js/utils.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/guide.js"></script>
+<script src="/js/geo.js"></script>
 <script>
 (async () => {
   if (!Auth.requireAuth()) return;
@@ -33,28 +35,42 @@
   if (home.error) return G.fail(app, home.error, () => location.reload());
   if (!home.data.city) return location.replace('/guide');
   let city = home.data.city, rows = [], total = 0, run = 0;
-  const F = { q: G.params.get('q') || '', michelin: false, price: new Set(), cuisine: '', status: ['been', 'want', 'new'].includes(G.params.get('status')) ? G.params.get('status') : '' };
+  let here = null, asking = false, found = []; // here = where the person is, only while "Near me" is on. It never leaves this page.
+  const F = { q: G.params.get('q') || '', michelin: false, price: new Set(), cuisine: '', occasion: '', status: ['been', 'want', 'new'].includes(G.params.get('status')) ? G.params.get('status') : '' };
   const statuses = [['', 'All'], ['been', 'Been'], ['want', 'Want to try'], ['new', 'New to you']];
 
   app.innerHTML = '<header class="top">' + G.back('/guide?city=' + city.id, 'Back to guide') + '<button type="button" class="link" data-add>' + icon('plus', 18) + 'Add a place</button></header>' +
-    '<main class="g-main"><div><h1 class="title" data-title></h1><button type="button" class="link" data-city>Change or add a city' + icon('chevron-down', 16) + '</button></div>' +
+    '<main class="g-main"><div class="title-row"><div><h1 class="title" data-title></h1><button type="button" class="link" data-city>Change or add a city' + icon('chevron-down', 16) + '</button></div><a class="round" data-map aria-label="Show on a map">' + icon('map', 22) + '</a></div>' +
     '<div class="stack" style="gap:12px"><div class="searchbox">' + icon('search', 20) + '<input class="g-input" type="search" id="q" aria-label="Search by name, cuisine or area" placeholder="Name, cuisine or area" autocomplete="off" enterkeyhint="search"></div>' +
     '<div class="chips" role="group" aria-label="Show">' + statuses.map(([v, l]) => '<button type="button" class="g-chip" data-status="' + v + '">' + l + '</button>').join('') + '</div>' +
-    '<div class="chips" role="group" aria-label="Filters"><button type="button" class="g-chip" data-michelin>Michelin</button><select class="g-chip" id="cuisine" aria-label="Cuisine"></select>' + [1, 2, 3, 4].map(n => '<button type="button" class="g-chip" data-price="' + n + '" aria-label="Price level ' + n + ' of 4">' + '$'.repeat(n) + '</button>').join('') + '</div></div>' +
+    '<div class="chips" role="group" aria-label="Filters"><button type="button" class="g-chip with-icon" data-near aria-pressed="false">' + icon('navigation', 16) + '<span>Near me</span></button><button type="button" class="g-chip" data-michelin>Michelin</button><select class="g-chip" id="cuisine" aria-label="Cuisine"></select>' + [1, 2, 3, 4].map(n => '<button type="button" class="g-chip" data-price="' + n + '" aria-label="Price level ' + n + ' of 4">' + '$'.repeat(n) + '</button>').join('') + '</div>' +
+    '<div class="chips" role="group" aria-label="Occasion" data-occasions hidden></div><p class="note-box small" role="alert" data-near-note hidden></p></div>' +
     '<p class="small muted" data-count role="status"></p><div class="stack" style="gap:22px" data-rows></div></main>';
   $('#q').value = F.q;
 
   function marks() {
     $('[data-title]').textContent = city.name; $('[data-title]').className = 'title ' + (city.name.length > 12 ? 'long' : '');
+    $('[data-map]').href = '/map?city=' + city.id;
     document.title = city.name + ' places - Tab';
     $$('[data-status]').forEach(b => b.setAttribute('aria-pressed', b.dataset.status === F.status));
     $$('[data-price]').forEach(b => b.setAttribute('aria-pressed', F.price.has(+b.dataset.price)));
     $('[data-michelin]').setAttribute('aria-pressed', F.michelin);
     $('#cuisine').classList.toggle('on', !!F.cuisine);
+    $('[data-near]').setAttribute('aria-pressed', !!here); $('[data-near]').disabled = asking; $('[data-near] span').textContent = asking ? 'Finding you' : 'Near me';
+    occasionChips();
   }
-  const filtered = () => F.q || F.michelin || F.price.size || F.cuisine || F.status;
+  // One chip for each occasion the pair has logged in this city. None yet, or a server that does not know them: no row at all.
+  function occasionChips() {
+    const box = $('[data-occasions]'), have = new Set([...found, ...(F.occasion ? [F.occasion] : [])]), order = Object.keys(Geo.occasions());
+    const list = [...order.filter(k => have.has(k)), ...[...have].filter(k => !order.includes(k))];
+    if ($$('button', box).map(b => b.dataset.occasion).join() !== list.join()) box.innerHTML = list.map(k => '<button type="button" class="g-chip" data-occasion="' + escHtml(k) + '">' + escHtml(Geo.occasionLabel(k)) + '</button>').join('');
+    $$('button', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.occasion === F.occasion));
+    box.hidden = !list.length;
+  }
+  const filtered = () => F.q || F.michelin || F.price.size || F.cuisine || F.status || F.occasion;
 
-  const query = offset => ({ city_id: city.id, offset, ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
+  const query = offset => ({ city_id: city.id, offset, ...(here ? { all: true } : {}), ...(F.occasion ? { occasion: F.occasion } : {}), ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
+  const arrange = list => here ? Geo.byDistance(list, here) : list; // sorted on the phone, because the position stays here
   const ask = offset => Api.call('places_search', query(offset));
   async function search(more = false) {
     marks();
@@ -72,35 +88,50 @@
   }
   function fill(data, more = false) {
     const had = more ? rows.length : 0, box = $('[data-rows]');
-    rows = more ? [...rows, ...data.rows.filter(r => !rows.some(x => x.id === r.id))] : data.rows; total = data.total;
+    rows = more ? [...rows, ...data.rows.filter(r => !rows.some(x => x.id === r.id))] : arrange(data.rows); total = data.total;
+    found = data.occasions || []; occasionChips();
     const cu = [...new Set([...(data.cuisines || []), ...(F.cuisine ? [F.cuisine] : [])])].sort();
     $('#cuisine').innerHTML = '<option value="">Any cuisine</option>' + cu.map(c => '<option value="' + escHtml(c) + '"' + (c === F.cuisine ? ' selected' : '') + '>' + escHtml(c) + '</option>').join('');
-    $('[data-count]').textContent = total ? G.plural(total, 'place') : '';
+    const far = here ? rows.filter(p => !Geo.nearest(p, here)).length : 0;
+    $('[data-count]').textContent = !total ? '' : !here ? G.plural(total, 'place') : far === rows.length ? G.plural(total, 'place') + '. We do not know how far away they are.' : G.plural(total, 'place') + ', closest first.' + (far ? ' The last ' + (far === 1 ? 'one has' : far + ' have') + ' no distance yet.' : '');
     box.innerHTML = rows.length
-      ? rows.map(p => G.placeRow(p)).join('') + (rows.length < total ? '<button type="button" class="pill soft wide" data-more>Load more</button>' : '')
+      ? rows.map(p => Geo.row(p, here)).join('') + (rows.length < total ? '<button type="button" class="pill soft wide" data-more>Load more</button>' : '')
       : '<div class="blank"><h2>' + (filtered() ? 'Nothing matches' : 'No places here yet') + '</h2><p class="muted">' + (F.q ? 'We could not find "' + escHtml(F.q) + '" in ' + escHtml(city.name) + '. You can add it yourself.' : filtered() ? 'Try fewer filters.' : 'Add the first one and it will show up here.') + '</p><div class="btns" style="width:100%"><button type="button" class="pill" data-add>' + icon('plus', 20) + 'Add a place</button>' + (filtered() ? '<button type="button" class="pill soft" data-reset>Clear filters</button>' : '') + '</div></div>';
     if (more) $$('.row-link', box)[had]?.focus({ preventScroll: true });
   }
 
   // Showing a kept copy, or coming back from a restaurant: new scores and bookmarks appear in place, without losing the spot in the list.
   async function freshen() {
-    const mine = ++run, got = [];
+    const mine = ++run; let got = [], occ;
     while (got.length < rows.length) {
       const { data, error } = await ask(got.length);
       if (mine !== run || error) return;
-      got.push(...data.rows); total = data.total;
+      got.push(...data.rows); total = data.total; occ = data.occasions;
       if (!data.rows.length) break;
     }
+    got = arrange(got);
     const old = $$('.row', $('[data-rows]'));
-    if (got.length !== rows.length || got.some((p, i) => p.id !== rows[i].id)) return fill({ rows: got, total, cuisines: [...$('#cuisine').options].map(o => o.value).filter(Boolean) });
-    rows = got;
+    if (got.length !== rows.length || got.some((p, i) => p.id !== rows[i].id)) return fill({ rows: got, total, occasions: occ, cuisines: [...$('#cuisine').options].map(o => o.value).filter(Boolean) });
+    rows = got; found = occ || []; occasionChips();
     rows.forEach((p, i) => {
-      const t = document.createElement('template'); t.innerHTML = G.placeRow(p);
+      const t = document.createElement('template'); t.innerHTML = Geo.row(p, here);
       const wanted = $('[data-want]', old[i]).getAttribute('aria-pressed') === 'true';
       if (t.content.textContent !== old[i].textContent || !!p.want?.me !== wanted) old[i].replaceWith(t.content);
     });
   }
   addEventListener('pageshow', e => { if (e.persisted && rows.length) freshen(); });
+
+  const nearNote = m => { const n = $('[data-near-note]'); n.textContent = m || ''; n.hidden = !m; };
+  async function near() {
+    nearNote('');
+    if (here) { here = null; return search(); }
+    asking = true; marks();
+    let at = null;
+    try { at = await Geo.locate(); } catch (e) { nearNote(e.message); }
+    asking = false;
+    if (!at) return marks();
+    here = at; search();
+  }
 
   let wait;
   $('#q').addEventListener('input', e => { clearTimeout(wait); wait = setTimeout(() => { F.q = e.target.value.trim(); search(); }, 250); });
@@ -109,17 +140,19 @@
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if ('status' in d) { F.status = d.status; search(); }
+    else if ('near' in d) near();
+    else if (d.occasion) { F.occasion = F.occasion === d.occasion ? '' : d.occasion; search(); }
     else if ('michelin' in d) { F.michelin = !F.michelin; search(); }
     else if (d.price) { F.price.has(+d.price) ? F.price.delete(+d.price) : F.price.add(+d.price); search(); }
     else if ('more' in d) { b.disabled = true; b.textContent = 'Loading'; search(true); }
     else if ('again' in d) search();
-    else if ('reset' in d) { Object.assign(F, { q: '', michelin: false, cuisine: '', status: '' }); F.price.clear(); $('#q').value = ''; search(); }
+    else if ('reset' in d) { Object.assign(F, { q: '', michelin: false, cuisine: '', status: '', occasion: '' }); F.price.clear(); $('#q').value = ''; search(); }
     else if ('add' in d) { const p = await G.placeSheet({ city, name: F.q }); if (p) location.href = '/place/' + p.id; }
     else if ('city' in d) {
       const id = await G.citySheet(city.id); if (!id) return;
       const r = await Api.call('guide_home', { city_id: id });
       if (r.error) return showToast(G.errText(r.error), 'error');
-      city = r.data.city; F.cuisine = ''; history.replaceState(null, '', '/places?city=' + city.id);
+      city = r.data.city; F.cuisine = F.occasion = ''; found = []; history.replaceState(null, '', '/places?city=' + city.id);
       $('.top a').href = '/guide?city=' + city.id; search();
     }
   });

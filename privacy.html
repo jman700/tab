@@ -26,7 +26,7 @@
 <main class="privacy">
   <p><a href="/" style="display:inline-flex;align-items:center;gap:4px;min-height:44px;"><span data-icon="chevron-left"></span>Back to Tab</a></p>
   <h1>Privacy</h1>
-  <p class="muted">Last updated December 23, 2026</p>
+  <p class="muted">Last updated December 26, 2026</p>
 
   <p>Tab is a small app for splitting bills and keeping a restaurant guide, run privately by Antonio Concha for friends and family. This page explains, in plain words, what it keeps and who else sees it.</p>
 
@@ -47,15 +47,22 @@
     <li><strong>People you send a list to.</strong> A shared list shows restaurants, names and ratings, plus dishes, photos, prices or notes only if you choose them. It never shows phone numbers, receipts, bill totals or notes marked private. Anyone with the link can open it until you turn it off. A picture or PDF you send cannot be taken back.</li>
   </ul>
 
+  <h2>Where you are, and the map</h2>
+  <ul>
+    <li><strong>Near me.</strong> Tab asks for your location only when you tap "Near me" on the places list. Your browser works out where you are, and the distances are worked out on your phone. Tab does not save your location and does not send it to its server or to anyone else. It is forgotten when you leave the page.</li>
+    <li><strong>The map.</strong> The map page starts as a plain list. Only after you tap "Show map" does your phone load map pictures from OpenStreetMap. OpenStreetMap then sees your internet address, your browser type, that the request came from Tab, and which part of the map you look at. It does not get your name, your list or your ratings. Your phone remembers the choice until you sign out, and you can turn the map off again on that page.</li>
+  </ul>
+
   <h2>Cookies and tracking</h2>
   <p>Tab has no analytics, no advertising and no tracking of any kind, so there is nothing to opt in or out of and no cookie banner. Tab sets no cookies of its own. When a photo or receipt loads, the storage service we use (Supabase, through Cloudflare) may set one short-lived security cookie that tells people from bots. It is needed to deliver the photo and is not used to follow you. Your browser keeps a small note (local storage) so you stay signed in on this device, and a copy of the screens and guide photos you saw last, so Tab opens quickly. Signing out removes them, except for the random browser number and your light or dark setting.</p>
-  <p>Fonts and code libraries are served from Tab's own address, so opening the app does not contact any font or code service.</p>
+  <p>Fonts and code libraries are served from Tab's own address, so opening the app does not contact any font or code service. Map pictures come from OpenStreetMap, and only if you turn the map on.</p>
 
   <h2>Services Tab relies on</h2>
   <ul>
     <li><strong>Vercel</strong> hosts the app.</li>
     <li><strong>Supabase</strong> stores the data, receipts and photos and sends live updates between the people on a bill.</li>
     <li><strong>Anthropic (Claude)</strong> reads a receipt photo, or a description you type, to list the items, only when you ask Tab to do that.</li>
+    <li><strong>OpenStreetMap</strong> supplies the map pictures, only after you tap "Show map". Its <a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">privacy policy</a> applies to them. The positions of the restaurants on the shared list were looked up there once, ahead of time.</li>
     <li>Exchange rates come from the Frankfurter service, fetched by Tab's own server. Nothing about you is sent.</li>
   </ul>
   <p>Payment buttons open Venmo, Cash App or PayPal only when you tap them. From that point their own privacy terms apply.</p>

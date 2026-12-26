@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Map - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/map.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script src="/js/geo.js"></script>
+<script>
+// Been there and Want to try, as a list and on a map. The map library is Tab's own copy; the map pictures come from
+// OpenStreetMap, so neither is loaded until the person taps "Show map" (remembered on this device, js/geo.js).
+(async () => {
+  if (!Auth.requireAuth()) return;
+  mountNav('guide');
+  const app = document.getElementById('app'), { $, $$ } = G, calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const where = G.params.get('city') ? { city_id: G.params.get('city') } : {}, was = Api.kept('guide_home', where), pair = Api.kept('partner_get', {});
+  let home = { data: was };
+  if (was?.city && pair) { G.setPeople(pair); G.people(); } else [home] = await Promise.all([Api.call('guide_home', where), G.people()]);
+  if (home.error) return G.fail(app, home.error, () => location.reload());
+  if (!home.data.city) return location.replace('/guide');
+  const city = home.data.city;
+  let places = [], show = '', allowed = Geo.mapAllowed(), map = null, layer = null, picked = null;
+
+  document.title = 'Map of ' + city.name + ' - Tab';
+  app.innerHTML = '<header class="top">' + G.back('/places?city=' + city.id, 'Back to places') + '</header>' +
+    '<main class="g-main"><div><h1 class="title ' + (city.name.length > 12 ? 'long' : '') + '">' + escHtml(city.name) + '</h1><p class="muted">Where you have been, and where you want to go.</p></div>' +
+    '<div class="segmented" role="group" aria-label="Show">' + [['', 'All', ''], ['been', 'Been there', '<span class="map-key"></span>'], ['want', 'Want to try', '<span class="map-key want-key"></span>']].map(([v, l, key]) => '<button type="button" data-show="' + v + '" aria-pressed="' + (v === '') + '" style="white-space:nowrap">' + key + l + '</button>').join('') + '</div>' +
+    '<div class="stack" data-map hidden></div><div class="stack" style="gap:22px" data-rows>' + G.skeleton(4) + '</div></main>';
+
+  const isBeen = p => p.visits_count > 0, isWant = p => p.want?.me || p.want?.partner;
+  const shown = () => places.filter(p => show === 'been' ? isBeen(p) : show === 'want' ? isWant(p) && !isBeen(p) : isBeen(p) || isWant(p));
+
+  // ── The list ──────────────────────────────────────────────
+  function list() {
+    const rows = shown(), box = $('[data-rows]'), part = (title, some) => some.length ? '<h2>' + title + '</h2>' + some.map(p => G.placeRow(p)).join('') : '';
+    box.innerHTML = rows.length ? part('Been there', rows.filter(isBeen)) + part('Want to try', rows.filter(p => !isBeen(p)))
+      : '<div class="blank"><h2>Nothing here yet</h2><p class="muted">' + (show === 'been' ? 'Log a visit and it shows up here.' : show === 'want' ? 'Tap the bookmark on a place to keep it here.' : 'Log a visit, or bookmark a place you want to try.') + '</p><a class="pill" href="/places?city=' + escHtml(city.id) + '">Browse places</a></div>';
+  }
+
+  // ── The map ───────────────────────────────────────────────
+  function mapPart() {
+    const box = $('[data-map]');
+    if (map) { map.remove(); map = layer = picked = null; }
+    box.hidden = false;
+    if (!allowed) {
+      box.innerHTML = '<section class="map-ask">' + icon('map', 170) + '<h2>Show the map</h2><p>Map pictures load from OpenStreetMap, which will see your internet address and which part of the map you look at.</p><p class="small muted">Nothing loads until you tap the button. Your phone remembers the choice, and you can turn the map off again here.</p><button type="button" class="pill" data-map-on>' + icon('map', 20) + 'Show map</button></section>';
+      return;
+    }
+    box.innerHTML = '<div class="map-box"><div id="map" role="region" aria-label="Map of ' + escHtml(city.name) + '"></div><div class="map-card" data-card hidden></div></div><div class="map-foot"><p class="small muted" data-map-note role="status"></p><button type="button" class="link" data-map-off>' + icon('eye-off', 18) + 'Turn the map off</button></div>';
+    openMap();
+  }
+  let lib = null;
+  function leaflet() {
+    const add = (tag, attrs) => new Promise((ok, no) => { const el = Object.assign(document.createElement(tag), attrs); el.onload = ok; el.onerror = () => { el.remove(); no(new Error('The map did not load')); }; document.head.appendChild(el); });
+    return lib ||= Promise.all([add('link', { rel: 'stylesheet', href: '/js/vendor/leaflet-1.9.4.css' }), add('script', { src: '/js/vendor/leaflet-1.9.4.js' })]).catch(e => { lib = null; throw e; });
+  }
+  async function openMap() {
+    const el = $('#map');
+    try { await leaflet(); } catch { if (el.isConnected) $('[data-map-note]').textContent = 'The map did not load. Check your connection and open this page again.'; return; }
+    if (!el.isConnected || !allowed || map) return; // turned off meanwhile
+    const move = !calm.matches;
+    map = L.map(el, { zoomControl: false, scrollWheelZoom: false, zoomAnimation: move, fadeAnimation: move, markerZoomAnimation: move, inertia: move });
+    map.attributionControl.setPrefix(false);
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Closer', zoomOutTitle: 'Further away' }).addTo(map);
+    let bad = 0;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' })
+      .on('tileerror', () => { if (++bad === 4) note('Some map pictures are not loading. The pins and the list still work.'); }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    map.on('click', () => card(null)).on('focus', () => map.scrollWheelZoom.enable()).on('blur', () => map.scrollWheelZoom.disable());
+    drawPins(true);
+  }
+  const note = m => { const n = $('[data-map-note]'); if (n) n.textContent = m; };
+  function drawPins(fit = false) {
+    if (!map) return;
+    const rows = shown(), pins = Geo.pins(rows), on = new Set(pins.map(x => x.place.id)), off = rows.filter(p => !on.has(p.id)).length;
+    layer.clearLayers(); card(null);
+    if (fit) { // first of all: Leaflet has no pins to show before it has a place to show
+      if (pins.length) map.fitBounds(L.latLngBounds(pins.map(x => [x.lat, x.lng])), { paddingTopLeft: [34, 60], paddingBottomRight: [60, 40], maxZoom: 15, animate: false });
+      else map.setView([28.5384, -81.3789], 3, { animate: false }); // nothing to centre on
+    }
+    pins.forEach((x, n) => {
+      const score = x.place.scores?.me, been = x.kind === 'been';
+      const face = been ? score != null ? String(Number(score)) : icon('utensils', 18) : icon('bookmark', 16);
+      const words = [x.place.name, x.where, been ? score != null ? 'your score ' + score : 'been there' : 'want to try'].filter(Boolean).join(', ');
+      const m = L.marker([x.lat, x.lng], { title: x.place.name, riseOnHover: true, zIndexOffset: been ? 400 : 0, icon: L.divIcon({ className: 'pin ' + (fit ? 'fresh ' : '') + (been ? 'been' : 'want-pin'), html: '<i style="--n:' + Math.min(n, 14) + '">' + face + '</i>', iconSize: [44, 48], iconAnchor: [22 - x.slot * 34, 46] }) }).addTo(layer);
+      m.getElement().setAttribute('aria-label', words);
+      m.on('click', () => card(x, m));
+    });
+    note(!pins.length && rows.length ? 'None of these places has a spot on the map yet.' : off ? (off === 1 ? 'One place has' : off + ' places have') + ' no spot on the map yet. ' + (off === 1 ? 'It is' : 'They are') + ' in the list below.' : '');
+  }
+  // The small card for a pin. x = one of Geo.pins, or null to close it.
+  function card(x, marker) {
+    const box = $('[data-card]'); if (!box) return;
+    picked?.getElement()?.classList.remove('on'); picked = x ? marker : null;
+    if (!x) { box.hidden = true; box.innerHTML = ''; return; }
+    marker.getElement().classList.add('on');
+    const p = x.place, about = [p.cuisine, x.where || p.neighborhood, p.price_level && '$'.repeat(p.price_level)].filter(Boolean).join(', ');
+    box.innerHTML = '<a href="/place/' + encodeURIComponent(p.id) + '">' + photoTile(p.photo_url, p.name) + '<span class="row-body"><span class="row-name">' + escHtml(p.name) + '</span><span class="small muted">' + escHtml(about) + '</span>' + (G.scores(p.scores) || '<span class="row-award">' + (x.kind === 'want' ? 'Want to try' : 'Been there') + '</span>') + '</span></a><button type="button" class="round" data-card-close aria-label="Close">' + icon('x', 20) + '</button>';
+    box.hidden = false; box.classList.remove('fresh'); void box.offsetWidth; box.classList.add('fresh');
+    // Keep the pin above the card.
+    const at = map.latLngToContainerPoint(marker.getLatLng()), room = box.offsetTop - 16;
+    if (at.y > room || at.y < 60) map.panBy([0, at.y - room / 1.6], { animate: !calm.matches });
+  }
+
+  app.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const d = b.dataset;
+    if ('show' in d) { show = d.show; $$('[data-show]').forEach(x => x.setAttribute('aria-pressed', x === b)); list(); drawPins(true); }
+    else if ('mapOn' in d) { Geo.allowMap(true); allowed = true; mapPart(); $('[data-map-off]').focus({ preventScroll: true }); }
+    else if ('mapOff' in d) { Geo.allowMap(false); allowed = false; mapPart(); $('[data-map-on]').focus({ preventScroll: true }); showToast('The map is off'); }
+    else if ('cardClose' in d) { const el = picked?.getElement(); card(null); el?.focus({ preventScroll: true }); }
+  });
+  app.addEventListener('keydown', e => { if (e.key === 'Escape' && picked) { const el = picked.getElement(); card(null); el?.focus({ preventScroll: true }); } });
+  G.wireWants(app, (id, want) => { const p = places.find(x => x.id === id); if (p) { p.want.me = want; drawPins(); } });
+
+  const load = Api.feed(([d]) => { places = d.rows; list(); if (!places.some(p => isBeen(p) || isWant(p))) $('[data-map]').hidden = true; else if ($('[data-map]').hidden) mapPart(); else drawPins(); });
+  const open = async () => { const error = await load([['places_search', { city_id: city.id, all: true }]]); if (error) G.fail(app, error, () => location.reload()); };
+  addEventListener('pageshow', e => { if (e.persisted) open(); });
+  open();
+})();
+</script>
+<i id="page-end" hidden></i>
+</body>
+</html>

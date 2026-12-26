@@ -1,5 +1,6 @@
 // LOCAL TESTS ONLY - sample people, a bill and a group. Alex (555) 010-0001 and Sam (555) 010-0002.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { opaqueId } from '../../lib/tab/core.js';
 
 export async function seed(be) {
@@ -55,6 +56,11 @@ async function seedGuide(be) {
   await be.sql(`update tab.restaurants set address = '3201 Corrine Dr, Orlando, FL 32803' where id = $1`, [R.Domu]);
   await be.sql(`insert into tab.restaurant_locations (restaurant_id, name, address, phone, is_seed) values ($1, 'Lake Nona', '100 Sample St, Orlando, FL 32827', '(407) 555-0100', true) on conflict do nothing`, [R.Domu]);
   await be.sql(`insert into tab.restaurant_locations (restaurant_id, name, address, created_by) values ($1, 'Thornton Park', '200 Sample Blvd, Orlando, FL 32801', $2)`, [R.Domu, A]);
+  // Real coordinates of the shared list (scripts/geocode.mjs), so distances and the map have something to show.
+  const { toSql } = await import('../geocode.mjs');
+  await be.pg.exec(toSql(JSON.parse(fs.readFileSync(new URL('../data/place-coords.json', import.meta.url), 'utf8'))));
+  await be.sql(`update tab.restaurants set lat = 28.5527, lng = -81.3681 where id = $1`, [R.Kaya]); // roughly, for the sample only
+  await be.sql(`update tab.restaurant_locations set lat = 28.3772, lng = -81.2472 where restaurant_id = $1 and name = 'Lake Nona'`, [R.Domu]);
   R.Lola = (await one(`insert into tab.restaurants (city_id, name, cuisine, neighborhood, price_level, created_by) values ($1, 'Lola''s back porch', 'Supper club', 'College Park', 2, $2) returning id`, [orlando, A])).id;
   await be.sql(`insert into tab.wants (phone, restaurant_id) values ($1, $3), ($2, $3), ($1, $4), ($2, $5), ($1, $6)`, [A, S, R.Sorekara, R.Kadence, R['Papa Llama'], R.Capa]);
 

@@ -70,6 +70,7 @@ const Auth = (() => {
 
   // Copies of screens and photos kept on this device (js/api.js, lib/sw-template.js).
   function forgetCopies() {
+    drop('tab_map'); // the choice to load the map (js/geo.js) is this person's, not the next one's
     try { Object.keys(localStorage).filter(k => k.startsWith('tab_kept:')).forEach(drop); } catch { /* ignore */ }
     if (window.caches) caches.delete('tab-photos').catch(() => {});
   }
