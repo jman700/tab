@@ -55,6 +55,11 @@ async function seedGuide(be) {
   await be.sql(`update tab.restaurants set address = '3201 Corrine Dr, Orlando, FL 32803' where id = $1`, [R.Domu]);
   await be.sql(`insert into tab.restaurant_locations (restaurant_id, name, address, phone, is_seed) values ($1, 'Lake Nona', '100 Sample St, Orlando, FL 32827', '(407) 555-0100', true) on conflict do nothing`, [R.Domu]);
   await be.sql(`insert into tab.restaurant_locations (restaurant_id, name, address, created_by) values ($1, 'Thornton Park', '200 Sample Blvd, Orlando, FL 32801', $2)`, [R.Domu, A]);
+  // Links on the restaurant page (sample addresses, not real booking pages).
+  await be.sql(`update tab.restaurants set booking_url = 'https://www.opentable.com/r/sample-kaya', menu_url = 'https://example.com/kaya/menu', instagram = 'sample.kaya', phone = coalesce(phone, '(407) 555-0111'), website = coalesce(website, 'https://example.com/kaya'), address = coalesce(address, '618 Sample Ave, Orlando, FL 32803') where id = $1`, [R.Kaya]);
+  await be.sql(`update tab.restaurants set booking_url = 'https://resy.com/cities/orl/venues/sample-domu', instagram = 'sample.domu' where id = $1`, [R.Domu]);
+  await be.sql(`update tab.restaurant_locations set booking_url = 'https://www.exploretock.com/sample-domu-lake-nona' where restaurant_id = $1 and name = 'Lake Nona'`, [R.Domu]);
+  await be.sql(`update tab.restaurants set booking_url = 'https://example.com/zaru/book' where id = $1`, [R.Zaru]);
   R.Lola = (await one(`insert into tab.restaurants (city_id, name, cuisine, neighborhood, price_level, created_by) values ($1, 'Lola''s back porch', 'Supper club', 'College Park', 2, $2) returning id`, [orlando, A])).id;
   await be.sql(`insert into tab.wants (phone, restaurant_id) values ($1, $3), ($2, $3), ($1, $4), ($2, $5), ($1, $6)`, [A, S, R.Sorekara, R.Kadence, R['Papa Llama'], R.Capa]);
 
