@@ -42,3 +42,7 @@ sheet and the payment buttons on a real phone.
 - Contact Picker is not available on iOS (Apple limitation).
 - COP, CLP, PEN, ARS and AED have no published exchange rate, so those bills stay in their own currency.
 - Not tried on a real phone yet: the share sheet, "Text it", payment apps opening.
+
+## 2026-12-26: usability pass (whole app)
+Three testers used every screen on local sample data; about 90 findings, most fixed in one commit. Highlights: visit totals now count dish prices, decimal commas, empty visit asks first, "Visit saved" messages, back returns to the list you came from with filters kept in the address, the chosen city is remembered per phone, a first added city keeps the starting city, Forgot PIN routes accounts with no PIN to the right step, "Confirm" hidden while passing the phone, zero-total bills refused, "Bill saved, send the link" card, Remind carries the number, map pins group into count circles, share buttons lock while the preview updates, planned nights: "How was it?" with "Didn't go", past times refused.
+Left open (need a decision or a schema change): guests cannot mark "I paid"; no "split what is left with everyone"; a place you added cannot be deleted; white text on the gold buttons is about 3.2:1 contrast; group.html Remind has no recipient; review top favorite only looks at the server's top five (lib/tab/guide/stats.js); signed-out "save this list" lands on a plain sign-in page.

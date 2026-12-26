@@ -87,7 +87,7 @@
       '<div class="home-top"><button type="button" class="city" data-city aria-label="' + escHtml(c.name) + ', change city">' + icon('map-pin', 18) + '<span>' + escHtml(c.name) + '</span>' + icon('chevron-down', 18) + '</button>' +
       '<span class="home-day">' + now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '</span></div>' +
       '<h1 class="' + (me.length > 9 ? 'long' : '') + '">' + hello(h) + (me ? ',<br>' + escHtml(me) + '.' : '.') + '</h1><p class="home-ask">' + ask(h) + '</p>' +
-      '<a class="home-search" href="/places?city=' + c.id + '">' + icon('search', 20) + '<span>' + (all ? 'Search ' + G.plural(all, 'place') + ' in ' + escHtml(c.name) : 'Search or add a place') + '</span></a></div></header>';
+      '<a class="home-search" href="/places?city=' + c.id + '&find=1">' + icon('search', 20) + '<span>' + (all ? 'Search ' + G.plural(all, 'place') + ' in ' + escHtml(c.name) : 'Search or add a place') + '</span></a></div></header>';
 
     const menu = '<nav class="menu' + (arrived ? '' : ' home-new') + '" aria-label="Everything in Tab">' +
       part('Tonight', ['<span data-extra="tonight" style="display:contents">' + tonightRows(c) + '</span>']) +
@@ -108,7 +108,7 @@
     app.innerHTML = hero + '<main class="g-main roomy">' + menu +
       (been.length ? rail('Lately', '<a class="link" href="/places?city=' + c.id + '&status=been">See all ' + been.length + '</a>', been.slice(0, 8).map(p => card(p, G.about(p, true)))) : '') +
       '<div data-extra="again" style="display:contents"></div>' +
-      (want.length ? rail('Want to try', '<a class="link" href="/places?city=' + c.id + '&status=want">See all ' + want.length + '</a>', want.slice(0, 8).map(p => card(p, G.about(p, true)))) : '') +
+      (want.length ? rail('Want to try', '<a class="link" href="/places?city=' + c.id + '&status=want">See all ' + want.length + '</a>', want.slice(0, 8).map(p => card(p, names.partner && p.want?.partner ? (p.want?.me ? 'Both of you saved it' : names.partner + ' saved it') : G.about(p, true)))) : '') +
       (gaps.length ? '<section class="stack" style="gap:22px"><div><h2>Where you two disagree</h2><p class="small muted" style="margin-top:4px">Biggest gaps first</p></div>' + gaps.slice(0, showAllGaps ? 99 : 3).map(gapRow).join('') +
         (gaps.length > 3 ? '<button type="button" class="link" data-gaps>' + (showAllGaps ? 'Show fewer' : 'Show all ' + gaps.length) + '</button>' : '') + '</section>' : '') +
       partnerCard + '</main>';
@@ -146,7 +146,7 @@
     if (e.target.closest('[data-gaps]')) { showAllGaps = !showAllGaps; draw(); $('[data-gaps]').focus(); }
     if (e.target.closest('[data-city]')) {
       const id = await G.citySheet(H.city?.id);
-      if (id) { history.replaceState(null, '', '/guide?city=' + id); T = null; await load(id); loadTonight(); $('[data-city]')?.focus(); scrollTo(0, 0); }
+      if (id) { G.setCity(id); history.replaceState(null, '', '/guide?city=' + id); T = null; await load(id); loadTonight(); $('[data-city]')?.focus(); scrollTo(0, 0); }
     }
   });
   G.wireWants(app, (id, want) => { if (!want) load(H.city.id); });

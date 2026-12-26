@@ -71,9 +71,9 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
     if (!F) { try { F = JSON.parse(localStorage.getItem(KEY + cityId)); } catch { /* damaged */ } F = { cuisine: [], price: [], area: [], ...F }; }
     return F;
   }
-  const options = k => [...new Set(D.picks.flatMap(KINDS[k].of))].sort((a, b) => typeof a === 'number' ? a - b : a.localeCompare(b));
-  // Something chosen on another night that is not in the list tonight does not count.
-  const chosen = k => { const o = options(k); return filters()[k].filter(v => o.includes(v)); };
+  // What was chosen stays on the list even when nothing has it any more tonight, so it can be seen and taken off.
+  const options = k => [...new Set([...D.picks.flatMap(KINDS[k].of), ...filters()[k]])].sort((a, b) => typeof a === 'number' ? a - b : a.localeCompare(b));
+  const chosen = k => filters()[k];
   const fits = (x, skip) => Object.keys(KINDS).every(k => { const c = k === skip ? [] : chosen(k); return !c.length || KINDS[k].of(x).some(v => c.includes(v)); });
   const list = () => D.picks.filter(x => fits(x));
   function setFilter(k, v) { filters()[k] = v; try { localStorage.setItem(KEY + cityId, JSON.stringify(F)); } catch { /* works until the page is closed */ } }
@@ -110,19 +110,27 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
   const spot = c => c.locations.find(l => l.id === c.location) || (c.locations.length === 1 ? c.locations[0] : null);
   const event = c => ({ id: c.id, name: c.name, address: spot(c)?.address, day: c.planned_on, time: c.planned_time, url: location.origin + '/place/' + c.id });
   const logUrl = c => '/log?place=' + encodeURIComponent(c.id) + '&on=' + c.planned_on + (c.location ? '&at=' + encodeURIComponent(c.location) : '');
+  // The time to offer for a day: 7 PM, or the next full hour when that has passed. Empty when the day is all but over.
+  function hourFor(day) {
+    const h = new Date().getHours();
+    return day !== G.today() || h < 19 ? '19:00' : h < 23 ? h + 1 + ':00' : '';
+  }
+  const tooLate = () => new Date().getHours() >= 22;
+  const nowClock = () => { const d = new Date(); return [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':'); };
 
   // ── Drawing ───────────────────────────────────────────────
   function ticket(c) {
-    const d = G.day(c.planned_on), old = past(c), when = [old ? 'Did you go?' : dayWord(c.planned_on), !old && c.planned_time && clock(c.planned_time)].filter(Boolean).join(', ');
-    const at = !old && c.locations.length > 1 && spot(c)?.name;
-    return '<article class="ticket"><button type="button" class="ticket-main" data-ticket="' + escHtml(c.id) + '" aria-label="' + escHtml(c.name + ', ' + G.date(c.planned_on) + (old ? '' : ', ' + when)) + '"><span class="ticket-day">' + d.toLocaleDateString('en-US', { month: 'short' }) + '<b>' + d.getDate() + '</b></span><span class="ticket-tx"><b>' + escHtml(c.name) + '</b><span>' + escHtml(when) + '</span>' + (at ? '<span>' + escHtml(at) + '</span>' : '') + '</span></button>' +
-      (old ? '<a class="ticket-go" href="' + escHtml(logUrl(c)) + '">Log this<br>visit</a>' : '<button type="button" class="ticket-go" data-cal="' + escHtml(c.id) + '" aria-label="Add ' + escHtml(c.name) + ' to your calendar">' + icon('calendar-plus', 22) + '</button>') + '</article>';
+    const d = G.day(c.planned_on), old = past(c), when = [old ? d.toLocaleDateString('en-US', { weekday: 'long' }) : dayWord(c.planned_on), c.planned_time && clock(c.planned_time)].filter(Boolean).join(', ');
+    const at = c.locations.length > 1 && spot(c)?.name;
+    return '<article class="ticket' + (old ? ' was' : '') + '"><button type="button" class="ticket-main" data-ticket="' + escHtml(c.id) + '" aria-label="' + escHtml(c.name + ', ' + G.date(c.planned_on) + ', ' + when) + '"><span class="ticket-day">' + d.toLocaleDateString('en-US', { month: 'short' }) + '<b>' + d.getDate() + '</b></span><span class="ticket-tx"><b>' + escHtml(c.name) + '</b><span>' + escHtml(when) + '</span>' + (at ? '<span>' + escHtml(at) + '</span>' : '') + '</span></button>' +
+      (old ? '<div class="ticket-did"><a class="pill" href="' + escHtml(logUrl(c)) + '">Log this visit</a><button type="button" class="pill plain" data-missed="' + escHtml(c.id) + '" aria-label="Didn\'t go to ' + escHtml(c.name) + '">Didn\'t go</button></div>' : '<button type="button" class="ticket-go" data-cal="' + escHtml(c.id) + '" aria-label="Add ' + escHtml(c.name) + ' to your calendar">' + icon('calendar-plus', 22) + '</button>') + '</article>';
   }
   function topRow() {
-    const next = D.coming.filter(c => !past(c)), old = D.coming.filter(past).reverse(), all = [...next, ...old];
+    const next = D.coming.filter(c => !past(c)), old = D.coming.filter(past).reverse();
+    const part = (title, some) => some.length ? '<section class="coming" aria-label="' + title + '"><b>' + title + '</b><div class="tickets ' + (some.length > 1 ? 'many' : '') + '" data-strip="' + title + '">' + some.map(ticket).join('') + '</div></section>' : '';
     const kinds = Object.keys(KINDS).filter(k => options(k).length > 1 || chosen(k).length);
     return G.back(home(), 'Back to guide') + (kinds.length ? '<div class="chips" role="group" aria-label="Filters">' + kinds.map(chip).join('') + '</div>' : '') +
-      (all.length ? '<section class="coming" aria-label="Planned nights"><b>' + (next.length ? 'Coming up' : 'How was it?') + '</b><div class="tickets ' + (all.length > 1 ? 'many' : '') + '">' + all.map(ticket).join('') + '</div></section>' : '');
+      part('How was it?', old) + part('Coming up', next);
   }
   function vetoRow() {
     if (!names.partner) return '';
@@ -132,7 +140,7 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
     return said.length ? '<div class="veto-said">' + said.join('') + '</div>' : '';
   }
   function draw() {
-    const all = list(), hold = $('.tickets')?.scrollLeft || 0;
+    const all = list(), hold = $$('[data-strip]').map(x => [x.dataset.strip, x.scrollLeft]);
     const i = all.findIndex(x => x.place.id === now);
     if (i >= 0) turn = i; else if (turn >= all.length) turn = 0; // gone: the one after it takes its place
     const x = all[turn];
@@ -150,20 +158,19 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
           '<div class="btns"><button type="button" class="pill" data-plan>' + icon('calendar-plus', 20) + 'Plan it</button>' + (all.length > 1 ? '<button type="button" class="pill ' + (p.photo_url ? 'on-photo' : 'plain') + '" data-next>' + icon('shuffle', 20) + 'Another</button>' : '') + '</div>' +
           '<div class="minor"><a class="link" href="/place/' + encodeURIComponent(p.id) + '">See the place' + icon('arrow-right', 17) + '</a>' + (names.partner && !D.veto.me ? '<button type="button" class="link" data-veto>' + icon('ban', 17) + 'Use my veto</button>' : '') + '</div>' + vetoRow() }) + '</main>';
     }
-    const strip = $('.tickets'); if (strip) strip.scrollLeft = hold;
+    for (const [title, left] of hold) { const strip = $('[data-strip="' + title + '"]'); if (strip) strip.scrollLeft = left; }
   }
   function show(i) { turn = i; now = list()[i]?.place.id ?? null; draw(); Motion.show($('.hero')); }
 
   // ── The veto ──────────────────────────────────────────────
   async function veto() {
-    const id = now, name = list()[turn].place.name;
+    const id = now;
     $('.hero').insertAdjacentHTML('beforeend', '<span class="stamp" aria-hidden="true">Vetoed</span>');
     const [{ error }] = await Promise.all([Api.call('tonight_veto', { night: D.night, id }), new Promise(r => setTimeout(r, calm() ? 0 : 780))]);
     $('.stamp')?.remove();
     await load(); // the next one moves up by itself
     if (error) return showToast(G.errText(error), 'error');
     Motion.show($('.hero'));
-    showToast(name + ' is out for tonight');
     ($('[data-unveto]') || $('[data-plan]'))?.focus({ preventScroll: true });
   }
 
@@ -171,41 +178,56 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
   // Resolves to { on, time, location }, { remove: true }, or undefined when closed.
   function planSheet(c) {
     const quick = [[G.today(), 'Today'], [plus(1), 'Tomorrow'], ...[2, 3, 4, 5, 6].map(plus).filter(d => [5, 6].includes(G.day(d).getDay())).map(d => [d, dayWord(d)])];
-    let on = c.planned_on && !past(c) ? c.planned_on : '', at = c.location ?? (c.locations.length > 1 ? null : c.locations[0]?.id ?? null);
+    const kept = !!c.planned_on && !past(c); // a night still ahead keeps its day and time; anything else starts with a suggestion
+    let on = kept ? c.planned_on : tooLate() ? plus(1) : G.today(), typed = kept, at = c.location ?? (c.locations.length > 1 ? null : c.locations[0]?.id ?? null);
     return G.sheet({
       title: c.planned_on ? 'Change the date' : 'When are you going?',
       body: '<form class="stack" style="gap:18px" novalidate><p class="muted">' + escHtml(c.name) + (names.partner ? '. ' + escHtml(names.partner) + ' sees the plan too.' : '') + '</p><div class="chips wrap" role="group" aria-label="Day">' + quick.map(([d, l]) => '<button type="button" class="g-chip" data-day="' + d + '">' + l + '</button>').join('') + '</div>' +
-        '<div class="plan-when"><div class="f"><label for="plan-on">Date</label><input class="g-input" type="date" id="plan-on" min="' + G.today() + '" max="' + plus(700) + '"></div><div class="f"><label for="plan-at">Time <i>optional</i></label><input class="g-input" type="time" id="plan-at" value="' + (c.planned_on ? c.planned_time || '' : '19:00') + '"></div></div>' +
+        '<div class="plan-when"><div class="f"><label for="plan-on">Date</label><input class="g-input" type="date" id="plan-on" min="' + G.today() + '" max="' + plus(700) + '"></div><div class="f"><label for="plan-at">Time <i>optional</i></label><input class="g-input" type="time" id="plan-at" value="' + (kept ? c.planned_time || '' : hourFor(on)) + '"></div></div>' +
         (c.locations.length > 1 ? '<div class="stack"><b style="font-weight:600" id="plan-where">Which location?</b><div class="chips wrap" role="group" aria-labelledby="plan-where">' + c.locations.map(l => '<button type="button" class="g-chip" data-loc="' + escHtml(l.id) + '">' + escHtml(l.name) + '</button>').join('') + '</div></div>' : '') +
         '<p class="f-err" role="alert" hidden></p><button class="pill wide">Save the date</button>' + (c.planned_on ? '<button type="button" class="link danger" data-rm style="align-self:center">' + icon('trash-2', 18) + 'Remove the date</button>' : '') + '</form>',
       mount: (d, close) => {
-        const day = $('#plan-on', d), err = $('.f-err', d);
+        const day = $('#plan-on', d), time = $('#plan-at', d), err = $('.f-err', d);
+        const say = (m, field) => { err.textContent = m; err.hidden = false; field.focus(); };
+        const pick = v => { on = v; err.hidden = true; if (!typed && on) time.value = hourFor(on); mark(); };
         const mark = () => { $$('[data-day]', d).forEach(b => b.setAttribute('aria-pressed', b.dataset.day === on)); $$('[data-loc]', d).forEach(b => b.setAttribute('aria-pressed', b.dataset.loc === at)); if (day.value !== on) day.value = on; };
         d.addEventListener('click', e => {
           const b = e.target.closest('button'); if (!b) return;
-          if (b.dataset.day) { on = b.dataset.day; err.hidden = true; mark(); }
+          if (b.dataset.day) pick(b.dataset.day);
           else if (b.dataset.loc) { at = at === b.dataset.loc ? null : b.dataset.loc; mark(); }
           else if ('rm' in b.dataset) close({ remove: true });
         });
-        day.addEventListener('change', () => { on = day.value; mark(); });
+        day.addEventListener('change', () => pick(day.value));
+        time.addEventListener('input', () => { typed = true; err.hidden = true; });
         $('form', d).addEventListener('submit', e => {
           e.preventDefault();
           on = day.value;
-          if (!on || on < G.today()) { err.textContent = on ? 'That day has passed. Choose a later one.' : 'Choose a day.'; err.hidden = false; return; }
-          close({ on, time: $('#plan-at', d).value.slice(0, 5) || null, location: at });
+          const t = time.value.slice(0, 5) || null, asWas = kept && on === c.planned_on && t === c.planned_time;
+          if (!on || on < G.today()) return say(on ? 'That day has passed. Choose a later one.' : 'Choose a day.', day);
+          if (t && on === G.today() && t <= nowClock() && !asWas) return say('It is already past ' + clock(t) + ' today. Choose a later time or another day.', time);
+          close({ on, time: t, location: at });
         });
         mark();
       },
     });
   }
+  // The plan belongs to both of them, so one tap is not enough to take it away.
+  async function removePlan(c, missed = false) {
+    const yes = await G.ask({ title: missed ? 'You didn\'t go?' : 'Remove this plan?', message: 'Remove the plan for ' + c.name + ' on ' + G.date(c.planned_on) + '?' + (names.partner ? ' It goes away for ' + names.partner + ' too.' : ''), yes: 'Remove plan', no: 'Keep it', danger: true });
+    if (!yes || busy) return;
+    busy = true;
+    const ok = await change('plan_clear', { id: c.id });
+    busy = false;
+    if (ok) showToast(c.been ? 'Plan removed' : 'Plan removed. ' + c.name + ' is still on Want to try.');
+  }
   async function plan(c) {
     const p = await planSheet(c);
     if (!p || busy) return;
+    if (p.remove) return removePlan(c);
     busy = true;
-    const ok = p.remove ? await change('plan_clear', { id: c.id }) : await change('plan_save', { id: c.id, ...p });
+    const ok = await change('plan_save', { id: c.id, ...p });
     busy = false;
     if (!ok) return;
-    if (p.remove) return showToast('Date removed. It is still on Want to try.');
     const saved = D?.coming.find(x => x.id === c.id);
     if (saved) details(saved, 'It is a plan');
   }
@@ -222,7 +244,7 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
     });
     if (file) setTimeout(() => URL.revokeObjectURL(file), 60000); // the phone may still be reading it
     if (next === 'change') return plan(c);
-    if (next === 'remove' && await change('plan_clear', { id: c.id })) showToast('Date removed. It is still on Want to try.');
+    if (next === 'remove') return removePlan(c);
   }
 
   app.addEventListener('click', async e => {
@@ -231,6 +253,7 @@ ICONS['calendar-plus'] ??= '<path d="M8 2v4" /><path d="M16 2v4" /><path d="M21 
     if ('next' in d) { show((turn + 1) % list().length); $('[data-next]').focus({ preventScroll: true }); }
     else if (d.filter) filterSheet(d.filter);
     else if ('clear' in d) { Object.keys(KINDS).forEach(k => setFilter(k, [])); show(0); }
+    else if (d.missed) removePlan(D.coming.find(c => c.id === d.missed), true);
     else if (d.ticket || d.cal) details(D.coming.find(c => c.id === (d.ticket || d.cal)));
     else if ('plan' in d) { const x = list()[turn]; plan({ id: x.place.id, name: x.place.name, locations: x.locations, planned_on: null, planned_time: null, location: null }); }
     else if ('veto' in d) { busy = true; try { await veto(); } finally { busy = false; } }

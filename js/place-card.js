@@ -7,7 +7,7 @@
 const PlacePicks = (() => {
   const GOOD = 8, BAD = 4;
   // dishes = place_get's list: each has the latest rating of each person. Order again = everyone who rated it gave 8 or more.
-  // Skip = either of them gave 4 or less. Best first, worst first.
+  // Skip = someone gave 4 or less and nobody gave 8 or more (a dish one of them loved is not one to skip). Best first, worst first.
   function of(dishes, partner = true) {
     const again = [], skip = [];
     for (const d of dishes || []) {
@@ -15,7 +15,7 @@ const PlacePicks = (() => {
       const said = Object.values(scores).filter(n => n != null).map(Number);
       if (!said.length) continue;
       const low = Math.min(...said), row = { name: d.name, scores, low, mean: said.reduce((a, b) => a + b, 0) / said.length };
-      if (low <= BAD) skip.push(row); else if (low >= GOOD) again.push(row);
+      if (low <= BAD) { if (Math.max(...said) < GOOD) skip.push(row); } else if (low >= GOOD) again.push(row);
     }
     again.sort((a, b) => b.mean - a.mean); skip.sort((a, b) => a.low - b.low || a.mean - b.mean);
     return { again: again.map(out), skip: skip.map(out) };

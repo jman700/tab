@@ -33,6 +33,15 @@
 .ticket-tx span { font-size: 14px; color: var(--text-2); }
 .ticket-go { flex: none; min-width: 60px; padding: 0 16px 0 10px; display: inline-flex; align-items: center; justify-content: center; font: 600 14px/1.2 var(--font-body); text-align: center; }
 .g .ticket .ticket-go { color: var(--accent-text); }
+/* A night that has passed: the ticket, and under it what became of it */
+.ticket.was { flex-wrap: wrap; }
+.ticket.was .ticket-main { flex: 1 0 100%; max-width: 100%; padding: 12px 16px 10px; }
+.ticket-did { flex: 1 0 100%; display: flex; gap: 8px; padding: 0 12px 12px; }
+.g .ticket-did .pill { min-height: 44px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+.g .ticket-did .pill.plain { background: var(--surface); border: 1px solid var(--border-strong); }
+
+/* The bottom of this page is where the veto and its "Take it back" are, so messages come in under the top buttons. */
+.tonight .toast-container { bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); }
 
 /* The pick. On a short phone the words reach the bright part of the photo, so they bring their own shade. */
 .tonight .hero:not(.hero-none) .shade::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 22%, rgba(20,12,4,.5) 58%); }

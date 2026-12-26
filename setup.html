@@ -125,6 +125,7 @@
       <input class="input" id="tip-custom-input" type="number" inputmode="decimal" min="0" step="0.01" aria-label="Tip" />
     </div>
     <p class="hint hidden" style="margin-bottom:12px;" id="tip-note"></p>
+    <div id="tip-warn" aria-live="polite"></div>
     <div class="label" style="margin:6px 0 8px;" id="split-label">Split the tip</div>
     <div class="toggle-group" role="group" aria-labelledby="split-label">
       <button type="button" class="toggle-btn" data-split="proportional">By what they ordered</button>
@@ -314,7 +315,9 @@
     dropDraft(); saving = true; location.reload();
   });
   // Photos and edits are not in the draft, so leaving would lose them.
-  window.addEventListener('beforeunload', e => { if (!saving && dirty && (editId || visitId || photos.some(p => p.file))) e.preventDefault(); });
+  const wouldLose = () => !saving && dirty && (!!editId || !!visitId || photos.some(p => p.file));
+  window.addEventListener('beforeunload', e => { if (wouldLose()) e.preventDefault(); });
+  askBeforeLeaving(wouldLose, () => { saveDraft(); saving = true; }); // iPhones never show the browser's own question
   window.addEventListener('pagehide', saveDraft);
 
   // Call after anything the person changed.
@@ -373,7 +376,12 @@
     const i = Number(b.dataset.del), [gone] = S.items.splice(i, 1);
     renderItems(); changed();
     ($('items-table').querySelector(`[data-del="${Math.min(i, S.items.length - 1)}"]`) || $('add-item-btn')).focus();
-    showToast(`${gone.name || 'Item'} removed`);
+    showToast(`${gone.name || 'Item'} removed`, '', 7000, { label: 'Undo', run: () => {
+      const at = Math.min(i, S.items.length);
+      S.items.splice(at, 0, gone);
+      renderItems(); changed();
+      $('items-table').querySelector(`[data-del="${at}"]`).focus();
+    } });
   });
   function addItem() { S.items.push(newItem()); renderItems(); changed(); itemInput(S.items.length - 1, 'name').focus(); }
   $('add-item-btn').addEventListener('click', addItem);
@@ -408,7 +416,7 @@
   $('tax-included').addEventListener('change', e => { S.taxIncluded = e.target.checked; renderTax(); changed('tax'); });
 
   // ── Tip ──────────────────────────────────────────────────
-  let tipNote = '';
+  let tipNote = '', tipWarn = '';
   function renderTip() {
     const t = S.tip;
     $$('#tip-presets .tip-btn').forEach(b => press(b, b.dataset.tip === 'custom' ? t.custom : !t.custom && t.mode === 'pct' && Number(b.dataset.tip) === t.pct));
@@ -482,6 +490,8 @@
       + (S.taxIncluded ? row('Tax', 'In the prices') : '')
       + row(t.tip > 0 ? tipLabel(t, b) : 'Tip', money(t.tip))
       + `<div class="total-row total-final"><span class="label">Total</span><span class="amount">${money(t.total)}</span></div>`);
+    const pct = Math.round(b.tip_percentage), high = b.tip_percentage > 50 ? `<div class="warn soft" style="margin-bottom:14px;">${icon('triangle-alert')}<span>That is a ${pct}% tip. Is that right?</span></div>` : '';
+    if (high !== tipWarn) setHTML('tip-warn', tipWarn = high); // only when it changes, so it is read out once
     setText('discount-note', t.discount > 0 && t.discount > t.subtotal - t.itemDiscount ? 'That is more than the items cost.' : '');
   }
 
@@ -624,6 +634,12 @@
       if (usdRate === null) await loadUsdRate();
       if (!usdRate && !keepsOldTip()) return refuse($('tip-custom-input'), `There is no dollar rate for ${S.currency} right now. Enter the tip in ${S.currency}.`);
     }
+    const total = getBillTotals(items, asBill()).total, priceBox = i => itemInput(S.items.indexOf(i), 'price');
+    // A price that was already zero on the saved bill was meant that way.
+    const bare = items.filter(i => !i.price && base?.S.items.find(o => o.id === i.id)?.price !== 0);
+    if (!(total > 0)) return refuse(bare.length ? priceBox(bare[0]) : S.discount ? $('discount-input') : priceBox(items[0]), `The total is ${money(total)}, and it has to be more than zero. Check the prices${S.discount ? ' and the discount' : ''}.`);
+    if (bare.length && !(await confirmDialog({ title: bare.length === 1 ? `${bare[0].name.trim()} has no price. Save anyway?` : `${bare.length} items have no price. Save anyway?`,
+      message: bare.length === 1 ? 'It counts as zero.' : `They count as zero: ${bare.map(i => i.name.trim()).join(', ')}.`, confirmLabel: 'Save anyway', cancelLabel: 'Go back' }))) return priceBox(bare[0])?.focus();
 
     const btn = $('publish-btn'), label = btn.textContent;
     const stop = text => { saving = false; btn.disabled = false; btn.textContent = label; if (text) showToast(text, 'error', 6000); };
@@ -672,7 +688,7 @@
     }
     if (visitId) await Api.call('visit_save', { id: visitId, bill_id: billId }); // so the guide shows this bill on the visit
     else if (!editId) dropDraft();
-    navigateTo(`/bill/${billId}`);
+    navigateTo(`/bill/${billId}${editId ? '' : '?new=1'}`); // a new bill opens with a card to send the link
   });
 
   init();

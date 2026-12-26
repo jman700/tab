@@ -82,10 +82,10 @@ test('booking providers and iPads are recognised', () => {
 
 test('order again and skip next time', () => {
   const d = (name, me, partner) => ({ name, rating: { me: me == null ? null : { score: me }, partner: partner == null ? null : { score: partner } } });
-  const list = [d('Both', 8, 8), d('Only me', 9), d('Only them', null, 10), d('Split', 9, 4), d('Fine', 9, 7), d('Zero', 0), d('Unrated')];
+  const list = [d('Both', 8, 8), d('Only me', 9), d('Only them', null, 10), d('Split', 9, 4), d('Meh', 6, 4), d('Fine', 9, 7), d('Zero', 0), d('Unrated')];
   const names = r => [r.again.map(x => x.name), r.skip.map(x => x.name)];
-  assert.deepEqual(names(PlacePicks.of(list)), [['Only them', 'Only me', 'Both'], ['Zero', 'Split']]);
-  assert.deepEqual(PlacePicks.of(list).skip[1].scores, { me: 9, partner: 4 });
+  assert.deepEqual(names(PlacePicks.of(list)), [['Only them', 'Only me', 'Both'], ['Zero', 'Meh']]); // Split: one of them loved it, so it is not one to skip
+  assert.deepEqual(PlacePicks.of(list).skip[1].scores, { me: 6, partner: 4 });
   assert.deepEqual(names(PlacePicks.of(list, false)), [['Only me', 'Split', 'Fine', 'Both'], ['Zero']]);
   assert.deepEqual(PlacePicks.of([]), { again: [], skip: [] });
 });

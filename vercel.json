@@ -17,6 +17,18 @@
       "destination": "/setup.html"
     },
     {
+      "source": "/profile",
+      "destination": "/profile.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/dashboard.html"
+    },
+    {
       "source": "/privacy",
       "destination": "/privacy.html"
     },

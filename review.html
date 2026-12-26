@@ -32,7 +32,7 @@
   let year = Number.isInteger(asked) && asked > 1900 && asked < 2200 ? asked : thisYear;
   let D = null, at = -1, spent = false, pic = null; // pic = { url, file } of the summary picture
 
-  const newFeed = () => Api.feed(([data]) => { D = data; I.setNames(D); draw(); });
+  const newFeed = () => Api.feed(([data]) => { D = { ...data, top_places: I.sharedFirst(data.top_places) }; I.setNames(D); draw(); });
   let feed = newFeed();
   async function load() {
     const mine = feed, loading = feed([['review_get', { year }]]);
@@ -57,7 +57,7 @@
     const d = D, out = [], star = d.top_places.find(p => p.photo_url)?.photo_url, soFar = year === thisYear && new Date().getMonth() < 11;
     out.push(panel('Cover', 'low', '<p class="lead"><b>' + escHtml(I.pair(d)) + '</b></p><h1>' + year + '</h1><p class="lead">' + (us() ? 'Your year at the table, together' : 'Your year at the table') + (soFar ? ', so far' : '') + '</p>', star));
     const line = (n, text) => '<div>' + count(n) + '<span>' + text + '</span></div>';
-    out.push(panel('How often', '', '<h2>You ate out</h2><div class="rv-counts">' + line(d.visits, d.visits === 1 ? 'time' : 'times') + line(d.places, d.places === 1 ? 'different place' : 'different places') +
+    out.push(panel('How often', '', '<h2>' + (us() ? 'You two ate out' : 'You ate out') + '</h2><div class="rv-counts">' + line(d.visits, d.visits === 1 ? 'time' : 'times') + line(d.places, d.places === 1 ? 'different place' : 'different places') +
       (d.new_places ? line(d.new_places, 'new to you') : '') + (d.date_nights ? line(d.date_nights, d.date_nights === 1 ? 'date night' : 'date nights') : '') + '</div>'));
     if (d.top_places.length) out.push(ranked('Your favorite restaurants', d.top_places, 'plain'));
     if (d.top_dishes.length) out.push(ranked('The dishes to remember', d.top_dishes, 'cool'));

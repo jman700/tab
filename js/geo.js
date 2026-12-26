@@ -31,7 +31,7 @@ const Geo = (() => {
     return new Promise((ok, no) => {
       if (!geo) return no(new Error('This browser cannot tell where you are.'));
       geo.getCurrentPosition(r => ok({ lat: r.coords.latitude, lng: r.coords.longitude }),
-        e => no(new Error(e.code === 1 ? 'Location is off for Tab. Allow it in your browser settings, then tap Near me again.' : 'We could not find where you are. Try again in a moment.')),
+        e => no(new Error(e.code === 1 ? 'Location is off for Tab. Allow it in your browser settings, then try again.' : 'We could not find where you are. Try again in a moment.')),
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
     });
   }
@@ -60,20 +60,59 @@ const Geo = (() => {
   const mapAllowed = () => { try { return localStorage.getItem(KEY) === 'yes'; } catch { return false; } };
   const allowMap = on => { try { if (on) localStorage.setItem(KEY, 'yes'); else localStorage.removeItem(KEY); } catch { /* private mode: asked again next time */ } };
   // One pin for each place the pair has been to (where they were) and each location of a place they want to try.
-  // Pins at the same door stand next to each other: slot runs from -1 to 1 and up, 0 when alone.
   function pins(places) {
     const out = [];
     for (const p of places) {
       const kind = p.visits_count ? 'been' : p.want?.me || p.want?.partner ? 'want' : null, all = spots(p);
       if (!kind || !all.length) continue;
       const went = all.filter(s => s.been);
-      for (const s of kind === 'want' ? all : went.length ? went : all.slice(0, 1)) out.push({ kind, place: p, lat: s.lat, lng: s.lng, where: s.name || null, slot: 0 });
+      for (const s of kind === 'want' ? all : went.length ? went : all.slice(0, 1)) out.push({ kind, place: p, lat: s.lat, lng: s.lng, where: s.name || null });
     }
-    const doors = new Map();
-    for (const x of out) { const k = x.lat.toFixed(4) + x.lng.toFixed(4); doors.set(k, [...(doors.get(k) || []), x]); }
-    for (const same of doors.values()) same.forEach((x, i) => { x.slot = i - (same.length - 1) / 2; });
     return out;
   }
+  // Points { x, y } on the screen that would cover each other, as lists. Two groups whose middles are closer than size become one.
+  function group(points, size) {
+    let all = points.map(p => ({ x: p.x, y: p.y, of: [p] }));
+    for (let again = true; again;) {
+      again = false;
+      const next = [];
+      for (const g of all) {
+        const near = next.find(o => Math.abs(o.x - g.x) < size && Math.abs(o.y - g.y) < size);
+        if (!near) { next.push(g); continue; }
+        const a = near.of.length, b = g.of.length;
+        near.x = (near.x * a + g.x * b) / (a + b); near.y = (near.y * a + g.y * b) / (a + b); near.of.push(...g.of); again = true;
+      }
+      all = next;
+    }
+    return all;
+  }
+  // As close as the map goes, nothing is left to zoom into: points are nudged apart instead, until none covers another.
+  // Returns { dx, dy } for each point. Points at the same door end up side by side.
+  function apart(points, size) {
+    const at = points.map(p => ({ x: p.x, y: p.y }));
+    for (let round = 0, moved = true; moved && round < 200; round++) {
+      moved = false;
+      for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+        const a = at[i], b = at[j], dx = b.x - a.x, dy = b.y - a.y, ox = size - Math.abs(dx), oy = size - Math.abs(dy);
+        if (ox < .5 || oy < .5) continue;
+        moved = true;
+        if (ox <= oy) { const by = (dx < 0 ? -ox : ox) / 2; a.x -= by; b.x += by; } else { const by = (dy < 0 ? -oy : oy) / 2; a.y -= by; b.y += by; }
+      }
+    }
+    return at.map((p, i) => ({ dx: p.x - points[i].x, dy: p.y - points[i].y }));
+  }
+  // The pins worth opening the map on: a place far outside where the rest are does not shrink everything to one dot.
+  function core(all) {
+    if (all.length < 3) return all;
+    const mid = list => [...list].sort((a, b) => a - b)[list.length >> 1], from = { lat: mid(all.map(p => p.lat)), lng: mid(all.map(p => p.lng)) };
+    const far = all.map(p => miles(from, p)), limit = Math.max(4, 2.5 * mid(far));
+    return all.filter((_, i) => far[i] <= limit);
+  }
+  // "north", "southwest": which way b lies from a.
+  function direction(a, b) {
+    const x = (b.lng - a.lng) * Math.cos((a.lat + b.lat) / 2 * Math.PI / 180), y = b.lat - a.lat;
+    return ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast'][(Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8];
+  }
 
-  return { has, miles, label, nearest, byDistance, locate, row, occasions, occasionLabel, mapAllowed, allowMap, pins };
+  return { has, miles, label, nearest, byDistance, locate, row, occasions, occasionLabel, mapAllowed, allowMap, pins, group, apart, core, direction };
 })();

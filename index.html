@@ -178,10 +178,11 @@
     $('signin-pin-wrap').classList.toggle('hidden', !yes);
     setText('signin-btn', yes ? 'Sign in' : label);
   }
+  const NO_ACCOUNT = 'There is no account for this number yet. Check the number, or create one here with a PIN of 4 to 6 digits.';
   const NEEDS_CODE = 'This account needs a one-time code. Ask Antonio for it, then choose your PIN. If you are the admin, use the admin key as the code.';
   onSubmit($('signin-form'), 'One moment', async () => {
     const p = readPhone($('signin-phone')), { state } = await check(p);
-    if (state === 'new') return openView('create', 'There is no account for this number yet. Check the number, or create one here with a PIN of 4 to 6 digits.');
+    if (state === 'new') return openView('create', NO_ACCOUNT);
     if (state === 'choose') return openView('choose');
     if (state === 'code') return openView('code', NEEDS_CODE);
     const pin = $('signin-pin');
@@ -209,7 +210,12 @@
 
   // ── Forgot PIN ──────────────────────────────────────────────
   onSubmit($('find-form'), 'One moment', async () => {
-    const { questions } = must(await Api.pub('pin_questions', { phone: readPhone($('forgot-phone')) }));
+    // Only an account with a PIN has questions. The others go where the sign-in form would send them.
+    const p = readPhone($('forgot-phone')), { state } = await check(p);
+    if (state === 'new') return openView('create', NO_ACCOUNT);
+    if (state === 'choose') return openView('choose');
+    if (state === 'code') return openView('code', NEEDS_CODE);
+    const { questions } = must(await Api.pub('pin_questions', { phone: p }));
     questions.forEach((q, i) => { setText('question-' + i, q); $('answer-' + i).value = ''; });
     $('find-form').classList.add('hidden'); $('reset-form').classList.remove('hidden');
     $('answer-0').focus();

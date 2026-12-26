@@ -454,6 +454,11 @@ test('cities: reuse, order, private until used', async () => {
   await good('alex', 'cities_set', { ids: [both[0].id, city] });
   assert.deepEqual((await good('alex', 'cities_list')).map(c => [c.name, c.mine]), [['São Paulo', true], ['Testville', true]]);
   assert.deepEqual((await good('pat', 'cities_list')).map(c => [c.name, c.mine]), [['Testville', false]]);
+  // A first city added by hand keeps the starting city the person was looking at, ahead of it.
+  await good('pat', 'city_add', { name: 'Boise', region: 'ID', keep: city });
+  assert.deepEqual((await good('pat', 'cities_list')).filter(c => c.mine).map(c => c.name), ['Testville', 'Boise']);
+  await good('pat', 'city_add', { name: 'Reno', region: 'NV', keep: both[0].id }); // only for a first city
+  assert.deepEqual((await good('pat', 'cities_list')).filter(c => c.mine).map(c => c.name), ['Testville', 'Boise', 'Reno']);
   await good('alex', 'cities_set', { ids: [city] });
   assert.deepEqual((await good('alex', 'guide_home')).cities.map(c => c.name), ['Testville']);
   await fails(400, null, 'alex', 'city_add', { name: '%' });

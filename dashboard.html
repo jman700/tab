@@ -59,7 +59,13 @@
       </div>
       <a class="btn btn-primary" href="/setup" style="flex-shrink:0;"><span data-icon="plus"></span>New bill</a>
     </div>
-    <div class="section-divider"><h2>Active</h2></div>
+    <section class="guide-card hidden" id="draft-card" aria-labelledby="draft-title">
+      <h2 id="draft-title">Continue your bill</h2>
+      <p id="draft-text"></p>
+      <a class="btn btn-primary btn-full" href="/setup">Continue</a>
+      <button type="button" class="link" id="draft-discard" style="margin-top:6px;">Discard</button>
+    </section>
+    <div class="section-divider" id="active-bills-head"><h2>Active</h2></div>
     <div id="active-bills">
       <div class="bill-card-skeleton"><div class="skeleton" style="height:24px;width:55%;margin-bottom:12px;"></div><div class="skeleton" style="height:14px;width:38%;margin-bottom:16px;"></div><div class="skeleton" style="height:24px;width:100%;"></div></div>
       <div class="bill-card-skeleton mt-8"><div class="skeleton" style="height:24px;width:45%;margin-bottom:12px;"></div><div class="skeleton" style="height:14px;width:30%;margin-bottom:16px;"></div><div class="skeleton" style="height:24px;width:100%;"></div></div>
@@ -223,13 +229,35 @@
     const q = $('dash-search').value.trim().toLowerCase();
     $$('.bill-card').forEach(c => { c.style.display = c.dataset.name.includes(q) ? '' : 'none'; });
     const hits = id => $$(`#${id} .bill-card`).filter(c => c.style.display !== 'none').length;
-    for (const id of ['closed-bills', 'closed-groups']) setOpen(id, q ? hits(id) > 0 : !!opened[id]); // a hit must not stay hidden
+    for (const id of ['closed-bills', 'closed-groups']) {
+      setOpen(id, q ? hits(id) > 0 : !!opened[id]); // a hit must not stay hidden
+      if (loaded[id.slice(7)]) toggle(`${id}-section`, q ? hits(id) > 0 : !!$(id).children.length);
+    }
+    for (const id of ['active-bills', 'active-groups']) toggle(id, !q || !loaded[id.slice(7)] || hits(id) > 0);
+    toggle('active-bills-head', !$('active-bills').classList.contains('hidden'));
     const [here, there] = $('tab-groups').classList.contains('hidden') ? ['bills', 'groups'] : ['groups', 'bills'];
     const found = k => hits(`active-${k}`) + hits(`closed-${k}`);
     toggle('no-match', !!q && !found(here));
     setText('no-match', `No ${here} match.${found(there) ? ` There ${found(there) === 1 ? 'is 1' : `are ${found(there)}`} under ${there === 'groups' ? 'Groups' : 'Bills'}.` : ''}`);
   }
   $('dash-search').addEventListener('input', filter);
+
+  // ── A new bill that was started and not saved (setup.html keeps it on this device for a day) ──
+  const DRAFT_KEY = 'tab_bill_draft', DRAFT_HOURS = 24;
+  function showDraft() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { /* damaged */ }
+    const name = d?.S?.name?.trim(), n = (d?.S?.items || []).filter(i => i.name?.trim() || i.price).length;
+    const on = !!d && d.phone === user.phone && Date.now() - d.at < DRAFT_HOURS * 3600e3 && !!(name || n);
+    toggle('draft-card', on);
+    if (on) setText('draft-text', `${name ? `"${name}"` : 'The bill you started'}${n ? `, ${plural(n, 'item')}` : ''}. It is not saved yet.`);
+  }
+  $('draft-discard').addEventListener('click', async () => {
+    if (!(await confirmDialog({ title: 'Discard this bill?', message: 'What you typed for it is cleared. This cannot be undone.', confirmLabel: 'Discard', danger: true }))) return;
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    showDraft();
+  });
+  window.addEventListener('pageshow', showDraft);
 
   // ── Clicks ───────────────────────────────────────────────
   $('main').addEventListener('click', async e => {
@@ -266,6 +294,7 @@
 
   mountNav(tabNow());
   showTab(tabNow());
+  showDraft();
   Api.feed(([me]) => toggle('admin-link', !!me?.is_admin))([['me', {}]]);
   loadAll().then(() => Api.warm([['guide_home', {}], ['partner_get', {}], ...(Api.kept('bills_mine', {}) || []).filter(b => b.status === 'active').slice(0, 4).map(b => ['bill_load', { id: b.id }])]));
 </script>

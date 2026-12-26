@@ -36,7 +36,7 @@
   if (!home.data.city) return location.replace('/guide');
   let city = home.data.city, rows = [], total = 0, run = 0;
   let here = null, asking = false, found = []; // here = where the person is, only while "Near me" is on. It never leaves this page.
-  const F = { q: G.params.get('q') || '', michelin: false, price: new Set(), cuisine: '', occasion: '', status: ['been', 'want', 'new'].includes(G.params.get('status')) ? G.params.get('status') : '' };
+  const F = { q: G.params.get('q') || '', michelin: G.params.get('michelin') === '1', price: new Set((G.params.get('price') || '').split('').map(Number).filter(n => n >= 1 && n <= 4)), cuisine: G.params.get('cuisine') || '', occasion: G.params.get('occasion') || '', status: ['been', 'want', 'new'].includes(G.params.get('status')) ? G.params.get('status') : '' };
   const statuses = [['', 'All'], ['been', 'Been'], ['want', 'Want to try'], ['new', 'New to you']];
 
   app.innerHTML = '<header class="top">' + G.back('/guide?city=' + city.id, 'Back to guide') + '<button type="button" class="link" data-add>' + icon('plus', 18) + 'Add a place</button></header>' +
@@ -68,12 +68,30 @@
     box.hidden = !list.length;
   }
   const filtered = () => F.q || F.michelin || F.price.size || F.cuisine || F.status || F.occasion;
+  // The filters live in the address, so coming back from a restaurant, or a reload, shows the same list.
+  function remember() {
+    const u = new URLSearchParams({ city: city.id });
+    if (F.q) u.set('q', F.q); if (F.status) u.set('status', F.status); if (F.michelin) u.set('michelin', '1');
+    if (F.price.size) u.set('price', [...F.price].sort().join('')); if (F.cuisine) u.set('cuisine', F.cuisine); if (F.occasion) u.set('occasion', F.occasion);
+    history.replaceState(history.state, '', '/places?' + u);
+  }
+  function emptyHtml() {
+    const add = cls => '<button type="button" class="pill ' + cls + '" data-add>' + icon('plus', 20) + 'Add a place</button>', clear = cls => '<button type="button" class="pill ' + cls + '" data-reset>' + (F.q ? 'Clear search' : 'Clear filters') + '</button>';
+    const only = F.status && !F.q && !F.michelin && !F.price.size && !F.cuisine && !F.occasion;
+    let h, p, btns;
+    if (only && F.status === 'been') { h = 'No visits yet'; p = 'After you eat somewhere in ' + escHtml(city.name) + ', log it and it shows up here.'; btns = '<a class="pill" href="/log?city=' + city.id + '">' + icon('plus', 20) + 'Log a visit</a>' + '<button type="button" class="pill soft" data-reset>See all places</button>'; }
+    else if (only && F.status === 'want') { h = 'Nothing saved yet'; p = 'Tap the bookmark on any place to keep it here for later.'; btns = '<button type="button" class="pill" data-reset>See all places</button>'; }
+    else if (F.q) { h = 'Nothing matches'; p = 'We could not find "' + escHtml(F.q) + '" in ' + escHtml(city.name) + '. Check the spelling, or add it yourself.'; btns = add('') + clear('soft'); }
+    else if (filtered()) { h = 'Nothing matches'; p = 'No place in ' + escHtml(city.name) + ' fits all of these at once.'; btns = clear(''); }
+    else { h = 'No places here yet'; p = 'Add the first one and it will show up here.'; btns = add(''); }
+    return '<div class="blank"><h2>' + h + '</h2><p class="muted">' + p + '</p><div class="btns" style="width:100%">' + btns + '</div></div>';
+  }
 
   const query = offset => ({ city_id: city.id, offset, ...(here ? { all: true } : {}), ...(F.occasion ? { occasion: F.occasion } : {}), ...(F.q ? { q: F.q } : {}), ...(F.michelin ? { michelin: true } : {}), ...(F.price.size ? { price: [...F.price] } : {}), ...(F.cuisine ? { cuisine: F.cuisine } : {}), ...(F.status ? { status: F.status } : {}) });
   const arrange = list => here ? Geo.byDistance(list, here) : list; // sorted on the phone, because the position stays here
   const ask = offset => Api.call('places_search', query(offset));
   async function search(more = false) {
-    marks();
+    marks(); if (!more) remember();
     const mine = ++run, box = $('[data-rows]'), old = more ? null : Api.kept('places_search', query(0));
     if (old) { fill(old); return freshen(); }
     if (!more) box.innerHTML = G.skeleton(4);
@@ -96,7 +114,7 @@
     $('[data-count]').textContent = !total ? '' : !here ? G.plural(total, 'place') : far === rows.length ? G.plural(total, 'place') + '. We do not know how far away they are.' : G.plural(total, 'place') + ', closest first.' + (far ? ' The last ' + (far === 1 ? 'one has' : far + ' have') + ' no distance yet.' : '');
     box.innerHTML = rows.length
       ? rows.map(p => Geo.row(p, here)).join('') + (rows.length < total ? '<button type="button" class="pill soft wide" data-more>Load more</button>' : '')
-      : '<div class="blank"><h2>' + (filtered() ? 'Nothing matches' : 'No places here yet') + '</h2><p class="muted">' + (F.q ? 'We could not find "' + escHtml(F.q) + '" in ' + escHtml(city.name) + '. You can add it yourself.' : filtered() ? 'Try fewer filters.' : 'Add the first one and it will show up here.') + '</p><div class="btns" style="width:100%"><button type="button" class="pill" data-add>' + icon('plus', 20) + 'Add a place</button>' + (filtered() ? '<button type="button" class="pill soft" data-reset>Clear filters</button>' : '') + '</div></div>';
+      : emptyHtml();
     if (more) $$('.row-link', box)[had]?.focus({ preventScroll: true });
   }
 
@@ -152,12 +170,14 @@
       const id = await G.citySheet(city.id); if (!id) return;
       const r = await Api.call('guide_home', { city_id: id });
       if (r.error) return showToast(G.errText(r.error), 'error');
-      city = r.data.city; F.cuisine = F.occasion = ''; found = []; history.replaceState(null, '', '/places?city=' + city.id);
+      city = r.data.city; G.setCity(city.id); F.cuisine = F.occasion = ''; found = [];
       $('.top a').href = '/guide?city=' + city.id; search();
     }
   });
   G.wireWants(app);
   search();
+  // From the search bar on the guide home: ready to type.
+  if (G.params.get('find')) { const q = $('#q'); q.focus({ preventScroll: true }); q.scrollIntoView({ block: 'center' }); }
 })();
 </script>
 <i id="page-end" hidden></i>

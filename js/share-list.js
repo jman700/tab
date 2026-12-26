@@ -6,8 +6,6 @@
 const ShareList = (() => {
   const MICHELIN = { three: 'Michelin Three Stars', two: 'Michelin Two Stars', one: 'Michelin One Star', green: 'Michelin Green Star', bib: 'Bib Gourmand', recommended: 'Michelin recommended' };
   const and = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-  // "Chicken inasal" -> "chicken inasal", but "Cacio e Pepe" and "BBQ ribs" stay as typed.
-  const lower = s => /\p{Lu}/u.test(s.slice(1)) ? s : s.charAt(0).toLowerCase() + s.slice(1);
   const said = (view, s) => [[s.a, 0], [s.b, 1]].filter(([n]) => n != null).map(([n, i]) => ({ n, who: view.by[i] || '', i }));
   const mean = s => { const v = [s.a, s.b].filter(n => n != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0; };
 
@@ -24,15 +22,15 @@ const ShareList = (() => {
     if (d.price == null) return '';
     try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: d.currency || 'USD', minimumFractionDigits: d.price % 1 ? 2 : 0 }).format(d.price); } catch { return `${d.currency} ${d.price}`; }
   }
-  // The one thing to order: their best rated dish, if they liked it.
+  // The one thing to order: their best rated dish, if they liked it. Names stay as typed: "Cuban" is a name too.
   function pick(p) {
     const best = p.dishes.reduce((a, d) => mean(d.scores) > (a ? mean(a.scores) : 0) ? d : a, null);
-    return best && mean(best.scores) >= 7 ? `Get the ${lower(best.name.replace(/^(the|a|an)\s+/i, ''))}` : '';
+    return best && mean(best.scores) >= 7 ? `Get the ${best.name.replace(/^(the|a|an)\s+/i, '')}` : '';
   }
-  // "Chicken inasal ($28) 10 and 9, kinilaw ($19) Sam 4"
-  const dishLine = (view, p) => p.dishes.filter(d => mean(d.scores)).map((d, i) => {
+  // "Chicken inasal ($28) 10 and 9, Kinilaw ($19) Sam 4"
+  const dishLine = (view, p) => p.dishes.filter(d => mean(d.scores)).map(d => {
     const s = said(view, d.scores), cost = price(d);
-    return `${i ? lower(d.name) : d.name}${cost ? ` (${cost})` : ''} ${s.length > 1 ? `${s[0].n} and ${s[1].n}` : view.by.length > 1 ? `${s[0].who} ${s[0].n}` : s[0].n}`;
+    return `${d.name}${cost ? ` (${cost})` : ''} ${s.length > 1 ? `${s[0].n} and ${s[1].n}` : view.by.length > 1 ? `${s[0].who} ${s[0].n}` : s[0].n}`;
   }).join(', ');
 
   const scoresHtml = (view, s) => said(view, s).map(x => `<span class="sh-score ${x.i ? 'b' : 'a'}"><b>${x.n}</b>${escHtml(x.who)}</span>`).join('');

@@ -64,7 +64,7 @@
     const all = D.spending;
     if (!all.length) return '<section class="stack" style="gap:14px"><h2>Spending</h2><p class="muted">Nothing to add up yet. Put the total on a visit, or scan its receipt, and it shows here by month.</p><a class="pill soft wide" href="/log">' + icon('plus', 20) + 'Log a visit</a></section>';
     const s = all.find(x => x.currency === currency) || all[0], first = I.monthRow(s.months[0].month, 0, '', 0).label, last = I.monthRow(s.months.at(-1).month, 0, '', 0).label, from = first.slice(-4) === last.slice(-4) ? first.slice(0, -5) : first;
-    return '<section class="stack" style="gap:22px" data-spend><div><h2>Spending</h2><p class="small muted" style="margin-top:4px">' + (names.partner ? 'You and ' + escHtml(names.partner) + ' together, ' : '') + from + ' to ' + last + '</p></div>' +
+    return '<section class="stack" style="gap:22px" data-spend><div><h2>Spending</h2><p class="small muted" style="margin-top:4px">' + (names.partner ? 'Visits you or ' + escHtml(names.partner) + ' logged, together or apart, ' : '') + from + ' to ' + last + '</p></div>' +
       (all.length > 1 ? '<div class="segmented" role="group" aria-label="Currency">' + all.map(x => '<button type="button" data-cur="' + escHtml(x.currency) + '" aria-pressed="' + (x === s) + '">' + escHtml(x.currency) + '</button>').join('') + '</div>' : '') +
       '<div class="big-sum"><div><b>' + escHtml(I.money(s.total, s.currency)) + '</b><span class="small muted">over ' + plural(s.visits, 'visit') + '</span></div><div><b>' + escHtml(I.money(s.average, s.currency)) + '</b><span class="small muted">a visit</span></div></div>' +
       I.chart(s.months.map(m => I.monthRow(m.month, m.total, I.money(m.total, s.currency), m.visits)), 'Spending by month') +

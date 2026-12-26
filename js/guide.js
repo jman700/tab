@@ -7,6 +7,11 @@ const G = (() => {
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const params = new URLSearchParams(location.search);
+  // The city last looked at, kept on this phone, so the bottom bar and plain links open the same city again.
+  const cityKey = () => 'tab_city:' + (Auth.getUser()?.phone || '');
+  const setCity = id => { try { if (id) localStorage.setItem(cityKey(), id); } catch { /* no storage */ } };
+  if (params.get('city')) setCity(params.get('city'));
+  else if (/^\/(guide|places|log|tonight|map|share)(\.html)?$/.test(location.pathname)) { try { const id = localStorage.getItem(cityKey()); if (id) params.set('city', id); } catch { /* no storage */ } }
   const idFromPath = () => decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
   const first = name => String(name || '').trim().split(/\s+/)[0];
 
@@ -47,7 +52,7 @@ const G = (() => {
 
   const wantBtn = p => `<button type="button" class="want fills" data-want="${escHtml(p.id)}" aria-pressed="${!!p.want?.me}" aria-label="Want to try ${escHtml(p.name)}">${icon('bookmark', 24)}</button>`;
   function placeRow(p, { want = true, hood = true } = {}) {
-    const alsoWants = !p.want?.me && p.want?.partner && names.partner ? `<span class="row-gap">${escHtml(names.partner)} wants to try it</span>` : '';
+    const alsoWants = !p.want?.me && p.want?.partner && names.partner ? `<span class="row-gap">${escHtml(names.partner)} ${p.visits_count ? 'wants to go back' : 'wants to try it'}</span>` : '';
     return `<div class="row"><a class="row-link" href="/place/${encodeURIComponent(p.id)}">${photoTile(p.photo_url, p.name)}<span class="row-body"><span class="row-name">${escHtml(p.name)}</span>${about(p, hood) ? `<span class="small muted">${escHtml(about(p, hood))}</span>` : ''}${award(p) ? `<span class="row-award">${award(p)}</span>` : ''}${scores(p.scores)}${alsoWants}</span></a>${want ? wantBtn(p) : ''}</div>`;
   }
   // Clicks on any bookmark inside root save straight away and roll back if that fails.
@@ -83,10 +88,23 @@ const G = (() => {
     return '';
   }
 
+  // The same for the restaurant as a whole: would they go back.
+  function backWords(r) {
+    const me = r?.me?.again, p = names.partner ? r?.partner?.again : null, n = names.partner;
+    if (me && p) return 'You both would go back';
+    if (me === false && p === false) return 'Neither of you would go back';
+    if (me && p === false) return `You would go back, ${n} would not`;
+    if (me === false && p) return `${n} would go back, you would not`;
+    if (me) return 'You would go back';
+    if (p) return `${n} would go back`;
+    if (me === false) return 'You would not go back';
+    if (p === false) return `${n} would not go back`;
+    return '';
+  }
   const skeleton = (n = 3) => Array.from({ length: n }, () => '<div class="row" aria-hidden="true"><span class="ph skeleton"></span><span class="row-body"><span class="skeleton" style="height:26px;width:60%"></span><span class="skeleton" style="height:14px;width:80%"></span></span></div>').join('');
   // Plain-words failure with a way forward.
   function fail(el, error, retry) {
-    const gone = error?.status === 404 || error?.code === 'not_found';
+    const gone = error?.status === 404 || error?.code === 'not_found' || /^Invalid .* id$/i.test(error?.message || '');
     el.innerHTML = `<main class="g-main"><div class="blank"><h1 class="title long">${gone ? 'We could not find that' : 'This did not load'}</h1><p class="muted">${gone ? 'It may have been deleted, or it belongs to someone else.' : escHtml(errText(error))}</p>${gone ? '' : '<button type="button" class="pill" data-retry>Try again</button>'}<a class="link" href="/guide">Back to your guide</a></div></main>`;
     $('[data-retry]', el)?.addEventListener('click', retry);
   }
@@ -194,7 +212,7 @@ const G = (() => {
         }
         async function add(name, region, btn) {
           btn.disabled = true;
-          const { data: r, error: e } = await Api.call('city_add', { name, region });
+          const { data: r, error: e } = await Api.call('city_add', { name, region, ...(mine.length ? {} : { keep: currentId }) });
           btn.disabled = false;
           if (e) return say(errText(e));
           changed = true; close(r.id);
@@ -204,7 +222,7 @@ const G = (() => {
           if (t.dataset.pick) close(t.dataset.pick);
           else if ('edit' in t.dataset) { editing = !editing; draw(); $('[data-edit]', d).focus(); }
           else if (t.dataset.mv) { const i = +t.dataset.i, j = i + Number(t.dataset.mv), n = [...mine]; [n[i], n[j]] = [n[j], n[i]]; await saveOrder(n); const same = $(`[data-mv="${t.dataset.mv}"][data-i="${j}"]`, d); (same?.disabled ? $('[data-edit]', d) : same)?.focus(); }
-          else if (t.dataset.del) { const c = mine[+t.dataset.del]; if (await saveOrder(mine.filter(x => x !== c))) { others = [...others, c]; draw(); showToast(`${c.name} removed. Your visits there are kept.`); } }
+          else if (t.dataset.del) { const c = mine[+t.dataset.del]; if (await ask({ title: `Remove ${c.name}?`, message: 'It leaves your list of cities. Your visits and saved places there are kept, and you can add it back.', yes: 'Remove', danger: true }) && await saveOrder(mine.filter(x => x !== c))) { others = [...others, c]; draw(); } }
           else if (t.dataset.join) { const c = others.find(x => x.id === t.dataset.join); add(c.name, c.region, t); }
         });
         $('[data-add]', d).addEventListener('submit', e => {
@@ -291,5 +309,5 @@ const G = (() => {
     });
   }
 
-  return { OCCASIONS, $, $$, params, idFromPath, first, names, people, setPeople, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
+  return { OCCASIONS, $, $$, params, setCity, idFromPath, first, names, people, setPeople, award, about, plural, day, date, today, sizeOf, safeUrl, errText, scores, scoreWords, wantBtn, placeRow, wireWants, hero, back, noteBy, enteredBy, againWords, backWords, skeleton, fail, sheet, ask, viewer, pickPhotos, toJpeg, upload, citySheet, placeSheet, locationSheet };
 })();

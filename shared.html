@@ -80,7 +80,9 @@
     busy = false; session.set('');
     if (error) return showToast(error.status === 404 ? 'This list has changed. Reload the page to see it.' : error.code === 'network' ? 'No connection. Nothing was saved. Try again.' : error.message, 'error');
     markSaved(id);
-    showToast(data.added ? `Saved ${data.added} ${data.added === 1 ? 'place' : 'places'} to your list` : 'Already on your list', 'success');
+    const mine = `/places?city=${encodeURIComponent(data.city_id)}&status=want`;
+    if (!document.getElementById('my-list')) document.getElementById('save-all').insertAdjacentHTML('afterend', `<a class="pill soft" id="my-list" href="${escHtml(mine)}">See my list</a>`);
+    showToast(data.added ? `Saved ${data.added} ${data.added === 1 ? 'place' : 'places'} to your list` : 'Already on your list', 'success', 6000, { label: 'See my list', run: () => { location.href = mine; } });
   }
   open();
 </script>

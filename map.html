@@ -24,8 +24,11 @@
 <script src="/js/guide.js"></script>
 <script src="/js/geo.js"></script>
 <script>
+// Lucide 0.469, used on this page only.
+ICONS['locate-fixed'] ??= '<line x1="2" x2="5" y1="12" y2="12" /><line x1="19" x2="22" y1="12" y2="12" /><line x1="12" x2="12" y1="2" y2="5" /><line x1="12" x2="12" y1="19" y2="22" /><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="3" />';
 // Been there and Want to try, as a list and on a map. The map library is Tab's own copy; the map pictures come from
 // OpenStreetMap, so neither is loaded until the person taps "Show map" (remembered on this device, js/geo.js).
+// "Where am I" only draws a dot. The map is never moved to it: that would ask OpenStreetMap for the pictures around the person.
 (async () => {
   if (!Auth.requireAuth()) return;
   mountNav('guide');
@@ -36,13 +39,17 @@
   if (home.error) return G.fail(app, home.error, () => location.reload());
   if (!home.data.city) return location.replace('/guide');
   const city = home.data.city;
-  let places = [], show = '', allowed = Geo.mapAllowed(), map = null, layer = null, picked = null;
+  let places = [], show = '', allowed = Geo.mapAllowed(), map = null, layer = null, picked = null, pickedPin = null, here = null, dot = null;
+  const CLOSEST = 18, ROOM = 42; // the closest zoom; how much of the screen a pin needs for itself, in px
 
   document.title = 'Map of ' + city.name + ' - Tab';
   app.innerHTML = '<header class="top">' + G.back('/places?city=' + city.id, 'Back to places') + '</header>' +
-    '<main class="g-main"><div><h1 class="title ' + (city.name.length > 12 ? 'long' : '') + '">' + escHtml(city.name) + '</h1><p class="muted">Where you have been, and where you want to go.</p></div>' +
-    '<div class="segmented" role="group" aria-label="Show">' + [['', 'All', ''], ['been', 'Been there', '<span class="map-key"></span>'], ['want', 'Want to try', '<span class="map-key want-key"></span>']].map(([v, l, key]) => '<button type="button" data-show="' + v + '" aria-pressed="' + (v === '') + '" style="white-space:nowrap">' + key + l + '</button>').join('') + '</div>' +
+    '<main class="g-main"><div><h1 class="title ' + (city.name.length > 12 ? 'long' : '') + '">' + escHtml(city.name) + '</h1><p class="muted" data-lead></p></div>' +
+    '<div class="segmented map-seg" role="group" aria-label="Show">' + [['', 'All', ''], ['been', 'Been there', '<span class="map-key"></span>'], ['want', 'Want to try', '<span class="map-key want-key"></span>']].map(([v, l, key]) => '<button type="button" data-show="' + v + '" aria-pressed="' + (v === '') + '">' + key + l + '</button>').join('') + '</div>' +
     '<div class="stack" data-map hidden></div><div class="stack" style="gap:22px" data-rows>' + G.skeleton(4) + '</div></main>';
+
+  const lead = () => { $('[data-lead]').textContent = G.names.partner ? 'Where the two of you have been, and where you want to go.' : 'Where you have been, and where you want to go.'; };
+  lead();
 
   const isBeen = p => p.visits_count > 0, isWant = p => p.want?.me || p.want?.partner;
   const shown = () => places.filter(p => show === 'been' ? isBeen(p) : show === 'want' ? isWant(p) && !isBeen(p) : isBeen(p) || isWant(p));
@@ -57,13 +64,13 @@
   // ── The map ───────────────────────────────────────────────
   function mapPart() {
     const box = $('[data-map]');
-    if (map) { map.remove(); map = layer = picked = null; }
+    if (map) { map.remove(); map = layer = picked = pickedPin = dot = null; }
     box.hidden = false;
     if (!allowed) {
       box.innerHTML = '<section class="map-ask">' + icon('map', 170) + '<h2>Show the map</h2><p>Map pictures load from OpenStreetMap, which will see your internet address and which part of the map you look at.</p><p class="small muted">Nothing loads until you tap the button. Your phone remembers the choice, and you can turn the map off again here.</p><button type="button" class="pill" data-map-on>' + icon('map', 20) + 'Show map</button></section>';
       return;
     }
-    box.innerHTML = '<div class="map-box"><div id="map" role="region" aria-label="Map of ' + escHtml(city.name) + '"></div><div class="map-card" data-card hidden></div></div><div class="map-foot"><p class="small muted" data-map-note role="status"></p><button type="button" class="link" data-map-off>' + icon('eye-off', 18) + 'Turn the map off</button></div>';
+    box.innerHTML = '<div class="map-box"><div id="map" role="region" aria-label="Map of ' + escHtml(city.name) + '"></div><button type="button" class="round map-me" data-me aria-label="Where am I" title="Where am I" hidden>' + icon('locate-fixed', 21) + '</button><div class="map-card" data-card hidden></div></div><div class="map-foot"><p class="small muted" data-map-note role="status"></p><button type="button" class="link" data-map-off>' + icon('eye-off', 18) + 'Turn the map off</button></div>';
     openMap();
   }
   let lib = null;
@@ -80,35 +87,62 @@
     map.attributionControl.setPrefix(false);
     L.control.zoom({ position: 'topright', zoomInTitle: 'Closer', zoomOutTitle: 'Further away' }).addTo(map);
     let bad = 0;
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' })
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: CLOSEST, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' })
       .on('tileerror', () => { if (++bad === 4) note('Some map pictures are not loading. The pins and the list still work.'); }).addTo(map);
     layer = L.layerGroup().addTo(map);
-    map.on('click', () => card(null)).on('focus', () => map.scrollWheelZoom.enable()).on('blur', () => map.scrollWheelZoom.disable());
-    drawPins(true);
+    map.on('click', () => card(null)).on('zoomend', () => drawPins()).on('focus', () => map.scrollWheelZoom.enable()).on('blur', () => map.scrollWheelZoom.disable());
+    drawPins(true); drawDot();
+    $('[data-me]').hidden = false;
   }
   const note = m => { const n = $('[data-map-note]'); if (n) n.textContent = m; };
+  // Pins that would cover each other become one bubble with their number; a tap on it goes closer. At the closest zoom they stand side by side.
+  let fitting = false;
   function drawPins(fit = false) {
-    if (!map) return;
+    if (!map || fitting) return;
     const rows = shown(), pins = Geo.pins(rows), on = new Set(pins.map(x => x.place.id)), off = rows.filter(p => !on.has(p.id)).length;
-    layer.clearLayers(); card(null);
     if (fit) { // first of all: Leaflet has no pins to show before it has a place to show
-      if (pins.length) map.fitBounds(L.latLngBounds(pins.map(x => [x.lat, x.lng])), { paddingTopLeft: [34, 60], paddingBottomRight: [60, 40], maxZoom: 15, animate: false });
+      fitting = true; card(null);
+      if (pins.length) map.fitBounds(L.latLngBounds(Geo.core(pins).map(x => [x.lat, x.lng])), { paddingTopLeft: [34, 60], paddingBottomRight: [66, 40], maxZoom: 15, animate: false });
       else map.setView([28.5384, -81.3789], 3, { animate: false }); // nothing to centre on
+      fitting = false;
     }
-    pins.forEach((x, n) => {
-      const score = x.place.scores?.me, been = x.kind === 'been';
-      const face = been ? score != null ? String(Number(score)) : icon('utensils', 18) : icon('bookmark', 16);
-      const words = [x.place.name, x.where, been ? score != null ? 'your score ' + score : 'been there' : 'want to try'].filter(Boolean).join(', ');
-      const m = L.marker([x.lat, x.lng], { title: x.place.name, riseOnHover: true, zIndexOffset: been ? 400 : 0, icon: L.divIcon({ className: 'pin ' + (fit ? 'fresh ' : '') + (been ? 'been' : 'want-pin'), html: '<i style="--n:' + Math.min(n, 14) + '">' + face + '</i>', iconSize: [44, 48], iconAnchor: [22 - x.slot * 34, 46] }) }).addTo(layer);
-      m.getElement().setAttribute('aria-label', words);
-      m.on('click', () => card(x, m));
+    layer.clearLayers(); picked = null;
+    const zoom = map.getZoom(), spots = pins.map(x => ({ x: map.project([x.lat, x.lng], zoom).x, y: map.project([x.lat, x.lng], zoom).y, pin: x }));
+    let n = 0, bubbles = 0;
+    if (zoom >= CLOSEST) Geo.apart(spots, ROOM).forEach((by, i) => onePin(spots[i].pin, n++, fit, by));
+    else for (const g of Geo.group(spots, ROOM)) if (g.of.length === 1) onePin(g.of[0].pin, n++, fit); else { bubble(g, zoom, n++, fit); bubbles++; }
+    if (pickedPin && !picked) card(null); // it is inside a bubble now, or filtered out
+    note([!pins.length && rows.length ? 'None of these places has a spot on the map yet.' : off ? (off === 1 ? 'One place has' : off + ' places have') + ' no spot on the map yet. ' + (off === 1 ? 'It is' : 'They are') + ' in the list below.' : '',
+      bubbles ? 'A circle with a ring is several places close together. Tap it to go closer.' : ''].filter(Boolean).join(' '));
+  }
+  const same = (a, b) => a.place.id === b.place.id && a.lat === b.lat && a.lng === b.lng;
+  function onePin(x, n, fresh, by = { dx: 0, dy: 0 }) {
+    const score = x.place.scores?.me, been = x.kind === 'been';
+    const face = been ? score != null ? String(Number(score)) : icon('utensils', 18) : icon('bookmark', 16);
+    const words = [x.place.name, x.where, been ? score != null ? 'your score ' + score : 'been there' : 'want to try'].filter(Boolean).join(', ');
+    const m = L.marker([x.lat, x.lng], { title: x.place.name, riseOnHover: true, zIndexOffset: been ? 400 : 0, icon: L.divIcon({ className: 'pin ' + (fresh ? 'fresh ' : '') + (been ? 'been' : 'want-pin'), html: '<i style="--n:' + Math.min(n, 14) + '">' + face + '</i>', iconSize: [44, 48], iconAnchor: [22 - by.dx, 46 - by.dy] }) }).addTo(layer);
+    m.getElement().setAttribute('aria-label', words);
+    m.on('click', () => card(x, m));
+    if (pickedPin && same(x, pickedPin)) { picked = m; m.getElement().classList.add('on'); }
+  }
+  function bubble(g, zoom, n, fresh) {
+    const count = g.of.length, been = g.of.filter(p => p.pin.kind === 'been').length, want = count - been, names = [...new Set(g.of.map(p => p.pin.place.name))];
+    const words = count + ' places close together' + (been && want ? ', ' + been + ' been there and ' + want + ' want to try' : been ? ', been there' : ', want to try') + '. Go closer';
+    const m = L.marker(map.unproject([g.x, g.y], zoom), { title: names.slice(0, 4).join(', ') + (names.length > 4 ? ' and ' + (names.length - 4) + ' more' : ''), zIndexOffset: 600, icon: L.divIcon({ className: 'pin many ' + (fresh ? 'fresh' : ''), html: '<i style="--n:' + Math.min(n, 14) + '">' + count + '</i>', iconSize: [48, 48], iconAnchor: [24, 42] }) }).addTo(layer);
+    m.getElement().setAttribute('aria-label', words);
+    m.on('click', () => {
+      // The first zoom at which this bubble falls apart, seen from the middle of it.
+      const at = L.latLngBounds(g.of.map(p => [p.pin.lat, p.pin.lng])).getCenter();
+      let z = zoom + 1;
+      while (z < CLOSEST && Geo.group(g.of.map(p => map.project([p.pin.lat, p.pin.lng], z)), ROOM).length < 2) z++;
+      map.getContainer().focus({ preventScroll: true });
+      map.setView(at, z, { animate: !calm.matches });
     });
-    note(!pins.length && rows.length ? 'None of these places has a spot on the map yet.' : off ? (off === 1 ? 'One place has' : off + ' places have') + ' no spot on the map yet. ' + (off === 1 ? 'It is' : 'They are') + ' in the list below.' : '');
   }
   // The small card for a pin. x = one of Geo.pins, or null to close it.
   function card(x, marker) {
     const box = $('[data-card]'); if (!box) return;
-    picked?.getElement()?.classList.remove('on'); picked = x ? marker : null;
+    picked?.getElement()?.classList.remove('on'); picked = x ? marker : null; pickedPin = x;
     if (!x) { box.hidden = true; box.innerHTML = ''; return; }
     marker.getElement().classList.add('on');
     const p = x.place, about = [p.cuisine, x.where || p.neighborhood, p.price_level && '$'.repeat(p.price_level)].filter(Boolean).join(', ');
@@ -119,12 +153,31 @@
     if (at.y > room || at.y < 60) map.panBy([0, at.y - room / 1.6], { animate: !calm.matches });
   }
 
+  // ── Where am I ────────────────────────────────────────────
+  function drawDot() {
+    dot?.remove(); dot = null;
+    if (map && here) dot = L.marker([here.lat, here.lng], { title: 'You are here', interactive: false, keyboard: false, zIndexOffset: 900, icon: L.divIcon({ className: 'me-dot', html: '<i></i>', iconSize: [24, 24], iconAnchor: [12, 12] }) }).addTo(map);
+  }
+  async function whereAmI(btn) {
+    btn.disabled = true; btn.classList.add('busy');
+    let e = null;
+    try { here = await Geo.locate(); } catch (x) { e = x; }
+    btn.disabled = false; btn.classList.remove('busy');
+    if (e) return showToast(e.message, 'error', 5000);
+    if (!map) return; // turned off meanwhile
+    drawDot();
+    if (map.getBounds().contains([here.lat, here.lng])) return showToast('You are the dot on the map');
+    const mid = map.getCenter();
+    showToast('You are ' + Geo.label(Geo.miles(mid, here)).toLowerCase() + ' ' + Geo.direction(mid, here) + ' of the middle of this map. Move the map that way to see your dot.', '', 6000);
+  }
+
   app.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if ('show' in d) { show = d.show; $$('[data-show]').forEach(x => x.setAttribute('aria-pressed', x === b)); list(); drawPins(true); }
     else if ('mapOn' in d) { Geo.allowMap(true); allowed = true; mapPart(); $('[data-map-off]').focus({ preventScroll: true }); }
     else if ('mapOff' in d) { Geo.allowMap(false); allowed = false; mapPart(); $('[data-map-on]').focus({ preventScroll: true }); showToast('The map is off'); }
+    else if ('me' in d) whereAmI(b);
     else if ('cardClose' in d) { const el = picked?.getElement(); card(null); el?.focus({ preventScroll: true }); }
   });
   app.addEventListener('keydown', e => { if (e.key === 'Escape' && picked) { const el = picked.getElement(); card(null); el?.focus({ preventScroll: true }); } });

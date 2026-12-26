@@ -201,3 +201,10 @@ const Install = (() => {
   return { start, due, show };
 })();
 if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') Install.start();
+
+// ── A message for the next page ("Visit saved"), shown once after it opens ──
+function flash(msg, type = 'success') { try { sessionStorage.setItem('tab_flash', JSON.stringify({ msg, type, at: Date.now() })); } catch { /* no storage: the page still changes */ } }
+if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') addEventListener('pageshow', () => {
+  let f = null; try { f = JSON.parse(sessionStorage.getItem('tab_flash')); sessionStorage.removeItem('tab_flash'); } catch { /* ignore */ }
+  if (f?.msg && Date.now() - f.at < 15000 && typeof showToast === 'function') setTimeout(() => showToast(f.msg, f.type), 350);
+});

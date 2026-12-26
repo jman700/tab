@@ -10,6 +10,12 @@ const Insights = (() => {
   const pair = d => d.partner ? `${G.first(d.me.name)} and ${G.first(d.partner.name)}` : G.first(d.me.name);
   const setNames = d => { names.me = G.first(d.me.name); names.partner = d.partner ? G.first(d.partner.name) : null; };
 
+  // The favorite of two people is a place they both scored: the best loved one of those goes first, when there is one.
+  function sharedFirst(items) {
+    const i = items.findIndex(({ scores: s }) => s.me != null && s.partner != null && s.me + s.partner >= 16);
+    return i > 0 ? [items[i], ...items.slice(0, i), ...items.slice(i + 1)] : items;
+  }
+
   // Whole amounts from 100 up, cents below.
   function money(n, code) {
     try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, ...(n >= 100 || n % 1 === 0 ? { maximumFractionDigits: 0, minimumFractionDigits: 0 } : {}) }).format(n); } catch { return fmtCurrency(n, code); }
@@ -151,5 +157,5 @@ const Insights = (() => {
   }
   const gapOf = d => d.disagreement ? Math.abs(d.disagreement.scores.me - d.disagreement.scores.partner) : 0;
 
-  return { MONTH, pair, setNames, money, circles, matchWords, moreWords, matchCard, slideIn, chart, wireCharts, growBars, monthRow, itemRow, picture, gapOf, calm };
+  return { MONTH, pair, setNames, sharedFirst, money, circles, matchWords, moreWords, matchCard, slideIn, chart, wireCharts, growBars, monthRow, itemRow, picture, gapOf, calm };
 })();

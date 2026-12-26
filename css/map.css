@@ -41,6 +41,19 @@
 .pin.on i { scale: 1.2; }
 .pin:focus-visible { outline-offset: 0; border-radius: 12px; }
 
+/* Several places close together: a light circle with a ring, so its number does not read as a score */
+.pin.many i { width: 40px; height: 40px; margin-top: 4px; border-radius: 50%; background: var(--surface); color: var(--text); border: 2px solid var(--accent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 38%, transparent), 0 4px 12px rgba(40,25,5,.3); font: 700 17px/1 var(--font-body); transform-origin: 50% 50%; }
+
+/* Where am I */
+.map-box .map-me { position: absolute; z-index: 1000; right: 14px; top: 117px; background: var(--surface); box-shadow: var(--shadow); }
+.map-box .map-me.busy .icon { opacity: .45; }
+.me-dot { pointer-events: none; }
+.me-dot i { position: absolute; inset: 3px; border-radius: 50%; background: var(--partner); border: 3px solid var(--surface); box-shadow: 0 0 0 7px color-mix(in srgb, var(--partner) 26%, transparent), 0 2px 8px rgba(20,20,20,.35); }
+
+/* The three filters keep clear of their edges on a narrow phone */
+.map-seg button { flex: 1 1 auto; padding: 0 10px; white-space: nowrap; }
+@media (max-width: 359px) { .map-seg button { padding: 0 8px; gap: 5px; font-size: 13px; } .map-seg .map-key { width: 12px; height: 12px; } }
+
 /* The same two pins, small, inside the filter buttons, so they explain the map */
 .map-key { width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--accent-text); }
 .map-key.want-key { background: var(--surface); border: 2px solid var(--accent); }

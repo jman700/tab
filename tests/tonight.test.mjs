@@ -171,6 +171,22 @@ test('one veto each per night: both phones drop the place, it can be taken back,
   assert.equal((await board('pat')).veto.partner, null);
 });
 
+test('a place they have been to is never one they "want to try", also after its plan is taken away', async () => {
+  await fresh();
+  await good('alex', 'visit_save', visit({ people: ['me', 'partner'], rating: { me: { score: 9 }, partner: { score: 8 } } }));
+  const reason = async who => (await board(who)).picks.find(x => x.place.id === P.Kaya)?.reason;
+  assert.equal(await reason('alex'), 'You both loved it: 9 and 8');
+  await good('alex', 'plan_save', { id: P.Kaya, on: night, time: null, location: null });
+  assert.equal((await board('alex')).coming[0].been, true);
+  await good('alex', 'plan_clear', { id: P.Kaya });
+  assert.equal(await reason('alex'), 'You both loved it: 9 and 8'); assert.equal(await reason('sam'), 'You both loved it: 8 and 9');
+  const domu = Object.keys(P).find(n => n !== 'Kaya');
+  await good('alex', 'visit_save', visit({ restaurant_id: P[domu], rating: { me: { score: 6 } } })); await want('alex', domu);
+  assert.equal((await board('alex')).picks.find(x => x.place.id === P[domu]).reason, 'You want to go back');
+  await good('alex', 'plan_save', { id: P[Object.keys(P).at(-1)], on: day(1), time: null, location: null });
+  assert.equal((await board('alex')).coming[0].been, false);
+});
+
 test('a veto needs a partner and a place you can see', async () => {
   await fresh({ linked: false });
   await want('pat', 'Kaya');

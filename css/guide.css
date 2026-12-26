@@ -276,3 +276,4 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 /* Three links side by side never break inside a label. */
 .acts { grid-auto-columns: auto; }
 .acts > * { white-space: nowrap; }
+.save-bar:has(.f-err:not([hidden])) { background: var(--bg); box-shadow: 0 -1px 0 var(--border); } /* an error is read on a solid ground, never over the form behind it */

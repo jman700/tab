@@ -52,7 +52,7 @@ test('a refused or missing location is explained; the position is not kept', asy
   assert.ok(!/\b(lat|lng|here)\s*:/.test(/const query = .*/.exec(read('places.html'))[0]));
 });
 
-test('pins: where the pair was, every location of a wanted place, side by side at the same door', () => {
+test('pins: where the pair was, every location of a wanted place', () => {
   const spot = (name, lat, been = false) => ({ name, lat, lng: -81, been, closed: false }), want = { me: true, partner: false }, no = { me: false, partner: false };
   const pins = Geo.pins([
     { id: 'been', visits_count: 2, want, spots: [spot('A', 28.1), spot('B', 28.2, true)] },
@@ -60,7 +60,32 @@ test('pins: where the pair was, every location of a wanted place, side by side a
     { id: 'door', visits_count: 0, want, spots: [spot(null, 28.2)] },
     { id: 'neither', visits_count: 0, want: no, spots: [spot(null, 28.5)] }, { id: 'nowhere', visits_count: 1, want: no, spots: [] },
   ]);
-  assert.deepEqual(plain(pins.map(x => [x.place.id, x.kind, x.where, x.slot])), [['been', 'been', 'B', -0.5], ['want', 'want', 'C', 0], ['want', 'want', 'D', 0], ['door', 'want', null, 0.5]]);
+  assert.deepEqual(plain(pins.map(x => [x.place.id, x.kind, x.where])), [['been', 'been', 'B'], ['want', 'want', 'C'], ['want', 'want', 'D'], ['door', 'want', null]]);
+});
+
+test('pins that cover each other become one group; at the closest zoom they are nudged apart instead', () => {
+  const at = (...xy) => xy.map(([x, y]) => ({ x, y }));
+  const groups = Geo.group(at([0, 0], [10, 5], [300, 0], [20, 0], [300, 41]), 42);
+  assert.deepEqual(plain(groups.map(g => g.of.length)).sort(), [2, 3]);
+  const many = Array.from({ length: 60 }, (_, i) => ({ x: (i * 37) % 200, y: (i * 53) % 200 })), left = Geo.group(many, 42);
+  assert.equal(left.reduce((n, g) => n + g.of.length, 0), 60, 'nobody is lost');
+  for (const a of left) for (const b of left) assert.ok(a === b || Math.abs(a.x - b.x) >= 42 || Math.abs(a.y - b.y) >= 42, 'no two groups overlap');
+  const door = at([5, 5], [5, 5], [5, 5], [20, 9]), by = Geo.apart(door, 42), now = door.map((p, i) => ({ x: p.x + by[i].dx, y: p.y + by[i].dy }));
+  now.forEach((a, i) => now.forEach((b, j) => assert.ok(i === j || Math.abs(a.x - b.x) > 41 || Math.abs(a.y - b.y) > 41, 'still covered')));
+  assert.deepEqual(plain(Geo.apart(at([0, 0], [100, 0]), 42)), [{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }], 'pins with room stay where they are');
+});
+
+test('the map opens on where most pins are; directions are in words', () => {
+  const town = Array.from({ length: 6 }, (_, i) => ({ lat: 28.54 + i / 200, lng: -81.38 })), tampa = { lat: 27.95, lng: -82.45 };
+  assert.deepEqual(Geo.core([...town, tampa]), town);
+  assert.equal(Geo.core([town[0], tampa]).length, 2, 'two places are both shown');
+  assert.deepEqual([[29, -81.3789], [28.5384, -80], [27, -81.3789], [27.95, -82.45]].map(([lat, lng]) => Geo.direction(DOWNTOWN, { lat, lng })), ['north', 'east', 'south', 'southwest']);
+});
+
+test('"Where am I" never moves the map there: that would ask OpenStreetMap for the pictures around the person', () => {
+  const page = read('map.html'), part = page.slice(page.indexOf('async function whereAmI'), page.indexOf("app.addEventListener('click'"));
+  assert.ok(part.length > 100);
+  assert.ok(!/setView|flyTo|panTo|fitBounds|Api\.|fetch|localStorage/.test(part));
 });
 
 test('occasion names: the guide\'s own win, unknown ones are still readable', () => {

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import { start } from '../scripts/local/harness.mjs';
 
 const ALEX = '5550100001', SAM = '5550100002', PAT = '5550100003', KIM = '5550100004';
@@ -125,12 +127,40 @@ test('my links: only mine, and 50 at most', async () => {
   const s = await share();
   assert.deepEqual((await t.api(pat, 'share_mine')).data, []);
   const mine = (await t.api(alex, 'share_mine')).data;
-  assert.deepEqual(Object.keys(mine[0]).sort(), ['by', 'created_at', 'id', 'title', 'token']);
+  assert.deepEqual(Object.keys(mine[0]).sort(), ['both', 'by', 'city', 'count', 'created_at', 'dishes', 'id', 'include', 'notes', 'photos', 'picked', 'prices', 'title', 'token']);
   await t.sql(`insert into tab.guide_shares (token, owner_phone, city_id, title) select 'x' || g, $1, $2, 'x' from generate_series(1, 49) g`, [ALEX, city]);
   const full = await t.api(alex, 'share_create', { city_id: city, title: 'x', options: ALL });
   assert.equal(full.error.code, 'too_many_links');
+  assert.equal((await share()).token, s.token, 'a link that is already on can still be sent');
   await t.api(alex, 'share_revoke', { id: s.id });
   assert.equal((await t.api(alex, 'share_create', { city_id: city, title: 'x', options: ALL })).status, 200);
+});
+
+test('the same choices give the same link; any other choice, or a link turned off, a new one', async () => {
+  const first = await share(), again = await share();
+  assert.deepEqual(again, first);
+  const some = await share({ ids: [R.kaya, R.camille] });
+  assert.equal((await share({ ids: [R.camille, R.kaya] })).token, some.token, 'the order of the ticks does not matter');
+  const others = [some, await share({ notes: false }), await share({ include: 'want' }), await share({ whose: 'me' }), await share({ ids: [R.kaya] }), await share({}, sam),
+    (await t.api(alex, 'share_create', { city_id: city, title: 'Another title', options: ALL })).data, (await t.api(alex, 'share_create', { city_id: other, title: 'Where to eat', options: ALL })).data];
+  assert.equal(new Set([first, ...others].map(l => l.token)).size, others.length + 1);
+  await t.api(alex, 'share_revoke', { id: first.id });
+  assert.notEqual((await share()).token, first.token);
+});
+
+test('my links say what each one shows, with the number of places a friend would see', async () => {
+  const made = [await share(), await share({ include: 'want', notes: false, photos: false }), await share({ whose: 'me' }), await share({ ids: [R.kaya, R.far] })];
+  const check = async () => { for (const l of (await t.api(alex, 'share_mine')).data) assert.equal(l.count, (await view(l.token)).places.length, l.title); };
+  await check();
+  const mine = (await t.api(alex, 'share_mine')).data, row = i => mine.find(l => l.id === made[i].id);
+  assert.deepEqual([row(0).count, row(0).city, row(0).both, row(0).picked, row(0).notes], [4, 'Testville', true, false, true]);
+  assert.deepEqual([row(1).count, row(1).include, row(1).notes, row(1).photos], [1, 'want', false, false]);
+  assert.equal(row(2).both, false); assert.deepEqual([row(3).count, row(3).picked], [1, true]);
+  assert.ok(!JSON.stringify(mine).includes(SAM));
+  const hers = (await t.api(sam, 'share_mine')).data;
+  assert.equal(hers.length, 3, 'not the one with only his ratings'); assert.ok(hers.every(l => l.by === 'Alex' && l.both)); assert.equal(hers.find(l => l.id === made[0].id).count, 4);
+  await t.sql('update tab.restaurants set closed = true where id = $1', [R.kaya]); await check();
+  await unlink(); await check();
 });
 
 test('saving: accounts only, only what the list holds, once', async () => {
@@ -140,9 +170,9 @@ test('saving: accounts only, only what the list holds, once', async () => {
   assert.equal((await t.api(guest, 'share_save', { token })).status, 403);
   assert.equal((await t.api(pat, 'share_save', { token, restaurant_id: R.none })).status, 404);
   assert.equal((await t.api(pat, 'share_save', { token, restaurant_id: 'nope' })).status, 404);
-  assert.deepEqual((await t.api(pat, 'share_save', { token, restaurant_id: R.kaya })).data, { added: 1 });
-  assert.deepEqual((await t.api(pat, 'share_save', { token })).data, { added: 2 });
-  assert.deepEqual((await t.api(pat, 'share_save', { token })).data, { added: 0 });
+  assert.deepEqual((await t.api(pat, 'share_save', { token, restaurant_id: R.kaya })).data, { added: 1, city_id: city });
+  assert.deepEqual((await t.api(pat, 'share_save', { token })).data, { added: 2, city_id: city });
+  assert.deepEqual((await t.api(pat, 'share_save', { token })).data, { added: 0, city_id: city });
   assert.equal((await t.sql('select 1 from tab.wants where phone = $1', [PAT])).length, 3);
   assert.equal((await t.sql('select 1 from tab.user_cities where phone = $1 and city_id = $2', [PAT, city])).length, 1);
 });
@@ -201,4 +231,12 @@ test('the included partner sees the link, without a phone, and can turn it off',
   assert.equal((await t.api(sam, 'share_revoke', { id: both.id })).status, 200);
   assert.equal((await t.api(null, 'share_view', { token: both.token })).status, 404);
   assert.deepEqual((await t.api(alex, 'share_mine')).data.map(l => [l.id, l.by]), [[mine.id, null]]);
+});
+
+test('dish names stay as typed in the words for a picture or a PDF', () => {
+  const List = vm.runInNewContext(fs.readFileSync(new URL('../js/share-list.js', import.meta.url), 'utf8') + ';ShareList', {});
+  const d = (name, a) => ({ name, price: null, scores: { a, b: null } }), p = { dishes: [d('Kinilaw', 7), d('Cuban sandwich', 9)] };
+  assert.equal(List.pick(p), 'Get the Cuban sandwich');
+  assert.equal(List.pick({ dishes: [d('The Dirty Martini', 9)] }), 'Get the Dirty Martini');
+  assert.equal(List.dishLine({ by: ['Alex'] }, p), 'Kinilaw 7, Cuban sandwich 9');
 });

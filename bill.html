@@ -60,6 +60,19 @@
 
 <main class="container page" id="main" style="padding-top:0;padding-bottom:140px;">
 
+  <!-- Just saved: send it to the table -->
+  <section class="guide-card hidden" id="saved-card" aria-labelledby="saved-title">
+    <div style="display:flex;align-items:flex-start;gap:8px;">
+      <h2 id="saved-title" style="flex:1;">Bill saved</h2>
+      <button type="button" class="btn-icon" id="saved-close" aria-label="Close" style="margin:-8px -8px 0 0;"><span data-icon="x"></span></button>
+    </div>
+    <p>Send the link to the table.</p>
+    <div class="wrap-row">
+      <button type="button" class="btn btn-primary" id="saved-share" style="flex:1 0 auto;"><span data-icon="share" data-size="18"></span>Share link</button>
+      <button type="button" class="btn btn-secondary" id="saved-qr" style="flex:1 0 auto;"><span data-icon="qr-code" data-size="18"></span>Show QR code</button>
+    </div>
+  </section>
+
   <div class="owner-banner hidden" id="owner-banner"></div>
 
   <!-- Owner quick actions -->
@@ -94,7 +107,7 @@
   <!-- Confirm -->
   <div class="confirm-banner hidden" id="confirm-banner">
     <p id="confirm-msg"></p>
-    <button type="button" class="btn btn-primary btn-sm" id="confirm-btn">Confirm</button>
+    <button type="button" class="btn btn-primary btn-sm" id="confirm-btn" style="flex:none;">Confirm</button>
   </div>
 
   <!-- Everything claimed -->
@@ -122,6 +135,7 @@
         <button type="button" class="toggle-btn" id="btn-orig"></button>
       </div>
     </div>
+    <p id="claim-hint" class="hint hidden" style="margin:-6px 0 14px;">Tap + on what you had. Tap an item someone else took to split it.</p>
     <p id="unclaimed-notice" class="hidden" style="font-weight:600;color:var(--accent-text);margin:-6px 0 12px;"></p>
     <p id="rate-note" class="hint hidden" style="margin:-6px 0 12px;"></p>
     <div id="items-list">
@@ -248,7 +262,7 @@
       <button type="button" class="btn btn-ghost btn-sm" id="kiosk-exit-btn">Exit</button>
     </div>
     <h2 id="kiosk-title" style="font-size:38px;margin:10px 0 4px;">Who is claiming?</h2>
-    <p class="text-muted">Tap your name, claim your items, then tap Done.</p>
+    <p class="text-muted" id="kiosk-text">Tap your name, claim your items, then tap Done.</p>
     <div id="kiosk-qr-wrap" class="hidden" style="text-align:center;padding:24px 0;">
       <div id="kiosk-qr" class="qr-box"></div>
       <p class="text-muted mt-12">Scan to open this bill on your own phone.</p>
@@ -324,6 +338,12 @@
   const signedIn  = Auth.isSignedIn();
   const billId    = getBillIdFromUrl();
   const adminView = new URLSearchParams(window.location.search).get('admin') === '1';
+  let justSaved   = new URLSearchParams(window.location.search).get('new') === '1'; // sent here by the setup page
+  if (justSaved) history.replaceState(history.state, '', location.pathname);
+  if (!signedIn) { // Tab's own pages need an account, so nothing up here may lead someone out of the bill
+    $('back-btn').style.visibility = 'hidden';
+    document.querySelector('.header .brand').removeAttribute('href');
+  }
 
   // ── State ────────────────────────────────────────────────
   let bill = null, items = [], guests = [], claims = [];
@@ -390,11 +410,12 @@
     if (['wrong_bill', 'needs_account'].includes(error.code)) { Api.setBillSession(billId, null); return guestPickerFlow(); }
     const gone = error.code === 'bill_not_found' || error.code === 'bad_request';
     setText('load-error-title', gone ? 'This bill is not here' : 'The bill did not load');
-    setText('load-error-text', gone ? 'The link may be incomplete, or the bill was deleted by the person who made it.'
+    setText('load-error-text', gone ? `The link may be incomplete, or the bill was deleted by the person who made it.${signedIn ? '' : ' Ask whoever sent it for the link again.'}`
       : error.code === 'network' ? 'You seem to be offline. Check your connection and try again.' : 'Something went wrong on our side. Try again in a moment.');
     toggle('retry-btn', !gone);
-    toggle('load-error-home', signedIn);
-    toggle('bill-view', false); toggle('share-btn', !gone); toggle('load-error', true);
+    if (!signedIn) { $('load-error-home').href = '/'; setText('load-error-home', 'Go to Tab'); }
+    toggle('load-error-home', signedIn || gone);
+    toggle('bill-view', false); $('share-btn').style.visibility = gone ? 'hidden' : ''; toggle('load-error', true);
   }
   $('retry-btn').addEventListener('click', () => location.reload());
 
@@ -501,10 +522,23 @@
       if (data.guests.find(g => g.id === b.dataset.guestId)?.is_owner) return Auth.goSignIn();
       enter(b, 'session_pick', { guest_id: b.dataset.guestId });
     });
-    $('picker-form').addEventListener('submit', e => {
+    const same = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
+    $('picker-form').addEventListener('submit', async e => {
       e.preventDefault();
       const name = $('picker-new-name').value.trim();
       if (!name) { $('picker-new-name').focus(); return showToast('Type your name first', 'error'); }
+      const twin = (data.guests || []).find(g => same(g.name) === same(name));
+      if (twin) {
+        const d = openDialog(`
+          <h2>Are you the ${escHtml(twin.name)} already on this bill?</h2>
+          <p>If you are someone else, a last name or initial helps everyone tell you apart.</p>
+          <div class="stack"><button type="button" class="btn btn-primary btn-full" data-pick="yes" autofocus>Yes, that's me</button>
+            <button type="button" class="btn btn-secondary btn-full" data-pick="no">No, add me</button></div>`);
+        d.el.addEventListener('click', ev => { const b = ev.target.closest('[data-pick]'); if (b) d.close(b.dataset.pick); });
+        const answer = await d.done;
+        if (!answer) return $('picker-new-name').focus();
+        if (answer === 'yes') return twin.is_owner ? Auth.goSignIn() : enter($('picker-new-btn'), 'session_pick', { guest_id: twin.id });
+      }
       enter($('picker-new-btn'), 'session_guest', { name });
     });
   }
@@ -537,6 +571,7 @@
     setText('back-label', bill.group_id ? 'Group' : 'Bills');
     $('back-btn').style.visibility = signedIn ? '' : 'hidden';
     toggle('keep-bill-link', !signedIn);
+    toggle('saved-card', justSaved && isOwner && !lock);
     toggle('owner-banner', isOwner && (adminView || !lock));
     setText('owner-banner', adminView ? `Admin view of a bill by ${bill.created_by_name}. What you change here changes their bill.` : 'You made this bill. Only you can manage guests and close it.');
     toggle('owner-actions', isOwner && !lock);
@@ -573,22 +608,20 @@
     const v = view(), edit = !locked();
     setList('guests-list', guests.map(g => {
       const isMe = g.phone === user.phone, party = (g.headcount || 1) >= 2, cover = g.covered_by_phone && guestByPhone(g.covered_by_phone);
-      const pill = (act, label, cls = '', ic = '') => `<button type="button" class="claim-for-btn ${cls}" data-act="${act}" data-id="${g.id}" data-key="${act}-${g.id}">${ic ? icon(ic, 16) : ''}${label}</button>`;
+      const pill = (act, label, cls = '', ic = '', more = '') => `<button type="button" class="claim-for-btn ${cls}" data-act="${act}" data-id="${g.id}" data-key="${act}-${g.id}" ${more}>${ic ? icon(ic, 16) : ''}${label}</button>`;
       const pills = [
         isOwner && !isMe ? `<button type="button" class="paid-toggle ${g.has_paid ? 'paid' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="paid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : 'Mark paid'}</button>` : '',
         isOwner && edit && !isMe ? pill('claimFor', 'Claim for them') : '',
-        (isMe || isOwner) && edit ? (party ? pill('unparty', 'Party of 2', 'on', 'x') : pill('party', 'Party of 2')) : '',
-        isOwner && edit ? (cover ? pill('uncover', 'Covered', 'on', 'x') : pill('cover', isMe ? 'Someone covers me' : 'Someone covers them')) : '',
+        isMe && !isOwner && edit ? (party ? pill('unparty', 'Party of 2', 'on', 'x') : pill('party', 'Party of 2')) : '',
+        isOwner && edit ? pill('more', 'More', '', 'ellipsis', `aria-haspopup="dialog" aria-label="More for ${escHtml(g.name)}"`) : '',
       ].join('');
-      const bits = [g.phone === bill.created_by_phone ? 'Made this bill' : '', isOwner && !g.phone.startsWith('@') ? escHtml(Auth.formatPhone(g.phone)) : '', g.has_confirmed ? 'Confirmed' : '', cover ? `Covered by ${escHtml(cover.name)}` : ''].filter(Boolean);
+      const bits = [g.phone === bill.created_by_phone ? 'Made this bill' : '', isOwner && !g.phone.startsWith('@') ? escHtml(Auth.formatPhone(g.phone)) : '', party && isOwner ? 'Party of 2' : '', g.has_confirmed ? 'Confirmed' : '', cover ? `Covered by ${escHtml(cover.name)}` : ''].filter(Boolean);
       return `
         <div class="guest-row">
           <div class="guest-row-header">
             ${avatar(g.name, colorOf(g.phone))}
             <div class="guest-name">${escHtml(g.name)}${isMe ? ' <span class="hint">(you)</span>' : ''}</div>
-            <div class="guest-amount">${shown(v.owes[g.phone] || 0)}
-              ${isOwner && edit && g.phone !== bill.created_by_phone ? `<button type="button" class="btn-icon" data-act="removeGuest" data-id="${g.id}" data-key="rm-${g.id}" aria-label="Remove ${escHtml(g.name)}">${icon('x', 18)}</button>` : ''}
-            </div>
+            <div class="guest-amount">${shown(v.owes[g.phone] || 0)}</div>
           </div>
           ${bits.length ? `<div class="guest-row-sub">${bits.join(', ')}</div>` : ''}
           ${pills ? `<div class="guest-row-pills">${pills}</div>` : ''}
@@ -629,13 +662,14 @@
         </div>`;
     }).join('') || '<div class="empty"><p>No items on this bill.</p></div>');
 
+    toggle('claim-hint', !lock && items.length > 0);
     toggle('unclaimed-notice', !v.allClaimed && v.units > 0);
-    setText('unclaimed-notice', `${plural(v.unclaimedUnits, 'item')} not claimed yet, ${shown(v.unclaimed)} with tax and tip`);
+    setText('unclaimed-notice', `${plural(v.unclaimedUnits, 'item')} ${!lock ? 'not claimed yet' : v.unclaimedUnits === 1 ? 'was never claimed' : 'were never claimed'}, ${shown(v.unclaimed)} with tax and tip`);
     toggle('all-claimed-banner', v.allClaimed && !lock);
   }
 
   function renderConfirmBanner() {
-    const on = !locked() && !!myGuest && claims.some(c => c.guest_phone === user.phone);
+    const on = !locked() && !kioskGuest && !!myGuest && claims.some(c => c.guest_phone === user.phone);
     toggle('confirm-banner', on);
     if (!on) return;
     $('confirm-banner').classList.toggle('confirmed', !!myGuest.has_confirmed);
@@ -666,6 +700,7 @@
     paid: d => togglePaid(d.id),
     claimFor: d => claimFor(d.id),
     removeGuest: d => removeGuest(d.id),
+    more: d => guestMore(d.id),
     party: d => makeParty(d.id),
     unparty: d => endParty(d.id),
     cover: d => chooseCover(d.id),
@@ -693,13 +728,15 @@
     busyUnits.add(key);
     const isIt = c => c.item_id === itemId && c.unit_index === unit && c.guest_phone === phone;
     const had = claims.find(isIt);
+    // Changed items need a new "Confirm"; the server does the same.
+    const confirmed = !!guestByPhone(phone)?.has_confirmed, setConfirmed = on => { const g = guestByPhone(phone); if (g && confirmed) g.has_confirmed = on; };
     if (had) {
       const { error } = await change({ op: 'claim_remove', args: { claim_id: had.id }, fail: 'Your item is still claimed',
-        now: () => { claims = claims.filter(c => !isIt(c)); }, undo: () => { if (!claims.some(isIt)) claims.push(had); } });
+        now: () => { claims = claims.filter(c => !isIt(c)); setConfirmed(false); }, undo: () => { if (!claims.some(isIt)) claims.push(had); setConfirmed(true); } });
       if (!error) logActivity({ billId, verb: 'unclaimed', detail: { item } });
     } else {
       const { data, error } = await change({ op: 'claim_add', args: { bill_id: billId, item_id: itemId, unit_index: unit, guest_phone: phone }, fail: 'Could not claim that',
-        now: () => { claims.push({ id: 'new', item_id: itemId, unit_index: unit, guest_phone: phone }); }, undo: () => { claims = claims.filter(c => !(isIt(c) && c.id === 'new')); } });
+        now: () => { claims.push({ id: 'new', item_id: itemId, unit_index: unit, guest_phone: phone }); setConfirmed(false); }, undo: () => { claims = claims.filter(c => !(isIt(c) && c.id === 'new')); setConfirmed(true); } });
       if (!error) { claims = claims.map(c => isIt(c) ? data : c); logActivity({ billId, verb: 'claimed', detail: { item } }); }
     }
     busyUnits.delete(key);
@@ -722,7 +759,7 @@
     const finish = async save => {
       if (finished) return;
       finished = true;
-      const value = input.value.trim() || (field === 'name' ? 'Unnamed Item' : null), old = item[field];
+      const old = item[field], value = input.value.trim() || (field === 'name' ? old : null); // an item always keeps a name
       input.classList.remove('item-edit-input'); // lets renderItems replace it
       if (!save || value === old) return render();
       const put = v => () => { const it = items.find(i => i.id === id); if (it) it[field] = v; };
@@ -746,6 +783,25 @@
   const togglePaid = id => patchGuest(id, { has_paid: !guests.find(g => g.id === id)?.has_paid }, 'Could not change that');
   const setCover   = (id, phone) => patchGuest(id, { covered_by_phone: phone }, 'Could not change who pays');
   $('confirm-btn').addEventListener('click', () => myGuest && patchGuest(myGuest.id, { has_confirmed: true }, 'Could not confirm'));
+
+  // What the owner needs only now and then for one guest.
+  async function guestMore(id) {
+    const g = guests.find(x => x.id === id);
+    if (!g) return;
+    const isMe = g.phone === user.phone, cover = g.covered_by_phone && guestByPhone(g.covered_by_phone);
+    const options = [
+      (g.headcount || 1) >= 2 ? ['unparty', 'Count as one person'] : ['party', 'Party of 2'],
+      cover ? ['uncover', `Stop ${cover.name} covering ${isMe ? 'me' : 'them'}`] : ['cover', isMe ? 'Someone covers me' : 'Someone covers them'],
+      ...(g.phone !== bill.created_by_phone ? [['removeGuest', 'Remove from the bill']] : []),
+    ];
+    const d = openDialog(`
+      <h2>${escHtml(g.name)}</h2>
+      <div class="stack mt-16">${options.map(([act, label]) => `<button type="button" class="btn btn-secondary btn-full" data-pick="${act}" style="white-space:normal;${act === 'removeGuest' ? 'color:var(--red);' : ''}">${escHtml(label)}</button>`).join('')}
+        <button type="button" class="btn btn-ghost btn-full" data-close>Cancel</button></div>`);
+    d.el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) d.close(b.dataset.pick); });
+    const act = await d.done;
+    if (act && guests.some(x => x.id === id)) ACTS[act]({ id });
+  }
 
   async function chooseCover(id) {
     const g = guests.find(x => x.id === id);
@@ -803,7 +859,10 @@
     logActivity({ billId, verb: status === 'closed' ? 'closed' : 'reopened', detail: { what: 'the bill' } });
   }
   $('close-bill-btn').addEventListener('click', async () => {
-    const left = shares.unclaimedUnits ? `${plural(shares.unclaimedUnits, 'item is', 'items are')} still not claimed. ` : '';
+    // Whoever paid the restaurant is left with what nobody claimed.
+    const v = view(), who = payers.map(p => p.phone === user.phone ? 'you' : nameOf(p.phone)), last = who.pop();
+    const covers = `${who.length ? `${who.join(', ')} and ${last} cover` : last === 'you' ? 'you cover' : `${last} covers`} it`;
+    const left = !v.unclaimedUnits ? '' : v.unclaimed > 0 ? `${shown(v.unclaimed)} is not claimed, so ${covers}. ` : `${plural(v.unclaimedUnits, 'item is', 'items are')} still not claimed. `;
     if (await confirmDialog({ title: 'Close this bill?', message: `${left}Nobody can change claims after that. You can reopen it.`, confirmLabel: 'Close bill' })) setStatus('closed');
   });
   $('reopen-bill-btn').addEventListener('click', async () => {
@@ -822,6 +881,9 @@
     }
     copyToClipboard(url);
   });
+  $('saved-share').addEventListener('click', () => $('share-btn').click());
+  $('saved-qr').addEventListener('click', () => { passing = true; kioskScreen(true); kioskQr(true); });
+  $('saved-close').addEventListener('click', () => { justSaved = false; toggle('saved-card', false); });
   $('back-btn').addEventListener('click', () => navigateTo(bill?.group_id ? `/group.html?id=${encodeURIComponent(bill.group_id)}` : '/dashboard.html'));
   $('edit-bill-btn').addEventListener('click', () => navigateTo(`/setup/${billId}`));
 
@@ -955,13 +1017,13 @@
           <div class="summary-amount person-ink">${big(owes)}${local(shares.owes[g.phone] || 0)}</div>
         </div>
         ${chase ? `<div class="summary-actions">
-          ${g.has_paid ? '' : `<a class="claim-for-btn" href="${escHtml(smsReminderLink(text))}">${icon('message-circle', 16)}Remind</a>`}
+          ${g.has_paid ? '' : `<a class="claim-for-btn" href="${escHtml(smsReminderLink(text, g.phone))}">${icon('message-circle', 16)}Remind</a>`}
           <button type="button" class="paid-toggle ${g.has_paid ? 'paid' : ''}" aria-pressed="${!!g.has_paid}" data-act="paid" data-id="${g.id}" data-key="spaid-${g.id}">${g.has_paid ? icon('check', 16) + 'Paid' : 'Mark paid'}</button>
         </div>` : ''}`;
     }).join('');
     const missing = v.unclaimedUnits ? `
       <div class="summary-row panel">
-        <div class="summary-info"><div class="summary-name">Not claimed yet</div><div class="summary-pct">${plural(v.unclaimedUnits, 'item')}, with their part of tax and tip</div></div>
+        <div class="summary-info"><div class="summary-name">${locked() ? 'Never claimed' : 'Not claimed yet'}</div><div class="summary-pct">${plural(v.unclaimedUnits, 'item')}, with their part of tax and tip</div></div>
         <div class="summary-amount">${big(v.unclaimed)}${local(shares.unclaimed)}</div>
       </div>` : '';
     setList('summary-list', people + missing);
@@ -1009,8 +1071,9 @@
       const ways = methods.map(m => {
         const label = PAYMENT_METHODS_CONFIG[m.type]?.label || m.type, handle = paymentNormalizeHandle(m.type, m.handle), hdl = paymentDisplayHandle(m.type, handle);
         const link = inDollars ? paymentDeepLink(m.type, handle, p.amount.toFixed(2), bill.name) : null;
-        return link ? `<a class="btn btn-primary btn-full" href="${escHtml(link)}">Pay with ${escHtml(label)}<span style="font-weight:400;overflow:hidden;text-overflow:ellipsis;">${escHtml(hdl)}</span></a>`
-          : `<div style="display:flex;align-items:center;gap:10px;"><span style="flex:1;min-width:0;overflow-wrap:anywhere;">${escHtml(label)}: <strong>${escHtml(hdl)}</strong></span><button type="button" class="btn btn-secondary btn-sm" data-act="copy" data-text="${escHtml(hdl)}">${icon('copy', 16)}Copy</button></div>`;
+        // The name and amount are always there too, for someone who does not have the app on this phone.
+        return `<div class="stack" style="gap:6px;">${link ? `<a class="btn btn-primary btn-full" href="${escHtml(link)}">Pay with ${escHtml(label)}</a>` : ''}
+          <div style="display:flex;align-items:center;gap:10px;"><span style="flex:1;min-width:0;overflow-wrap:anywhere;">${escHtml(label)}: <strong>${escHtml(hdl)}</strong>, ${big(p.amount)}</span><button type="button" class="btn btn-secondary btn-sm" data-act="copy" data-text="${escHtml(hdl)}" aria-label="Copy ${escHtml(hdl)}">${icon('copy', 16)}Copy</button></div></div>`;
       }).join('');
       return `<div class="panel mt-20"><p style="margin-bottom:12px;">You owe ${escHtml(name)}<br><span style="font:600 38px/1.1 var(--font-display);">${big(p.amount)}</span></p>
         ${methods.length ? `<div class="stack">${ways}</div>` : `<p class="hint">Ask ${escHtml(name)} how they would like to be paid.</p>`}</div>`;
@@ -1124,7 +1187,7 @@
       if (x.rest) p.row(restLabel(), shown(x.rest), 12, p.MUTED);
       p.line();
     }
-    if (view().unclaimedUnits) p.row('Not claimed yet', shown(view().unclaimed), 13);
+    if (view().unclaimedUnits) p.row(locked() ? 'Never claimed' : 'Not claimed yet', shown(view().unclaimed), 13);
     p.big('Total', shown(view().total)); currencyNote(p);
   });
   $('save-breakdown-btn').addEventListener('click', () => savePicture(breakdownPicture(), 'breakdown'));
@@ -1163,7 +1226,19 @@
         <span class="kiosk-claimed" style="display:block;">${plural(claims.filter(c => c.guest_phone === g.phone).length, 'item')} claimed</span>
       </button>`).join(''));
   }
+  function kioskQr(on) {
+    toggle('kiosk-qr-wrap', on); toggle('kiosk-grid', !on); toggle('kiosk-text', !on);
+    setText('kiosk-title', on ? 'Scan to join' : 'Who is claiming?');
+    setText('kiosk-qr-label', on ? 'Show names' : 'Show QR code');
+    if (on && !$('kiosk-qr').firstChild) {
+      const qr = qrcode(0, 'M');
+      qr.addData(`${location.origin}/bill/${billId}`);
+      qr.make();
+      $('kiosk-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0 });
+    }
+  }
   function kioskScreen(on) {
+    kioskQr(false);
     toggle('kiosk-overlay', on);
     document.body.style.overflow = on ? 'hidden' : '';
     if (on) { renderKioskGrid(); $('kiosk-overlay').focus(); }
@@ -1182,17 +1257,7 @@
   const leaveKiosk = () => { passing = false; kioskGuest = null; kioskScreen(false); render(); $('kiosk-btn').focus(); };
   $('kiosk-exit-btn').addEventListener('click', leaveKiosk);
   $('kiosk-overlay').addEventListener('keydown', e => { if (e.key === 'Escape') leaveKiosk(); else trapTab(e, $('kiosk-overlay')); });
-  $('kiosk-qr-btn').addEventListener('click', () => {
-    const on = $('kiosk-qr-wrap').classList.contains('hidden');
-    toggle('kiosk-qr-wrap', on); toggle('kiosk-grid', !on);
-    setText('kiosk-qr-label', on ? 'Show names' : 'Show QR code');
-    if (on && !$('kiosk-qr').firstChild) {
-      const qr = qrcode(0, 'M');
-      qr.addData(`${location.origin}/bill/${billId}`);
-      qr.make();
-      $('kiosk-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0 });
-    }
-  });
+  $('kiosk-qr-btn').addEventListener('click', () => kioskQr($('kiosk-qr-wrap').classList.contains('hidden')));
 
   // ── Add guests ───────────────────────────────────────────
   attachUserSearch($('new-guest-name'), $('new-guest-phone'));

@@ -75,6 +75,8 @@ const Motion = (() => {
     const prev = at > 0 && nav.entries()[at - 1]?.url;
     if (!prev) return false;
     const p = new URL(prev), t = new URL(a.href);
+    // A restaurant or a visit is opened from many lists: back returns to whichever one it was, with its filters and place in the list.
+    if (/^\/(place|visit)\//.test(location.pathname) && p.origin === location.origin && /^\/(guide|places|map|tonight|insights|review|share|place\/|visit\/)/.test(p.pathname) && p.pathname !== location.pathname) { history.back(); return true; }
     if (p.pathname.replace('.html', '') !== t.pathname.replace('.html', '') || (p.search && t.search && p.searchParams.get('city') !== t.searchParams.get('city'))) return false;
     history.back();
     return true;

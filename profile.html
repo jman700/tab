@@ -50,9 +50,9 @@
 
   <section class="panel">
     <h2>PIN</h2>
-    <div class="row" id="pin-buttons">
+    <div class="row" id="pin-buttons" style="flex-wrap:wrap;">
       <button class="pill line" type="button" id="change-pin" aria-expanded="false" aria-controls="pin-form"><span data-icon="lock"></span>Change PIN</button>
-      <button class="pill line" type="button" id="change-questions" aria-expanded="false" aria-controls="questions-form"><span data-icon="key-round"></span>Questions</button>
+      <button class="pill line" type="button" id="change-questions" aria-expanded="false" aria-controls="questions-form"><span data-icon="key-round"></span>Security questions</button>
     </div>
     <form id="pin-form" class="hidden" novalidate>
       <div class="fld"><label for="old-pin">Current PIN</label><input class="in pin" id="old-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" /></div>
@@ -98,6 +98,10 @@
   $('name-input').value = user.name;
 
   // ── Partner ─────────────────────────────────────────────────
+  // The answer to a request never says whether that number has an account, so the page keeps saying what was sent.
+  const SENT_KEY = 'tab_partner_sent';
+  const sentTo = () => { try { const x = JSON.parse(sessionStorage.getItem(SENT_KEY)); return x?.by === user.phone ? x.to : null; } catch { return null; } };
+  const setSent = to => { try { if (to) sessionStorage.setItem(SENT_KEY, JSON.stringify({ by: user.phone, to })); else sessionStorage.removeItem(SENT_KEY); } catch { /* private mode */ } };
   async function loadPartner(focus) {
     const { data, error } = await Api.call('partner_get', {}), body = $('partner-body');
     if (error) {
@@ -111,6 +115,7 @@
     const body = $('partner-body');
     setHTML('partner-tag', partner ? '<span class="tagged good">Linked</span>' : '');
     if (partner) {
+      setSent(null);
       const since = partner.since ? 'Linked since ' + new Date(partner.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '';
       body.innerHTML = `
         <div class="row"><span class="who" aria-hidden="true">${escHtml(partner.name.trim().charAt(0).toUpperCase())}</span>
@@ -124,6 +129,7 @@
         + outgoing.map(r => `
         <div class="row"><span class="grow"><strong>${escHtml(r.name)}</strong><br><span class="small">Waiting for them to accept</span></span>
           <button class="link" type="button" data-act="cancel" data-id="${escHtml(r.id)}">Cancel</button></div>`).join('')
+        + (sentTo() ? `<p class="note"><span>Request sent to ${escHtml(Auth.formatPhone(sentTo()))}. They will see it on their You page if they can accept it.</span></p>` : '')
         + `<form id="partner-form" novalidate>
           <p>Link with your partner to share one guide. Nothing is shared until they accept.</p>
           <div class="fld"><label for="partner-phone">Partner's phone number</label><input class="in" id="partner-phone" type="tel" autocomplete="off" placeholder="(555) 555-5555" /></div>
@@ -136,8 +142,9 @@
         if (phone.length < 10) throw fieldError(input, 'Enter their full phone number, with area code.');
         const { error } = await Api.call('partner_request', { phone });
         if (error) throw fieldError(input, error.message);
+        setSent(phone);
         await loadPartner();
-        showToast($('partner-form') ? 'Sent. If they have a Tab account and no partner yet, they will see it on their You page.' : 'You are linked', 'success', 6000);
+        showToast($('partner-form') ? 'Request sent' : 'You are linked', 'success');
       });
     }
     if (focus) { $('partner-title').tabIndex = -1; $('partner-title').focus(); }
@@ -151,23 +158,27 @@
     if (act === 'accept' && !(await confirmDialog({ title: `Link with ${b.dataset.who}?`, message: `Their number ends in ${b.dataset.last4}. From now on you both see each other's visits, receipts, photos, ratings, places to try and notes, private notes too. Either of you can enter a rating for the other. You can unlink at any time.`, confirmLabel: 'Link' }))) return;
     b.disabled = true;
     const { error } = act === 'unlink' ? await Api.call('partner_unlink') : await Api.call('partner_answer', { id: b.dataset.id, accept: act === 'accept' });
+    if (act === 'cancel' && !error) setSent(null);
     setText('partner-err', error ? error.message : '');
     await loadPartner(true);
   });
 
   // ── Details and payment methods ─────────────────────────────
-  let methods = [], loaded = false;
+  let methods = [], loaded = false, saved = '';
+  const typed = () => JSON.stringify([$('name-input').value.trim(), methods.map(m => [m.type, paymentNormalizeHandle(m.type, m.handle)]).filter(m => m[1])]);
+  askBeforeLeaving(() => loaded && typed() !== saved);
   function drawMethods() {
     $('methods').innerHTML = methods.map((m, i) => {
       const c = PAYMENT_METHODS_CONFIG[m.type];
-      return `<div class="row" data-i="${i}" style="gap:6px;">
+      return `<div class="row pay-row" data-i="${i}" style="gap:6px;">
         <select class="in" style="flex:0 0 122px;" aria-label="Payment app ${i + 1}">${Object.entries(PAYMENT_METHODS_CONFIG).map(([t, x]) => `<option value="${t}"${t === m.type ? ' selected' : ''}>${escHtml(x.label)}</option>`).join('')}</select>
-        <input class="in" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${escHtml(c.label)} ${escHtml(c.placeholder)}" placeholder="${escHtml(c.prefix + c.placeholder)}" value="${escHtml(m.handle || '')}">
-        <button class="iconbtn" type="button" aria-label="Remove ${escHtml(c.label)}">${icon('x', 20)}</button></div>`;
+        <input class="in" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="${escHtml(c.label)} ${escHtml(c.placeholder)}" placeholder="${escHtml(c.prefix + c.placeholder)}" value="${escHtml(m.handle || '')}" aria-describedby="pay-err-${i}">
+        <button class="iconbtn" type="button" aria-label="Remove ${escHtml(c.label)}">${icon('x', 20)}</button>
+        <p class="err" id="pay-err-${i}" role="alert"></p></div>`;
     }).join('');
   }
   const rowOf = e => Number(e.target.closest('[data-i]')?.dataset.i);
-  $('methods').addEventListener('input', e => { if (e.target.matches('input')) methods[rowOf(e)].handle = e.target.value; });
+  $('methods').addEventListener('input', e => { if (e.target.matches('input')) { methods[rowOf(e)].handle = e.target.value; setText('pay-err-' + rowOf(e), ''); } });
   $('methods').addEventListener('change', e => { if (e.target.matches('select')) { const i = rowOf(e); methods[i].type = e.target.value; drawMethods(); $('methods').querySelector(`[data-i="${i}"] input`).focus(); } });
   $('methods').addEventListener('click', e => { if (e.target.closest('.iconbtn')) { methods.splice(rowOf(e), 1); drawMethods(); $('add-method').focus(); } });
   $('add-method').addEventListener('click', () => {
@@ -179,9 +190,12 @@
     const name = $('name-input').value.trim();
     if (!name) throw fieldError($('name-input'), 'Enter your name.');
     if (!loaded) throw new Error('Your details have not loaded yet, so nothing was saved. Check your connection and reload the page.');
-    const clean = methods.map(m => ({ type: m.type, handle: paymentNormalizeHandle(m.type, m.handle) })).filter(m => m.handle);
+    const wrong = methods.map((m, i) => { const p = paymentHandleProblem(m.type, m.handle); setText('pay-err-' + i, p); return p; }).findIndex(Boolean);
+    if (wrong >= 0) throw fieldError($('methods').querySelector(`[data-i="${wrong}"] input`), 'Nothing is saved yet. Fix the way to pay marked above first.');
+    const clean = methods.map(m => ({ type: m.type, handle: paymentNormalizeHandle(m.type, m.handle) }));
     must(await Api.call('profile_save', { name, payment_methods: clean }));
     methods = clean; drawMethods();
+    saved = typed();
     Auth.updateLocalUser({ name }); setText('my-name', name);
     showToast('Saved', 'success');
   });
@@ -233,6 +247,7 @@
     methods = (me.profile.payment_methods || []).filter(m => PAYMENT_METHODS_CONFIG[m.type]).map(m => ({ ...m }));
     if (!methods.length && me.profile.venmo_handle) methods = [{ type: 'venmo', handle: me.profile.venmo_handle }];
     drawMethods();
+    saved = typed();
   })();
 </script>
 <i id="page-end" hidden></i>

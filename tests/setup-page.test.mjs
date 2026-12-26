@@ -52,9 +52,26 @@ test('a new bill whose first answer was lost is saved again as it is now', async
   assert.equal(p.went, null); assert.match(p.toasts.at(-1), /offline/);
   p.run(`S.name = 'Late dinner'; S.items[0].price = 12; S.items.push(newItem({ name: 'Tea', price: 3 }));`);
   await p.save();
-  assert.equal(p.went, `/bill/${p.id}`); assert.deepEqual(p.asked, []);
+  assert.equal(p.went, `/bill/${p.id}?new=1`); assert.deepEqual(p.asked, []);
   const d = await p.load();
   assert.equal(d.bill.name, 'Late dinner'); assert.deepEqual(names(d), ['Soup', 'Fish', 'Tea']); assert.equal(d.items[0].price, 12);
+});
+
+test('a bill worth nothing is refused, and a missing price is asked about', async () => {
+  const p = await open();
+  p.run(typed + `S.items.forEach(i => { i.price = 0; });`);
+  await p.save();
+  assert.equal(p.went, null); assert.match(p.toasts.at(-1), /more than zero/); assert.deepEqual(p.asked, []);
+  p.run(`S.items[0].price = 10; S.items.push(newItem({ name: 'Coupon', price: -10 }));`); await p.save();
+  assert.equal(p.went, null, 'a discount line may not bring it to zero either');
+  p.run(`S.items[2].price = -4;`); p.answer = false; await p.save();
+  assert.equal(p.asked.length, 1); assert.equal(p.went, null);
+  p.answer = true; await p.save();
+  assert.equal(p.went, `/bill/${p.id}?new=1`);
+  assert.deepEqual((await p.load()).items.map(i => i.price), [10, 0, -4]);
+  // The zero price was meant: editing the bill later does not ask again.
+  const e = await open(`/setup/${p.id}`); e.run(`S.name = 'Lunch'`); await e.save();
+  assert.deepEqual(e.asked, []); assert.equal(e.went, `/bill/${p.id}`);
 });
 
 test('the retry also moves the bill to the group chosen now', async () => {
@@ -63,7 +80,7 @@ test('the retry also moves the bill to the group chosen now', async () => {
   const p = await open();
   p.run(typed); p.lose = 1; await p.save();
   p.run(`S.group = '${g.id}'; S.people = ['${OWNER}'];`); await p.save();
-  assert.equal(p.went, `/bill/${p.id}`);
+  assert.equal(p.went, `/bill/${p.id}?new=1`);
   const { bill } = await p.load();
   assert.equal(bill.group_id, g.id); assert.deepEqual(bill.group_participants, [OWNER]);
 });

@@ -96,10 +96,10 @@
       photo: P.photo_url, name: P.name,
       top: G.back('/guide' + (P.city?.id ? '?city=' + P.city.id : ''), 'Back to guide') + '<button type="button" class="round" data-share aria-label="Share ' + escHtml(P.name) + '">' + icon('share', 20) + '</button>',
       text: '<h1 class="' + G.sizeOf(P.name) + '">' + escHtml(P.name) + '</h1>' + (G.about(P) ? '<span>' + escHtml(G.about(P)) + '</span>' : '') + (G.award(P) ? '<span class="gold">' + G.award(P) + '</span>' : ''),
-    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a><button type="button" class="pill soft fills" data-want="' + P.id + '" aria-pressed="' + !!P.want?.me + '">' + icon('bookmark', 19) + 'Want to try</button></div>' +
+    }) + '<main class="g-main roomy"><div class="btns"><a class="pill" href="/log?place=' + P.id + '">' + icon('plus', 20) + 'Log a visit</a><button type="button" class="pill soft fills" data-want="' + P.id + '" aria-pressed="' + !!P.want?.me + '">' + icon('bookmark', 19) + (P.visits.length ? 'Go back' : 'Want to try') + '</button></div>' +
       '<div class="place-acts" data-acts>' + actions() + '</div>' + picks() +
       (P.blurb ? '<p class="serif">' + escHtml(P.blurb) + '</p>' : '') +
-      (P.want?.partner && names.partner ? '<p class="small muted">' + escHtml(names.partner) + ' wants to try it.</p>' : '') +
+      (P.want?.partner && names.partner ? '<p class="small muted">' + escHtml(names.partner) + (P.visits.length ? ' wants to go back.</p>' : ' wants to try it.</p>') : '') +
       (P.visits.length ? '<section class="duo ' + (names.partner ? '' : 'solo') + '">' + who('me') + (names.partner ? who('partner') : '') + '</section>' : '<div class="note-box">' + icon('utensils', 22) + '<div><b>No visits yet</b><p class="small muted">After you go, log what you ordered and what you thought.</p></div></div>') +
       (dishes.length ? '<h2>What ' + (names.partner ? 'we' : 'you') + ' ordered</h2>' + dishes.map((d, i) => dish(d, i === 0 && d.photo_url)).join('') : '') +
       '<section class="stack" style="gap:14px"><div class="head"><h2>Photos</h2><button type="button" class="link" data-photo>' + icon('camera', 18) + 'Add photos</button></div>' +

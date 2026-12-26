@@ -43,9 +43,15 @@ function paymentDisplayHandle(type, handle) {
 // Normalizes a handle for storage (strips prefix).
 function paymentNormalizeHandle(type, handle) {
   const h = (handle || '').trim();
-  if (type === 'venmo')   return h.replace(/^@/, '');
-  if (type === 'cashapp') return h.replace(/^\$/, '');
-  return h;
+  return type === 'venmo' || type === 'cashapp' ? h.replace(/^[@$]/, '') : h;
+}
+
+// What is wrong with a handle, in words for the person who typed it, or '' when it is fine.
+function paymentHandleProblem(type, handle) {
+  const h = paymentNormalizeHandle(type, handle), c = PAYMENT_METHODS_CONFIG[type];
+  if (!h) return `Add your ${c.label} ${c.placeholder}, or remove this line.`;
+  if ((type === 'venmo' || type === 'cashapp') && !/^[A-Za-z0-9_-]+$/.test(h)) return `A ${c.label} ${c.placeholder} has only letters, numbers, - and _, with no spaces.`;
+  return '';
 }
 
 // ── Currency list ────────────────────────────────────────────
@@ -312,22 +318,35 @@ function getPersonShare(phone, claims, items, guests, bill) {
 // ── Toast ───────────────────────────────────────────────────
 let toastContainer;
 
+// An open native <dialog> covers everything outside it, so messages move into it while it is open.
 function ensureToastContainer() {
   if (!toastContainer) {
     toastContainer = document.createElement('div');
     toastContainer.className = 'toast-container';
-    document.body.appendChild(toastContainer);
+  }
+  const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
+  if (toastContainer.parentNode !== host) {
+    host.appendChild(toastContainer);
+    if (host !== document.body) host.addEventListener('close', () => ensureToastContainer(), { once: true });
   }
   return toastContainer;
 }
 
-function showToast(msg, type = '', duration = 2800) {
+// action (optional): { label, run } adds a button to the message, such as Undo.
+function showToast(msg, type = '', duration = 2800, action = null) {
   const container = ensureToastContainer();
   container.setAttribute('role', 'status');
   container.setAttribute('aria-live', 'polite');
   const el = document.createElement('div');
   el.className = `toast${type ? ` ${type}` : ''}`;
   el.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
+    b.addEventListener('click', action.run, { once: true });
+    el.classList.add('has-action');
+    el.appendChild(b);
+  }
   el.addEventListener('click', () => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); });
   container.appendChild(el);
   requestAnimationFrame(() => {
@@ -364,7 +383,7 @@ function openDialog(html) {
   const prevFocus = document.activeElement, prevOverflow = document.body.style.overflow;
   const backdrop = document.createElement('div'), el = document.createElement('div');
   backdrop.className = 'sheet-backdrop visible';
-  backdrop.style.zIndex = 300;
+  backdrop.style.zIndex = 450; // above the pass-the-phone and pick-your-name screens
   el.className = 'dialog';
   el.tabIndex = -1;
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
@@ -396,16 +415,29 @@ function openDialog(html) {
 }
 
 // Replaces native confirm(). Returns a Promise<boolean>: if (!(await confirmDialog({...}))) return;
-async function confirmDialog({ title = 'Are you sure?', message = '', confirmLabel = 'Confirm', danger = false } = {}) {
+async function confirmDialog({ title = 'Are you sure?', message = '', confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false } = {}) {
   const d = openDialog(`
     <h2>${escHtml(title)}</h2>
     ${message ? `<p>${escHtml(message)}</p>` : ''}
     <div class="dialog-actions">
-      <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+      <button type="button" class="btn btn-secondary" data-close>${escHtml(cancelLabel)}</button>
       <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok autofocus>${escHtml(confirmLabel)}</button>
     </div>`);
   d.el.querySelector('[data-ok]').addEventListener('click', () => d.close(true));
   return !!(await d.done);
+}
+
+// Tapping a link on a page with unsaved changes asks first. unsaved() says whether there are any;
+// left() runs once the person chose to leave, before the page goes away.
+function askBeforeLeaving(unsaved, left = () => {}) {
+  document.addEventListener('click', async e => {
+    const a = e.target.closest?.('a[href]');
+    if (!a || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || !unsaved()) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!(await confirmDialog({ title: 'Leave without saving?', message: 'What you changed here is not saved yet.', confirmLabel: 'Leave', cancelLabel: 'Stay' }))) return;
+    left();
+    navigateTo(a.href);
+  }, true);
 }
 
 // ── Activity log ────────────────────────────────────────────
@@ -459,9 +491,10 @@ function timeAgo(ts) {
 
 // ── SMS reminder deep link ──────────────────────────────────
 // `sms:?&body=` opens the user's Messages app with prefilled text on both
-// iOS and Android. No recipient — the sender picks who to text.
-function smsReminderLink(message) {
-  return `sms:?&body=${encodeURIComponent(message)}`;
+// iOS and Android. With a real phone number it is addressed to them; without one the sender picks who to text.
+function smsReminderLink(message, phone = '') {
+  const to = /^\d{7,15}$/.test(phone || '') ? (phone.length === 10 ? '+1' : phone.length > 10 ? '+' : '') + phone : '';
+  return `sms:${to}?&body=${encodeURIComponent(message)}`;
 }
 
 // ── Clipboard ───────────────────────────────────────────────
@@ -471,7 +504,15 @@ async function copyToClipboard(text, done = 'Link copied') {
     showToast(done, 'success');
     return true;
   } catch {
-    showToast('Could not copy. Press and hold to copy it yourself.', 'error');
+    const link = /^https?:/.test(text);
+    const d = openDialog(`
+      <h2>${link ? 'Copy this link' : 'Copy this'}</h2>
+      <p>Your browser did not let Tab copy it. Tap the text, then choose Copy.</p>
+      <input class="input" type="text" readonly value="${escHtml(text)}" aria-label="${link ? 'Link' : 'Text'} to copy" autofocus />
+      <button type="button" class="btn btn-secondary btn-full mt-16" data-close>Done</button>`);
+    const input = d.el.querySelector('input'), all = () => input.setSelectionRange(0, input.value.length);
+    input.addEventListener('focus', all); input.addEventListener('click', all);
+    all();
     return false;
   }
 }

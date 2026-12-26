@@ -57,7 +57,7 @@
       top: G.back('/place/' + V.restaurant.id, 'Back to ' + V.restaurant.name) + (V.can_edit ? '<a class="round" href="/log?visit=' + V.id + '" aria-label="Edit this visit">' + icon('pencil', 19) + '</a>' : ''), text: (G.OCCASIONS[V.occasion] ? '<span class="gold">' + escHtml(G.OCCASIONS[V.occasion]) + '</span>' : '') + '<h1>' + escHtml(title) + '</h1>' }) +
       '<main class="g-main roomy">' + (note ? '<div class="note-box" role="status">' + icon('info', 20) + '<div class="small">' + escHtml(note) + '</div></div>' : '') +
       '<div class="head" style="align-items:flex-end">' + (hasScore ? G.scores(nums(V.rating), 'big') : '<span class="muted">Not rated yet</span>') + '<span class="muted" style="text-align:right">' + (V.location_name ? escHtml(V.location_name) + '<br>' : '') + escHtml(who) + '</span></div>' +
-      notes(V.rating) +
+      (G.backWords(V.rating) ? '<span class="again">' + escHtml(G.backWords(V.rating)) + '</span>' : '') + notes(V.rating) +
       (pics.length > 1 || (pics.length && !V.dishes.some(d => d.photos?.length)) ? '<div class="grid">' + pics.slice(0, 6).map((p, i) => '<button type="button" data-view="' + i + '" aria-label="Open photo ' + (i + 1) + ' of ' + pics.length + ', ' + escHtml(p.alt) + '"><img src="' + escHtml(p.url) + '" alt="">' + (i === 5 && pics.length > 6 ? '<span class="more">+' + (pics.length - 6) + '</span>' : '') + '</button>').join('') + '</div>' : '') +
       (V.dishes.length ? '<h2>Dishes</h2>' + V.dishes.map(d => {
         const again = G.againWords(d.rating);
@@ -65,7 +65,7 @@
       }).join('') : '') +
       ([V.subtotal, V.tax, V.tip, V.total].some(n => n != null) || V.receipts.length ? '<section class="panel" aria-label="Total and receipt">' + line('Dishes', V.subtotal) + line('Tax', V.tax) + line('Tip', V.tip) + (V.total != null ? '<div class="sum total"><span>Total</span><b>' + money(V.total) + '</b></div>' : '') +
         (V.receipts.length ? '<button type="button" class="link" data-receipt>' + icon('receipt', 19) + 'See the receipt' + (V.receipts.length > 1 ? 's' : '') + '</button>' : '') + '</section>' : '') +
-      '<div class="stack" style="gap:12px"><p class="muted">' + (V.bill_id ? 'This visit is linked to a bill.' : 'Friends with you? Start a bill with these dishes already filled in.') + '</p><div class="btns">' +
+      '<div class="stack" style="gap:12px"><p class="muted">' + (V.bill_id ? 'This visit is linked to a bill.' : (V.dishes.length ? 'Friends with you? Start a bill with these dishes already filled in.' : 'Friends with you? Start a bill for this visit.')) + '</p><div class="btns">' +
       (V.bill_id ? '<a class="pill" href="/bill/' + V.bill_id + '">' + icon('receipt', 20) + 'Open the bill</a>' : '<a class="pill" href="/setup?visit=' + V.id + '">' + icon('split', 20) + 'Split this visit</a>') + '</div></div>' +
       '<div class="btns">' + (V.can_edit ? '<a class="pill soft" href="/log?visit=' + V.id + '">' + icon('pencil', 18) + 'Edit</a>' : '') + (V.can_delete ? '<button type="button" class="pill plain danger" data-del>' + icon('trash-2', 18) + (leaves() ? 'Remove' : 'Delete') + '</button>' : '') + '</div></main>';
   }
@@ -81,6 +81,7 @@
       b.disabled = true;
       const { error } = await Api.call('visit_delete', { id });
       if (error) { b.disabled = false; return showToast(G.errText(error), 'error'); }
+      flash(leaves() ? 'Visit removed from your guide' : 'Visit deleted');
       location.replace('/place/' + V.restaurant.id);
     }
   });

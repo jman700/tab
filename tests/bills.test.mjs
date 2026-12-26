@@ -97,6 +97,17 @@ test('covering: no self, no chains', async () => {
   assert.equal((await cover(SAM, null)).status, 200);
 });
 
+test('changing what someone claimed takes back their "confirmed", and only theirs', async () => {
+  const b = await make(), [soup] = b.items, guest = async phone => (await b.load()).guests.find(g => g.phone === phone);
+  const confirm = async (who, phone) => assert.equal((await t.api(who, 'guest_update', { guest_id: (await guest(phone)).id, patch: { has_confirmed: true } })).status, 200);
+  await confirm(sam, SAM); await confirm(pat, PAT);
+  const claim = (await t.api(sam, 'claim_add', { bill_id: b.id, item_id: soup.id, unit_index: 0, guest_phone: SAM })).data;
+  assert.equal((await guest(SAM)).has_confirmed, false); assert.equal((await guest(PAT)).has_confirmed, true);
+  await confirm(sam, SAM);
+  assert.equal((await t.api(owner, 'claim_remove', { claim_id: claim.id })).status, 200); // the owner changing it counts too
+  assert.equal((await guest(SAM)).has_confirmed, false); assert.equal((await guest(PAT)).has_confirmed, true);
+});
+
 test('names and markup are stored as typed', async () => {
   const b = await make(), name = `<img src=x onerror=alert(1)> "O'Brien"`;
   const [g] = (await t.api(owner, 'guests_add', { id: b.id, guests: [{ name }] })).data;

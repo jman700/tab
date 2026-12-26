@@ -137,6 +137,7 @@
 .rv-money { font: 600 92px/.88 var(--font-display); letter-spacing: -.03em; color: var(--accent-text); }
 .rv-money.long { font-size: 66px; }
 .rv-shot { align-self: center; height: 44vh; height: 44dvh; min-height: 200px; min-width: 120px; border-radius: 16px; background: var(--surface-2); box-shadow: var(--shadow-lg); overflow: hidden; }
+.rv-shot:has(img) { min-width: 0; } /* the picture sets the width */
 .rv-shot img { height: 100%; width: auto; max-width: none; display: block; }
 .rv-end { gap: 14px; }
 .rv-end .btns .pill { flex: 1; }
