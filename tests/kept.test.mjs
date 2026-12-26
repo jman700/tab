@@ -92,6 +92,12 @@ test('changes drop or correct what they make wrong', async () => {
   assert.equal(d.Api.kept('bill_load', { id: 'b' }), null);
   await d.Api.call('visit_save', {});
   assert.equal(d.Api.kept('place_get', { id: 'a' }), null); assert.ok(d.Api.kept('guide_home', {}));
+  Object.assign(d.answers, { insights_home: { back: {} }, insights_get: { spending: [] }, review_get: { year: 2026 } });
+  const mine = [['insights_home', {}], ['insights_get', {}], ['review_get', { year: 2026 }]], left = () => mine.map(([op, a]) => !!d.Api.kept(op, a));
+  for (const [op, a] of mine) await d.Api.call(op, a);
+  await d.Api.call('place_want', { id: 'a', want: true }); assert.deepEqual(left(), [true, true, true]);
+  await d.Api.call('visit_save', {}); assert.deepEqual(left(), [true, false, false], 'new sums are never shown old first; the home corrects itself like the rest of it');
+  for (const [op, a] of mine) await d.Api.call(op, a);
   await d.Api.call('partner_unlink', {});
   assert.deepEqual(d.kept(), [], 'nothing of a former partner stays');
 });

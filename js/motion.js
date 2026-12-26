@@ -16,7 +16,7 @@ const Motion = (() => {
   document.head.insertAdjacentHTML('beforeend', '<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>');
   const page = p => '/' + (p.split('/')[1] || '').replace(/\.html$/, '').replace(/^index$/, '');
   const TABS = ['/guide', '/dashboard', '/profile'], FORMS = ['/log', '/setup'];
-  const DEPTH = { '/places': 2, '/tonight': 2, '/share': 2, '/group': 2, '/admin': 2, '/privacy': 2, '/recap': 3, '/place': 3, '/bill': 3, '/visit': 4 };
+  const DEPTH = { '/places': 2, '/tonight': 2, '/share': 2, '/insights': 2, '/review': 3, '/group': 2, '/admin': 2, '/privacy': 2, '/recap': 3, '/place': 3, '/bill': 3, '/visit': 4 };
   function kind(from, to) {
     const a = page(from), b = page(to), ta = TABS.indexOf(a), tb = TABS.indexOf(b);
     if (a === b || a === '/' || b === '/') return 'fade';

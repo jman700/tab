@@ -1,6 +1,7 @@
 // LOCAL TESTS ONLY - sample people, a bill and a group. Alex (555) 010-0001 and Sam (555) 010-0002.
 import crypto from 'node:crypto';
 import { opaqueId } from '../../lib/tab/core.js';
+import { seedInsights } from './seed-insights.mjs';
 
 export async function seed(be) {
   await be.pg.exec(`
@@ -110,4 +111,5 @@ async function seedGuide(be) {
   await be.sql(`update tab.wants set planned_on = $3, planned_time = '18:00' where phone = $1 and restaurant_id = $2`, [A, R.Kadence, day(-3)]);
   await be.sql(`insert into tab.tonight_vetoes (phone, night, restaurant_id) values ($1, $2, $3)`, [S, night, R['Otto\'s High Dive']]);
   await photo(S, R.Soseki, null, null, ['#3d2a1e', '#c86f4a', '#8fa15a']);
+  await seedInsights({ be, visit, R, A, S });
 }

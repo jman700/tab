@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Year in review - Tab</title>
+  <meta name="theme-color" content="#F6F5F0" />
+  <link rel="icon" href="/icon-192.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <script src="/js/theme.js"></script>
+  <script src="/js/motion.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/guide.css" />
+  <link rel="stylesheet" href="/css/insights.css" />
+  <link rel="stylesheet" href="/css/motion.css" />
+</head>
+<body class="g">
+<div id="app"></div>
+<script src="/js/auth.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/guide.js"></script>
+<script src="/js/share-image.js"></script>
+<script src="/js/insights.js"></script>
+<script>
+(async () => {
+  if (!Auth.requireAuth()) return;
+  const app = document.getElementById('app'), { $, $$, names, plural } = G, I = Insights;
+  const thisYear = new Date().getFullYear(), asked = Number(G.params.get('year'));
+  let year = Number.isInteger(asked) && asked > 1900 && asked < 2200 ? asked : thisYear;
+  let D = null, at = -1, spent = false, pic = null; // pic = { url, file } of the summary picture
+
+  const newFeed = () => Api.feed(([data]) => { D = data; I.setNames(D); draw(); });
+  let feed = newFeed();
+  async function load() {
+    const mine = feed, loading = feed([['review_get', { year }]]);
+    if (!D) app.innerHTML = '<main class="rv" aria-busy="true"><div class="rv-panel"></div></main>';
+    const error = await loading;
+    if (error && mine === feed) return G.fail(app, error, () => { D = null; load(); });
+  }
+
+  // ── Panels ────────────────────────────────────────────────
+  const panel = (label, cls, body, photo) => '<section class="rv-panel ' + cls + (photo ? ' photo' : '') + ' wait" aria-label="' + escHtml(label) + '">' + (photo ? '<img crossorigin="anonymous" src="' + escHtml(photo) + '" alt=""><span class="shade"></span>' : '') + '<div class="rv-in">' + body + '</div></section>';
+  const count = n => '<b data-count="' + n + '">' + n + '</b>';
+  const bigWord = s => '<p class="rv-word' + (s.length > 9 ? ' long' : '') + '">' + escHtml(s) + '</p>';
+  const us = () => !!names.partner;
+
+  function ranked(title, items, cls) {
+    const [one, ...rest] = items, name = one.dish || one.restaurant, sub = one.dish ? 'at ' + one.restaurant : one.cuisine;
+    return panel(title, cls, '<h2>' + title + '</h2><a class="rv-first' + (one.photo_url ? '' : ' none') + '" href="/place/' + encodeURIComponent(one.restaurant_id) + '">' + (one.photo_url ? '<img crossorigin="anonymous" src="' + escHtml(one.photo_url) + '" alt=""><span class="shade"></span>' : '') +
+      '<div><strong>' + escHtml(name) + '</strong><span>' + escHtml([sub, G.scoreWords(one.scores)].filter(Boolean).join('. ')) + '</span></div></a>' +
+      (rest.length ? '<ol class="rv-list" start="2">' + rest.slice(0, innerHeight < 760 ? 3 : 4).map(i => '<li><a href="/place/' + encodeURIComponent(i.restaurant_id) + '"><span><b>' + escHtml(i.dish || i.restaurant) + '</b>' + (i.dish ? '<span class="small muted">at ' + escHtml(i.restaurant) + '</span>' : '') + '</span>' + G.scores(i.scores) + '</a></li>').join('') + '</ol>' : ''));
+  }
+  function panels() {
+    const d = D, out = [], star = d.top_places.find(p => p.photo_url)?.photo_url, soFar = year === thisYear && new Date().getMonth() < 11;
+    out.push(panel('Cover', 'low', '<p class="lead"><b>' + escHtml(I.pair(d)) + '</b></p><h1>' + year + '</h1><p class="lead">' + (us() ? 'Your year at the table, together' : 'Your year at the table') + (soFar ? ', so far' : '') + '</p>', star));
+    const line = (n, text) => '<div>' + count(n) + '<span>' + text + '</span></div>';
+    out.push(panel('How often', '', '<h2>You ate out</h2><div class="rv-counts">' + line(d.visits, d.visits === 1 ? 'time' : 'times') + line(d.places, d.places === 1 ? 'different place' : 'different places') +
+      (d.new_places ? line(d.new_places, 'new to you') : '') + (d.date_nights ? line(d.date_nights, d.date_nights === 1 ? 'date night' : 'date nights') : '') + '</div>'));
+    if (d.top_places.length) out.push(ranked('Your favorite restaurants', d.top_places, 'plain'));
+    if (d.top_dishes.length) out.push(ranked('The dishes to remember', d.top_dishes, 'cool'));
+    if (d.busiest) out.push(panel('Habits', '', (d.cuisine ? '<div class="stack"><h2>You kept coming back to</h2>' + bigWord(d.cuisine.name) + '<p class="lead muted">' + plural(d.cuisine.visits, 'visit') + '</p></div>' : '') +
+      '<div class="stack" style="gap:20px"><h2>' + I.MONTH[d.busiest.month - 1] + ' was your busiest month</h2>' + I.chart(d.months.map((n, i) => ({ short: I.MONTH[i][0], label: I.MONTH[i] + ' ' + year, value: n, text: plural(n, 'visit') })), 'Visits by month', d.busiest.month - 1) + '</div>'));
+    if (I.gapOf(d) >= 2) {
+      const x = d.disagreement, who = k => '<div class="who ' + k + '"><span class="n c-' + k + '">' + x.scores[k] + '</span><span class="name">' + escHtml(names[k]) + '</span></div>';
+      out.push(panel('Biggest disagreement', 'cool', '<h2>Your biggest argument</h2><a class="stack" href="/place/' + encodeURIComponent(x.restaurant_id) + '">' + bigWord(x.dish || x.restaurant) + (x.dish ? '<span class="lead muted">at ' + escHtml(x.restaurant) + '</span>' : '') + '</a><div class="duo">' + who('me') + who('partner') + '</div>'));
+    }
+    if (d.match?.percent != null) out.push(panel('Taste match', 'plain', '<h2 style="text-align:center">Taste match</h2>' + I.circles(d.match.percent) + '<p class="serif" style="text-align:center;font-size:30px">' + I.matchWords(d.match.percent) + '</p><p class="muted" style="text-align:center;text-wrap:balance">From ' + plural(d.match.shared, 'place or dish', 'places and dishes') + ' you both scored in ' + year + '</p>'));
+    if (d.spent.length) out.push(panel('Spending', '', '<h2>What it came to</h2>' + d.spent.map(s => { const m = I.money(s.total, s.currency); return '<div class="stack"><p class="rv-money' + (m.length > 7 || d.spent.length > 2 ? ' long' : '') + '">' + escHtml(m) + '</p><p class="lead muted">over ' + plural(s.visits, 'visit') + ', about ' + escHtml(I.money(s.total / s.visits, s.currency)) + ' each</p></div>'; }).join('') + '<p class="tiny">Only visits with a total are counted. This stays out of the picture you share unless you add it.</p>'));
+    out.push(panel('Share', 'plain', '<h2 style="text-align:center">That was ' + year + '</h2><div class="rv-shot"></div><div class="stack rv-end">' +
+      (d.spent.length ? '<label class="switch"><span>Include what you spent</span><input type="checkbox" data-spent' + (spent ? ' checked' : '') + '></label>' : '') + '<div class="btns"><button type="button" class="pill" data-share disabled>' + icon('share', 20) + 'Share</button></div><p class="small muted" role="status"></p></div>'));
+    return out;
+  }
+  const blank = () => panel('Nothing yet', '', '<h1>' + year + '</h1><h2>Nothing logged ' + (year === thisYear ? 'yet this year' : 'that year') + '</h2><p class="lead muted">Log where you eat and your year fills itself in.</p><a class="pill" style="flex:none;align-self:flex-start" href="/log">' + icon('plus', 20) + 'Log a visit</a>');
+
+  function draw() {
+    const list = D.visits ? panels() : [blank()], go = Math.min(Math.max(at, 0), list.length - 1);
+    clearPic();
+    app.innerHTML = '<main class="rv"><h1 class="sr-only">Year in review</h1><div class="rv-strip" tabindex="0" aria-label="Your year, ' + plural(list.length, 'page') + '">' + list.join('') + '</div><div class="rv-top"><div class="rv-steps" aria-hidden="true">' + list.map(() => '<i></i>').join('') + '</div><div class="rv-row"><a class="round" data-back href="/insights" aria-label="Close">' + icon('x', 22) + '</a><label class="rv-year"><span class="sr-only">Year</span><select data-year>' + D.years.map(y => '<option' + (y === year ? ' selected' : '') + '>' + y + '</option>').join('') + '</select>' + icon('chevron-down', 18) + '</label></div></div>' +
+      '<div class="rv-foot"' + (list.length > 1 ? '' : ' hidden') + '><button type="button" class="round" data-go="-1" aria-label="Previous">' + icon('chevron-left', 24) + '</button><button type="button" class="round" data-go="1" aria-label="Next">' + icon('chevron-right', 24) + '</button></div></main>';
+    const strip = $('.rv-strip');
+    if (I.calm()) $$('.wait').forEach(p => p.classList.remove('wait'));
+    if (go) strip.scrollTo({ left: go * strip.clientWidth, behavior: 'instant' });
+    at = -1; show(go);
+    strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / strip.clientWidth); if (i !== at) show(i); }, { passive: true });
+  }
+
+  // The panel in view plays once; the others cannot be reached with the keyboard or a screen reader until they are.
+  function show(i) {
+    const all = $$('.rv-panel'), p = all[i];
+    if (!p) return;
+    at = i;
+    all.forEach((x, k) => { x.inert = k !== i; x.classList.toggle('now', k === i); });
+    $$('.rv-steps i').forEach((x, k) => x.classList.toggle('on', k <= i));
+    $('.rv').classList.toggle('on-photo', p.classList.contains('photo'));
+    if ($('.rv-foot').contains(document.activeElement) && (i === 0 || i === all.length - 1)) $('.rv-strip').focus({ preventScroll: true });
+    $('[data-go="-1"]').disabled = i === 0; $('[data-go="1"]').disabled = i === all.length - 1;
+    if (p.classList.contains('wait')) { p.classList.remove('wait'); Motion.settle(p.querySelector('.rv-in')); I.slideIn(p); I.growBars(p); p.querySelectorAll('[data-count]').forEach(countUp); }
+    if (p.querySelector('.rv-shot') && !pic) makePic();
+  }
+  function countUp(el) {
+    const end = Number(el.dataset.count), t0 = performance.now() + 150;
+    if (I.calm() || end < 2) return;
+    (function step(now) { const t = Math.min(1, Math.max(0, (now - t0) / 800)); el.textContent = Math.round(end * (1 - (1 - t) ** 3)); if (t < 1 && el.isConnected) requestAnimationFrame(step); })(performance.now());
+  }
+  const go = by => { const s = $('.rv-strip'); s.scrollTo({ left: (at + by) * s.clientWidth }); };
+
+  // ── The picture ───────────────────────────────────────────
+  // Made as soon as the last panel shows: phones only open the share sheet right after a tap.
+  let job = 0;
+  const status = t => { const el = $('.rv-end [role="status"]'); if (el) el.textContent = t; };
+  function clearPic() { job++; if (pic) URL.revokeObjectURL(pic.url); pic = null; }
+  async function makePic() {
+    clearPic();
+    const mine = job, btn = $('[data-share]');
+    btn.disabled = true; status('Making your picture...');
+    try {
+      const blob = await I.picture(D, { spent });
+      if (mine !== job) return;
+      pic = { url: URL.createObjectURL(blob), file: new File([blob], 'our-' + year + '-at-the-table.jpg', { type: 'image/jpeg' }) };
+      $('.rv-shot').innerHTML = '<img src="' + pic.url + '" alt="Your ' + year + ' as one picture">';
+      btn.disabled = false; status('');
+    } catch (e) { console.error(e); if (mine === job) { status('The picture could not be made. Try again.'); btn.disabled = false; } }
+  }
+  async function share() {
+    if (!pic) return makePic();
+    const files = [pic.file];
+    let can = false; try { can = !!navigator.share && !!navigator.canShare?.({ files }); } catch { /* not here */ }
+    if (can) try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = pic.url; a.download = pic.file.name; document.body.append(a); a.click(); a.remove();
+    status('Picture saved to your downloads.');
+  }
+
+  I.wireCharts(app);
+  app.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]'); if (b) return go(Number(b.dataset.go));
+    if (e.target.closest('[data-share]')) return share();
+    if (e.target.closest('a, button, input, select, label') || !e.target.closest('.rv-panel') || $$('.rv-panel').length < 2) return;
+    go(e.clientX < innerWidth / 3 ? -1 : 1); // a tap on the page itself: left goes back, the rest goes on
+  });
+  app.addEventListener('keydown', e => {
+    if (e.target.matches('select, input') || !['ArrowLeft', 'ArrowRight'].includes(e.key) || !$('.rv-strip')) return;
+    e.preventDefault(); go(e.key === 'ArrowLeft' ? -1 : 1);
+  });
+  app.addEventListener('change', e => {
+    if (e.target.matches('[data-spent]')) { spent = e.target.checked; makePic(); }
+    if (e.target.matches('[data-year]')) { year = Number(e.target.value); history.replaceState(null, '', '/review?year=' + year); D = null; at = -1; feed = newFeed(); load(); }
+  });
+  addEventListener('resize', () => { const s = $('.rv-strip'); if (s && at >= 0) s.scrollTo({ left: at * s.clientWidth, behavior: 'instant' }); });
+  load();
+})();
+</script>
+<i id="page-end" hidden></i>
+</body>
+</html>

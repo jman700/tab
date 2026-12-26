@@ -45,6 +45,14 @@
       "destination": "/tonight.html"
     },
     {
+      "source": "/insights",
+      "destination": "/insights.html"
+    },
+    {
+      "source": "/review",
+      "destination": "/review.html"
+    },
+    {
       "source": "/share",
       "destination": "/share.html"
     },
