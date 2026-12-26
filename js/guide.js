@@ -228,7 +228,7 @@ const G = (() => {
     let price = place.price_level || null;
     return sheet({
       title: place.id ? 'Edit this place' : 'Add a place',
-      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${place.id ? '' : `In ${escHtml(city.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see places you add.</p>${f('name', 'Name', false, 'maxlength="120"')}<div class="f-row">${f('cuisine', 'Cuisine', true, 'maxlength="60"')}${f('neighborhood', 'Area', true, 'maxlength="60"')}</div><div class="f"><span class="f-label" id="ps-price">Price <i>optional</i></span><div class="segmented" role="group" aria-labelledby="ps-price">${[1, 2, 3, 4].map(n => `<button type="button" data-price="${n}" aria-label="Price level ${n} of 4" aria-pressed="${price === n}">${'$'.repeat(n)}</button>`).join('')}</div></div>${f('address', 'Address', true, 'maxlength="200"')}<div class="f-row">${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}${f('website', 'Website', true, 'type="url" inputmode="url" maxlength="300"')}</div><p class="f-err" role="alert" hidden></p><button class="pill wide">${place.id ? 'Save' : 'Add place'}</button></form>`,
+      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${place.id ? '' : `In ${escHtml(city.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see places you add.</p>${f('name', 'Name', false, 'maxlength="120"')}<div class="f-row">${f('cuisine', 'Cuisine', true, 'maxlength="60"')}${f('neighborhood', 'Area', true, 'maxlength="60"')}</div><div class="f"><span class="f-label" id="ps-price">Price <i>optional</i></span><div class="segmented" role="group" aria-labelledby="ps-price">${[1, 2, 3, 4].map(n => `<button type="button" data-price="${n}" aria-label="Price level ${n} of 4" aria-pressed="${price === n}">${'$'.repeat(n)}</button>`).join('')}</div></div>${f('address', 'Address', true, 'maxlength="200"')}<div class="f-row">${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}${f('website', 'Website', true, 'type="url" inputmode="url" maxlength="300"')}</div>${f('booking_url', 'Reservation link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}<div class="f-row">${f('menu_url', 'Menu link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}${f('instagram', 'Instagram', true, 'maxlength="100" autocapitalize="none" placeholder="@name"')}</div><p class="f-err" role="alert" hidden></p><button class="pill wide">${place.id ? 'Save' : 'Add place'}</button></form>`,
       mount: (d, close) => {
         const form = $('form', d), err = $('.f-err', d);
         d.addEventListener('click', e => {
@@ -238,7 +238,7 @@ const G = (() => {
         });
         form.addEventListener('submit', async e => {
           e.preventDefault();
-          const a = Object.fromEntries(['name', 'cuisine', 'neighborhood', 'address', 'phone', 'website'].map(k => [k, form.elements[k].value.trim()]));
+          const a = Object.fromEntries(['name', 'cuisine', 'neighborhood', 'address', 'phone', 'website', 'booking_url', 'menu_url', 'instagram'].map(k => [k, form.elements[k].value.trim()]));
           const say = m => { err.textContent = m; err.hidden = false; };
           if (!a.name) { say('Enter the name of the place.'); form.elements.name.focus(); return; }
           if (a.website) { a.website = safeUrl(a.website); if (!a.website) { say('That website address does not look right.'); return; } }
@@ -267,12 +267,12 @@ const G = (() => {
     const f = (k, label, opt, extra) => `<div class="f"><label for="ls-${k}">${label}${opt ? ' <i>optional</i>' : ''}</label><input class="g-input" id="ls-${k}" name="${k}" value="${escHtml(location[k] ?? '')}" autocomplete="off" ${extra}></div>`;
     return sheet({
       title: location.id ? 'Edit this location' : 'Add a location',
-      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${location.id ? '' : `Another address of ${escHtml(place.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see locations you add.</p>${f('name', 'Area', false, 'maxlength="80" placeholder="Winter Park"')}${f('address', 'Address', true, 'maxlength="200"')}${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}<p class="f-err" role="alert" hidden></p><button class="pill wide">${location.id ? 'Save' : 'Add location'}</button>${location.id ? `<button type="button" class="link danger" data-rm style="align-self:center">${icon('trash-2', 18)}Remove this location</button>` : ''}</form>`,
+      body: `<form class="stack" style="gap:16px" novalidate><p class="muted">${location.id ? '' : `Another address of ${escHtml(place.name)}. `}Only you${names.partner ? ` and ${escHtml(names.partner)}` : ''} can see locations you add.</p>${f('name', 'Area', false, 'maxlength="80" placeholder="Winter Park"')}${f('address', 'Address', true, 'maxlength="200"')}${f('phone', 'Phone', true, 'type="tel" maxlength="30"')}${f('booking_url', 'Reservation link', true, 'type="url" inputmode="url" maxlength="500" placeholder="https://"')}<p class="f-err" role="alert" hidden></p><button class="pill wide">${location.id ? 'Save' : 'Add location'}</button>${location.id ? `<button type="button" class="link danger" data-rm style="align-self:center">${icon('trash-2', 18)}Remove this location</button>` : ''}</form>`,
       mount: (d, close) => {
         const form = $('form', d), err = $('.f-err', d), say = m => { err.textContent = m; err.hidden = false; };
         form.addEventListener('submit', async e => {
           e.preventDefault();
-          const a = Object.fromEntries(['name', 'address', 'phone'].map(k => [k, form.elements[k].value.trim()]));
+          const a = Object.fromEntries(['name', 'address', 'phone', 'booking_url'].map(k => [k, form.elements[k].value.trim()]));
           if (!a.name) { say('Enter the area, such as the neighborhood or street.'); form.elements.name.focus(); return; }
           const btn = $('.pill', form); btn.disabled = true;
           const { data, error } = await Api.call('location_save', { ...(location.id ? { id: location.id } : { restaurant_id: place.id }), ...a });
