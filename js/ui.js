@@ -140,3 +140,64 @@ if ('serviceWorker' in navigator && !/^\/(r\/|privacy|shared)/.test(location.pat
     reg.installing?.addEventListener('statechange', go);
   } catch { /* works without it */ }
 });
+
+// "Add Tab to your home screen": a small card above the bottom bar, from the second day someone uses Tab.
+// Android hands us a prompt to show; an iPhone has no such thing, so we say where the button is.
+const Install = (() => {
+  const KEY = 'tab_install', DAY = 864e5, WAIT = 60 * DAY;
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+  const write = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // due(state, now, standalone): pure, so it can be tested.
+  const due = (s, now, standalone) => !standalone && (s.days || []).length >= 2 && !(s.later && now - s.later < WAIT);
+  let offer = null, card = null;
+
+  function close(later) {
+    if (later) write({ ...read(), later: Date.now() });
+    if (!card) return;
+    const c = card; card = null;
+    c.classList.remove('show');
+    setTimeout(() => c.remove(), 300);
+  }
+  function show() {
+    if (card || !document.querySelector('.dock') || !due(read(), Date.now(), installed())) return;
+    const ios = iphone();
+    if (!ios && !offer) return;
+    if (!document.getElementById('install-css')) {
+      const st = document.createElement('style'); st.id = 'install-css';
+      st.textContent = `.install-card{position:fixed;left:12px;right:12px;bottom:calc(var(--dock-h) + env(safe-area-inset-bottom) + 12px);z-index:60;max-width:536px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);opacity:0;transform:translateY(16px);transition:opacity .28s ease,transform .32s cubic-bezier(.2,.9,.3,1.2)}
+.install-card.show{opacity:1;transform:none}
+.install-card .ic{flex:none;width:40px;height:40px;border-radius:12px;background:var(--accent-light);color:var(--accent-text);display:flex;align-items:center;justify-content:center}
+.install-card .tx{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--text-2)}
+.install-card .tx b{display:block;font-size:15px;color:var(--text)}
+.install-card .tx .icon{vertical-align:-3px;margin:0 1px}
+.install-card .go{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font:inherit;font-weight:700;font-size:14px}
+.install-card .no{flex:none;width:44px;height:44px;margin-right:-8px;border:0;background:none;color:var(--text-muted);display:flex;align-items:center;justify-content:center}
+@media (prefers-reduced-motion:reduce){.install-card{transition:none;transform:none}}`;
+      document.head.appendChild(st);
+    }
+    card = document.createElement('div');
+    card.className = 'install-card'; card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Add Tab to your home screen');
+    card.innerHTML = `<span class="ic">${icon('house', 22)}</span><span class="tx"><b>Put Tab on your home screen</b>${ios
+      ? `Tap ${icon('share', 16)} Share, then "Add to Home Screen".`
+      : 'It opens full screen, like an app.'}</span>${ios ? '' : '<button type="button" class="go">Add</button>'}<button type="button" class="no" aria-label="Not now">${icon('x', 20)}</button>`;
+    card.querySelector('.no').addEventListener('click', () => close(true));
+    card.querySelector('.go')?.addEventListener('click', async () => {
+      const o = offer; offer = null;
+      close(true);
+      try { await o.prompt(); } catch { /* already used */ }
+    });
+    document.body.appendChild(card);
+    requestAnimationFrame(() => requestAnimationFrame(() => card?.classList.add('show')));
+  }
+  function start() {
+    const s = read(), today = new Date().toISOString().slice(0, 10);
+    if (!(s.days || []).includes(today)) write({ ...s, days: [...(s.days || []), today].slice(-3) });
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; show(); });
+    addEventListener('appinstalled', () => close(true));
+    addEventListener('load', () => setTimeout(show, 1500));
+  }
+  return { start, due, show };
+})();
+if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') Install.start();
